@@ -16,6 +16,7 @@ export const zh: TranslationSchema = {
     close: "关闭",
     back: "上一步",
     next: "下一步",
+    later: "稍后",
     skip: "跳过",
     loading: "加载中…",
     browse: "浏览",
@@ -26,6 +27,14 @@ export const zh: TranslationSchema = {
     search: "搜索",
     yes: "是",
     no: "否",
+  },
+  update: {
+    available: "VORIX {{version}} 已就绪 — 无需离开应用即可更新。",
+    action: "立即更新",
+    downloading: "正在下载 VORIX {{version}}…",
+    restarting: "正在重启到 VORIX {{version}}…",
+    failed: "更新失败。请重试，或从 GitHub Releases 下载。",
+    retry: "重试",
   },
   brand: {
     tagline: "管理 · 同步 · 成长",

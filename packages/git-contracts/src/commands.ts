@@ -73,6 +73,8 @@ export const COMMANDS = {
   fetchRepository: "fetch_repository",
   pullRepository: "pull_repository",
   pushRepository: "push_repository",
+  stashPushRepository: "stash_push_repository",
+  stashPopRepository: "stash_pop_repository",
   listRepositoryCommits: "list_repository_commits",
   listCommitFiles: "list_commit_files",
   listWorkspaceContributorActivity: "list_workspace_contributor_activity",
@@ -284,6 +286,18 @@ export interface CommandMap {
       setUpstream?: boolean;
       operationId?: string;
     };
+    result: void;
+  };
+  stash_push_repository: {
+    args: {
+      repositoryId: string;
+      message?: string | null;
+      operationId?: string;
+    };
+    result: void;
+  };
+  stash_pop_repository: {
+    args: { repositoryId: string; operationId?: string };
     result: void;
   };
   list_repository_commits: {

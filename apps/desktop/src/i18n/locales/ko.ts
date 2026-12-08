@@ -16,6 +16,7 @@ export const ko: TranslationSchema = {
     close: "닫기",
     back: "뒤로",
     next: "다음",
+    later: "나중에",
     skip: "건너뛰기",
     loading: "로드 중…",
     browse: "찾아보기",
@@ -26,6 +27,14 @@ export const ko: TranslationSchema = {
     search: "검색",
     yes: "예",
     no: "아니요",
+  },
+  update: {
+    available: "VORIX {{version}}가 준비되었습니다 — 앱을 나가지 않고 업데이트하세요.",
+    action: "지금 업데이트",
+    downloading: "VORIX {{version}} 다운로드 중…",
+    restarting: "VORIX {{version}}(으)로 다시 시작 중…",
+    failed: "업데이트 실패. 다시 시도하거나 GitHub Releases에서 다운로드하세요.",
+    retry: "다시 시도",
   },
   brand: {
     tagline: "관리 · 동기화 · 성장",

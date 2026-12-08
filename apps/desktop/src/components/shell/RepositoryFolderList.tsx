@@ -8,11 +8,12 @@ import {
 } from "react";
 import type { Repository, RepositoryGroup } from "@gitmanager/shared-types";
 import { Button, Dialog, Dropdown, Input, cn } from "@gitmanager/ui";
-import { queryKeys } from "@/hooks/queries";
+import { queryKeys, useLibrarySyncStatuses } from "@/hooks/queries";
 import {
   runBulkRemoteAction,
   summarizeBulkResults,
   type BulkRemoteAction,
+  type BulkRemoteResult,
 } from "@/lib/bulk-remote";
 import { InvokeError } from "@/lib/invoke";
 import { nativeApi } from "@/services/native";
@@ -72,6 +73,7 @@ export interface RepositoryFolderListProps {
     dirty: boolean;
     ahead: number;
     behind: number;
+    conflicted?: number;
   } | null;
   onOpen: (repositoryId: string) => void;
   /** One or more repositories to remove from VORIX (confirm handled by parent). */
@@ -109,6 +111,13 @@ export function RepositoryFolderList({
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [stashPrompt, setStashPrompt] = useState<{
+    results: BulkRemoteResult[];
+    scope: "selected" | "all" | string;
+  } | null>(null);
+
+  const repoIds = useMemo(() => repositories.map((repo) => repo.id), [repositories]);
+  const { byId: syncById, behindCount, conflictCount } = useLibrarySyncStatuses(repoIds);
 
   // Drop selection entries that no longer exist (e.g. after bulk remove).
   useEffect(() => {
@@ -431,7 +440,21 @@ export function RepositoryFolderList({
     return reposInGroupTree(scope);
   };
 
-  const runBulk = async (action: BulkRemoteAction, scope: "selected" | "all" | string) => {
+  const refreshStatuses = async (ids: string[]) => {
+    await Promise.all(
+      ids.map((repositoryId) =>
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.repositoryStatus(repositoryId),
+        }),
+      ),
+    );
+  };
+
+  const runBulk = async (
+    action: BulkRemoteAction,
+    scope: "selected" | "all" | string,
+    options?: { stashAndPull?: boolean },
+  ) => {
     const targets = targetsForBulk(scope).map((repo) => ({
       id: repo.id,
       name: repo.name,
@@ -446,25 +469,32 @@ export function RepositoryFolderList({
     if (bulkBusy || busy) return;
     setBulkBusy(true);
     const label =
-      action === "fetch" ? "Fetching" : action === "pull" ? "Pulling" : "Pushing";
+      action === "fetch"
+        ? "Fetching"
+        : action === "pull"
+          ? options?.stashAndPull
+            ? "Stashing & pulling"
+            : "Pulling"
+          : "Pushing";
     showFeedback("info", `${label}…`, `0/${targets.length}`);
     try {
-      const results = await runBulkRemoteAction(action, targets, (done, total, name) => {
-        if (done < total) {
-          showFeedback("info", `${label}…`, `${done}/${total} · ${name}`);
-        }
-      });
+      const results = await runBulkRemoteAction(
+        action,
+        targets,
+        (done, total, name) => {
+          if (done < total) {
+            showFeedback("info", `${label}…`, `${done}/${total} · ${name}`);
+          }
+        },
+        options,
+      );
+      const needsStash = results.filter((result) => result.needsStash);
+      if (action === "pull" && !options?.stashAndPull && needsStash.length > 0) {
+        setStashPrompt({ results: needsStash, scope });
+      }
       const summary = summarizeBulkResults(action, results);
       showFeedback(summary.tone, summary.title, summary.detail);
-      await Promise.all(
-        results
-          .filter((result) => result.ok)
-          .map((result) =>
-            queryClient.invalidateQueries({
-              queryKey: queryKeys.repositoryStatus(result.repositoryId),
-            }),
-          ),
-      );
+      await refreshStatuses(targets.map((repo) => repo.id));
     } finally {
       setBulkBusy(false);
     }
@@ -483,7 +513,10 @@ export function RepositoryFolderList({
         active={repo.id === activeRepositoryId}
         selected={selected.has(repo.id)}
         dragging={draggingId === repo.id}
-        status={repo.id === activeRepositoryId ? activeStatus : null}
+        status={
+          syncById[repo.id] ??
+          (repo.id === activeRepositoryId ? activeStatus : null)
+        }
         onToggleSelect={() => toggleSelected(repo.id)}
         onOpen={() => {
           if (suppressClickRef.current) {
@@ -496,8 +529,7 @@ export function RepositoryFolderList({
         onUnregister={() => onUnregister([repo.id])}
         onPointerDragStart={(event) =>
           beginPointerDrag(event, {
-            kind: "repository",
-            id: repo.id,
+            kind: "repository",            id: repo.id,
             label: repo.name,
           })
         }
@@ -806,11 +838,18 @@ export function RepositoryFolderList({
             </Button>
             <Button
               size="sm"
-              variant="secondary"
+              variant={behindCount > 0 ? "primary" : "secondary"}
               disabled={bulkBusy || busy}
               onClick={() => void runBulk("pull", selectedCount > 0 ? "selected" : "all")}
+              title={
+                behindCount > 0
+                  ? `${behindCount} repositor${behindCount === 1 ? "y is" : "ies are"} behind after fetch`
+                  : undefined
+              }
             >
               Pull {selectedCount > 0 ? selectedCount : "all"}
+              {selectedCount === 0 && behindCount > 0 ? ` · ${behindCount}` : ""}
+              {conflictCount > 0 ? ` · ⚠${conflictCount}` : ""}
             </Button>
             <Button
               size="sm"
@@ -1020,6 +1059,86 @@ export function RepositoryFolderList({
           </>
         }
       />
+
+      <Dialog
+        open={stashPrompt !== null}
+        title="Stash local changes and pull?"
+        description={
+          stashPrompt
+            ? `${stashPrompt.results.length} repositor${
+                stashPrompt.results.length === 1 ? "y has" : "ies have"
+              } local changes that would be overwritten. VORIX can stash them, pull, then re-apply the stash (like GitHub Desktop).`
+            : undefined
+        }
+        onClose={() => {
+          if (!bulkBusy) setStashPrompt(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={bulkBusy}
+              onClick={() => setStashPrompt(null)}
+            >
+              Not now
+            </Button>
+            <Button
+              loading={bulkBusy}
+              onClick={() => {
+                if (!stashPrompt) return;
+                const scope = stashPrompt.scope;
+                const onlyIds = new Set(
+                  stashPrompt.results.map((result) => result.repositoryId),
+                );
+                setStashPrompt(null);
+                // Temporarily select only the blocked repos via a dedicated pull pass
+                void (async () => {
+                  const targets = repositories
+                    .filter((repo) => onlyIds.has(repo.id))
+                    .map((repo) => ({ id: repo.id, name: repo.name }));
+                  if (targets.length === 0) return;
+                  setBulkBusy(true);
+                  showFeedback("info", "Stashing & pulling…", `0/${targets.length}`);
+                  try {
+                    const results = await runBulkRemoteAction(
+                      "pull",
+                      targets,
+                      (done, total, name) => {
+                        if (done < total) {
+                          showFeedback(
+                            "info",
+                            "Stashing & pulling…",
+                            `${done}/${total} · ${name}`,
+                          );
+                        }
+                      },
+                      { stashAndPull: true },
+                    );
+                    const summary = summarizeBulkResults("pull", results);
+                    showFeedback(summary.tone, summary.title, summary.detail);
+                    await refreshStatuses(targets.map((repo) => repo.id));
+                  } finally {
+                    setBulkBusy(false);
+                  }
+                  void scope;
+                })();
+              }}
+            >
+              Stash & pull
+            </Button>
+          </>
+        }
+      >
+        {stashPrompt ? (
+          <ul className="max-h-40 space-y-1 overflow-auto text-xs text-[var(--color-text-muted)]">
+            {stashPrompt.results.map((result) => (
+              <li key={result.repositoryId} className="truncate">
+                {result.name}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Dialog>
     </div>
   );
 }
@@ -1085,6 +1204,10 @@ const RepoRow = memo(function RepoRow({
           "gm-tree-repo flex w-full items-center gap-0.5 rounded-[var(--radius-md)] py-1.5 ps-1 pe-0.5 text-start",
           active && "gm-tree-repo--active",
           !active && selected && "gm-tree-repo--selected",
+          (status?.conflicted ?? 0) > 0 && "gm-tree-repo--conflict",
+          (status?.behind ?? 0) > 0 &&
+            !(status?.conflicted ?? 0) &&
+            "gm-tree-repo--behind",
         )}
       >
         <span
@@ -1120,17 +1243,28 @@ const RepoRow = memo(function RepoRow({
               <span
                 className={cn(
                   "gm-tree-status",
-                  status?.dirty
-                    ? "gm-tree-status--dirty"
-                    : active
-                      ? "gm-tree-status--clean"
-                      : "gm-tree-status--idle",
+                  (status?.conflicted ?? 0) > 0
+                    ? "gm-tree-status--conflict"
+                    : status?.dirty
+                      ? "gm-tree-status--dirty"
+                      : (status?.behind ?? 0) > 0
+                        ? "gm-tree-status--behind"
+                        : active
+                          ? "gm-tree-status--clean"
+                          : "gm-tree-status--idle",
                 )}
                 aria-hidden
               />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-medium text-[var(--color-text)]">
+              <span
+                className={cn(
+                  "block truncate text-xs font-medium",
+                  (status?.behind ?? 0) > 0 || (status?.conflicted ?? 0) > 0
+                    ? "text-[var(--color-text)]"
+                    : "text-[var(--color-text)]",
+                )}
+              >
                 {repo.name}
               </span>
               {status?.branch ? (
@@ -1144,12 +1278,19 @@ const RepoRow = memo(function RepoRow({
                     </span>
                   ) : null}
                   {status.behind > 0 ? (
-                    <span className="gm-tree-sync inline-flex items-center gap-0.5">
+                    <span className="gm-tree-sync gm-tree-sync--behind inline-flex items-center gap-0.5">
                       {status.behind}
                       <ArrowDownIcon />
                     </span>
                   ) : null}
-                  {status.dirty ? <span className="gm-tree-dirty">dirty</span> : null}
+                  {(status.conflicted ?? 0) > 0 ? (
+                    <span className="gm-tree-conflict">
+                      {status.conflicted} conflict{(status.conflicted ?? 0) === 1 ? "" : "s"}
+                    </span>
+                  ) : null}
+                  {status.dirty && !(status.conflicted ?? 0) ? (
+                    <span className="gm-tree-dirty">dirty</span>
+                  ) : null}
                 </span>
               ) : null}
             </span>

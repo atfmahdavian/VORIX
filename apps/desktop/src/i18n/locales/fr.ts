@@ -16,6 +16,7 @@ export const fr: TranslationSchema = {
     close: "Fermer",
     back: "Retour",
     next: "Suivant",
+    later: "Plus tard",
     skip: "Passer",
     loading: "Chargement…",
     browse: "Parcourir",
@@ -26,6 +27,14 @@ export const fr: TranslationSchema = {
     search: "Rechercher",
     yes: "Oui",
     no: "Non",
+  },
+  update: {
+    available: "VORIX {{version}} est prêt — mettez à jour sans quitter l’app.",
+    action: "Mettre à jour",
+    downloading: "Téléchargement de VORIX {{version}}…",
+    restarting: "Redémarrage vers VORIX {{version}}…",
+    failed: "Échec de la mise à jour. Réessayez ou téléchargez depuis GitHub Releases.",
+    retry: "Réessayer",
   },
   brand: {
     tagline: "Gérer · Synchroniser · Grandir",

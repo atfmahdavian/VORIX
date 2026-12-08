@@ -6,6 +6,7 @@ import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
 import { VorixMotionArt } from "@/components/art/VorixMotionArt";
 import { ContributorActivityPanel } from "@/components/dashboard/ContributorActivity";
 import { LibraryVisuals } from "@/components/dashboard/LibraryVisuals";
+import { ResizableColumns } from "@/components/shell/ResizableColumns";
 import {
   queryKeys,
   useFavoriteRepositoriesQuery,
@@ -263,57 +264,79 @@ export function DashboardScreen() {
               totalRepos={contributorsQuery.data?.repositoryCount}
             />
 
-            <div className="grid gap-8 lg:grid-cols-2">
-              <section>
-                <div className="mb-3 flex items-baseline justify-between gap-2">
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-                    Recent
-                  </h2>
-                </div>
-                {recent.length === 0 ? (
-                  <EmptyState compact title="No recent repositories" />
-                ) : (
-                  <ul className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-1.5 shadow-[var(--shadow-sm)]">
-                    {recent.map((repo) => (
-                      <RepoListItem
-                        key={repo.id}
-                        repo={repo}
-                        favorited={favoriteIds.has(repo.id)}
-                        onOpen={() => void openRepositoryRow(repo)}
-                        onToggleFavorite={invalidateFavorites}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              <section>
-                <div className="mb-3 flex items-baseline justify-between gap-2">
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-                    Favorites
-                  </h2>
-                </div>
-                {favorites.length === 0 ? (
-                  <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] px-4 py-6">
-                    <p className="text-xs text-[var(--color-text-subtle)]">
-                      Star repositories from Recent to pin them here.
-                    </p>
-                  </div>
-                ) : (
-                  <ul className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-1.5 shadow-[var(--shadow-sm)]">
-                    {favorites.map((repo) => (
-                      <RepoListItem
-                        key={repo.id}
-                        repo={repo}
-                        favorited
-                        onOpen={() => void openRepositoryRow(repo)}
-                        onToggleFavorite={invalidateFavorites}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </section>
-            </div>
+            <ResizableColumns
+              storageKey="dashboard-lists"
+              stackBelow={720}
+              className="min-h-[12rem] gap-0"
+              panes={[
+                {
+                  id: "recent",
+                  defaultSize: 420,
+                  minSize: 240,
+                  maxSize: 720,
+                  className: "!border-e-0 bg-transparent",
+                  children: (
+                    <section className="min-h-0 flex-1 pe-3">
+                      <div className="mb-3 flex items-baseline justify-between gap-2">
+                        <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+                          Recent
+                        </h2>
+                      </div>
+                      {recent.length === 0 ? (
+                        <EmptyState compact title="No recent repositories" />
+                      ) : (
+                        <ul className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-1.5 shadow-[var(--shadow-sm)]">
+                          {recent.map((repo) => (
+                            <RepoListItem
+                              key={repo.id}
+                              repo={repo}
+                              favorited={favoriteIds.has(repo.id)}
+                              onOpen={() => void openRepositoryRow(repo)}
+                              onToggleFavorite={invalidateFavorites}
+                            />
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                  ),
+                },
+                {
+                  id: "favorites",
+                  defaultSize: 420,
+                  flex: true,
+                  minSize: 240,
+                  className: "!border-e-0 bg-transparent",
+                  children: (
+                    <section className="min-h-0 flex-1 ps-3">
+                      <div className="mb-3 flex items-baseline justify-between gap-2">
+                        <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+                          Favorites
+                        </h2>
+                      </div>
+                      {favorites.length === 0 ? (
+                        <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] px-4 py-6">
+                          <p className="text-xs text-[var(--color-text-subtle)]">
+                            Star repositories from Recent to pin them here.
+                          </p>
+                        </div>
+                      ) : (
+                        <ul className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-1.5 shadow-[var(--shadow-sm)]">
+                          {favorites.map((repo) => (
+                            <RepoListItem
+                              key={repo.id}
+                              repo={repo}
+                              favorited
+                              onOpen={() => void openRepositoryRow(repo)}
+                              onToggleFavorite={invalidateFavorites}
+                            />
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                  ),
+                },
+              ]}
+            />
           </>
         )}
       </div>

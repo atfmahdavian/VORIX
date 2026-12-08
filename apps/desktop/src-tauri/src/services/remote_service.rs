@@ -229,6 +229,65 @@ impl RemoteService {
         }
         Ok(())
     }
+
+    /// Stash tracked + untracked changes so a pull can proceed.
+    pub async fn stash_push(
+        runner: &GitRunner,
+        repo_path: &Path,
+        message: Option<&str>,
+        cancel: Option<Arc<AtomicBool>>,
+        progress: Option<StderrProgressCallback>,
+    ) -> AppResult<()> {
+        let mut args = vec![
+            "stash".into(),
+            "push".into(),
+            "--include-untracked".into(),
+        ];
+        if let Some(message) = message.map(str::trim).filter(|v| !v.is_empty()) {
+            args.push("-m".into());
+            args.push(message.to_string());
+        } else {
+            args.push("-m".into());
+            args.push("VORIX: stash before pull".into());
+        }
+        runner
+            .run_checked(GitCommandSpec {
+                args,
+                cwd: Some(repo_path.to_path_buf()),
+                timeout: default_timeout(),
+                cancel,
+                on_stderr_progress: progress,
+            })
+            .await?;
+        Ok(())
+    }
+
+    /// Apply and drop the most recent stash. Conflicts are returned as Conflict.
+    pub async fn stash_pop(
+        runner: &GitRunner,
+        repo_path: &Path,
+        cancel: Option<Arc<AtomicBool>>,
+        progress: Option<StderrProgressCallback>,
+    ) -> AppResult<()> {
+        let output = runner
+            .run(GitCommandSpec {
+                args: vec!["stash".into(), "pop".into()],
+                cwd: Some(repo_path.to_path_buf()),
+                timeout: default_timeout(),
+                cancel,
+                on_stderr_progress: progress,
+            })
+            .await?;
+        if output.exit_code != 0 {
+            let details = truncate(&output.stderr);
+            let lower = details.to_lowercase();
+            if lower.contains("conflict") || lower.contains("merge failed") {
+                return Err(AppError::Conflict { details });
+            }
+            return Err(AppError::GitExecutionFailed { details });
+        }
+        Ok(())
+    }
 }
 
 fn validate_remote_name(name: &str) -> AppResult<()> {

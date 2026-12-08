@@ -1,10 +1,10 @@
 [package]
 name = "vorix"
-version = "0.1.0"
+version = "0.1.1"
 description = "VORIX — refined Git management desktop application"
 authors = ["atfmahdavian"]
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.90"
 homepage = "https://github.com/atfmahdavian/VORIX"
 repository = "https://github.com/atfmahdavian/VORIX"
 
@@ -30,7 +30,11 @@ dirs = "6"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 which = "7"
+tauri-plugin-process = "2"
 
 [dev-dependencies]
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "process", "time"] }
+
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-updater = "2"

@@ -15,6 +15,7 @@ export const en = {
     back: "Back",
     next: "Next",
     skip: "Skip",
+    later: "Later",
     loading: "Loading…",
     browse: "Browse",
     change: "Change",
@@ -24,6 +25,14 @@ export const en = {
     search: "Search",
     yes: "Yes",
     no: "No",
+  },
+  update: {
+    available: "VORIX {{version}} is ready — update without leaving the app.",
+    action: "Update now",
+    downloading: "Downloading VORIX {{version}}…",
+    restarting: "Restarting into VORIX {{version}}…",
+    failed: "Update failed. Try again, or download from GitHub Releases.",
+    retry: "Retry",
   },
   brand: {
     tagline: "Manage · Sync · Grow",

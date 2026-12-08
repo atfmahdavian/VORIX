@@ -16,6 +16,7 @@ export const de: TranslationSchema = {
     close: "Schließen",
     back: "Zurück",
     next: "Weiter",
+    later: "Später",
     skip: "Überspringen",
     loading: "Laden…",
     browse: "Durchsuchen",
@@ -26,6 +27,14 @@ export const de: TranslationSchema = {
     search: "Suchen",
     yes: "Ja",
     no: "Nein",
+  },
+  update: {
+    available: "VORIX {{version}} ist bereit — aktualisieren ohne die App zu verlassen.",
+    action: "Jetzt aktualisieren",
+    downloading: "VORIX {{version}} wird heruntergeladen…",
+    restarting: "Neustart mit VORIX {{version}}…",
+    failed: "Update fehlgeschlagen. Erneut versuchen oder von GitHub Releases laden.",
+    retry: "Erneut",
   },
   brand: {
     tagline: "Verwalten · Synchronisieren · Wachsen",

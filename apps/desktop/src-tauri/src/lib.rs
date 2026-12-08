@@ -32,6 +32,7 @@ use crate::commands::{
     remote::{
         add_repository_remote, fetch_repository, list_repository_remotes, pull_repository,
         push_repository, remove_repository_remote, set_repository_remote_url,
+        stash_pop_repository, stash_push_repository,
     },
     repository::{
         list_favorite_repositories, list_recent_repositories, list_repositories,
@@ -62,7 +63,13 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
+            #[cfg(desktop)]
+            {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
             let resolver = app.path();
             let app_data_dir = resolver
                 .app_data_dir()
@@ -128,6 +135,8 @@ pub fn run() {
             fetch_repository,
             pull_repository,
             push_repository,
+            stash_push_repository,
+            stash_pop_repository,
             list_repository_commits,
             list_commit_files,
             list_workspace_contributor_activity,

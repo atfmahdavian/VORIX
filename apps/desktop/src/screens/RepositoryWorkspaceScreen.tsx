@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DiffQuery } from "@gitmanager/shared-types";
-import { Button, EmptyState } from "@gitmanager/ui";
+import { Button, Dialog, EmptyState } from "@gitmanager/ui";
 import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
 import {
   RepositoryContextBar,
@@ -22,7 +22,8 @@ import {
   useRepositoryStatusQuery,
   useWorkspacesQuery,
 } from "@/hooks/queries";
-import { explainGitFailure } from "@/lib/git-error";
+import { pullWithStash } from "@/lib/bulk-remote";
+import { explainGitFailure, isLocalChangesBlockingPull } from "@/lib/git-error";
 import { groupStatusEntries, validateCommitMessage } from "@/lib/repository-status";
 import { InvokeError, isNativeBackendAvailable } from "@/lib/invoke";
 import { nativeApi } from "@/services/native";
@@ -58,6 +59,11 @@ export function RepositoryWorkspaceScreen() {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [stashPullPrompt, setStashPullPrompt] = useState<{
+    remote: string | null;
+    branch: string | null;
+    detail: string;
+  } | null>(null);
   const showFeedback = useFeedbackStore((s) => s.show);
 
   const statusQuery = useRepositoryStatusQuery(repositoryId);
@@ -128,6 +134,69 @@ export function RepositoryWorkspaceScreen() {
       showFeedback("error", successTitle, details, () => {
         void runMutation(fn, successTitle);
       });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const runPull = async (remote: string | null, branch: string | null) => {
+    if (!repositoryId || busyRef.current) return;
+    if (!branch) {
+      const details = "Check out a branch before pulling.";
+      setError(details);
+      showFeedback("error", "Pull failed", details);
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await nativeApi.pullRepository(repositoryId, remote, branch);
+      await invalidateRepo(repositoryId, workspaceId);
+      await statusQuery.refetch();
+      showFeedback("success", "Pulled");
+    } catch (err) {
+      const details = failureDetails(err, "Pull failed.");
+      if (isLocalChangesBlockingPull(details)) {
+        setStashPullPrompt({ remote, branch, detail: details });
+        showFeedback("info", "Local changes block pull", "Stash them to continue.");
+      } else {
+        setError(details);
+        showFeedback("error", "Pull failed", details, () => {
+          void runPull(remote, branch);
+        });
+      }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const confirmStashAndPull = async () => {
+    if (!repositoryId || !stashPullPrompt || busyRef.current) return;
+    const { remote, branch } = stashPullPrompt;
+    setStashPullPrompt(null);
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const outcome = await pullWithStash(repositoryId, remote, branch);
+      await invalidateRepo(repositoryId, workspaceId);
+      await statusQuery.refetch();
+      if (outcome.popConflict) {
+        showFeedback(
+          "info",
+          "Pulled — stash has conflicts",
+          outcome.popConflict,
+        );
+      } else {
+        showFeedback("success", "Stashed, pulled, and restored changes");
+      }
+    } catch (err) {
+      const details = failureDetails(err, "Stash & pull failed.");
+      setError(details);
+      showFeedback("error", "Stash & pull failed", details);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -247,18 +316,7 @@ export function RepositoryWorkspaceScreen() {
             "Fetched",
           )
         }
-        onPull={() => {
-          if (!currentBranch) {
-            const details = "Check out a branch before pulling.";
-            setError(details);
-            showFeedback("error", "Pull failed", details);
-            return;
-          }
-          void runMutation(
-            () => nativeApi.pullRepository(repositoryId, null, currentBranch),
-            "Pulled",
-          );
-        }}
+        onPull={() => void runPull(null, currentBranch)}
         onPush={() => runPush(false)}
         onPublish={() => runPush(true)}
       />
@@ -343,7 +401,12 @@ export function RepositoryWorkspaceScreen() {
             setHistorySearch(value);
             setExtraCommits([]);
           }}
-          loading={historyQuery.isLoading}
+          loading={historyQuery.isPending}
+          error={
+            historyQuery.isError
+              ? failureDetails(historyQuery.error, "Could not load commit history.")
+              : null
+          }
           commits={[...(historyQuery.data?.commits ?? []), ...extraCommits]}
           selectedCommit={selectedCommit}
           onSelectCommit={(hash) => {
@@ -449,12 +512,7 @@ export function RepositoryWorkspaceScreen() {
               "Fetched",
             )
           }
-          onPull={(remote, branch) =>
-            void runMutation(
-              () => nativeApi.pullRepository(repositoryId, remote, branch),
-              "Pulled",
-            )
-          }
+          onPull={(remote, branch) => void runPull(remote, branch)}
           onPush={(remote, branch) => {
             if (!branch) {
               const details = "Check out a branch before pushing.";
@@ -469,6 +527,33 @@ export function RepositoryWorkspaceScreen() {
           }}
         />
       ) : null}
+
+      <Dialog
+        open={stashPullPrompt !== null}
+        title="Stash local changes and pull?"
+        description={
+          stashPullPrompt
+            ? "Local changes would be overwritten by pull. VORIX can stash them, pull, then re-apply the stash — same idea as GitHub Desktop."
+            : undefined
+        }
+        onClose={() => {
+          if (!busy) setStashPullPrompt(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setStashPullPrompt(null)}
+            >
+              Not now
+            </Button>
+            <Button loading={busy} onClick={() => void confirmStashAndPull()}>
+              Stash & pull
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

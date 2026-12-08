@@ -309,17 +309,43 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn repo_lock_blocks_parallel_operations() {
-        let registry = RepoLockRegistry::new();
-        let temp = tempfile::tempdir().expect("tempdir");
-        let path = temp.path().join("repo");
-        std::fs::create_dir_all(&path).expect("dir");
+    async fn repo_lock_serializes_parallel_operations() {
+        use std::sync::Arc;
+        use tokio::sync::Mutex;
 
-        let guard = registry.try_acquire(&path).await.expect("first lock");
-        let blocked = registry.try_acquire(&path).await;
-        assert!(blocked.is_err());
-        drop(guard);
-        registry.try_acquire(&path).await.expect("second lock");
+        let registry = Arc::new(RepoLockRegistry::new());
+        let temp = tempfile::tempdir().expect("tempdir");
+        let path = Arc::new(temp.path().join("repo"));
+        std::fs::create_dir_all(path.as_ref()).expect("dir");
+
+        let order = Arc::new(Mutex::new(Vec::new()));
+        let a = {
+            let registry = Arc::clone(&registry);
+            let path = Arc::clone(&path);
+            let order = Arc::clone(&order);
+            tokio::spawn(async move {
+                let _guard = registry.try_acquire(&path).await.expect("lock a");
+                order.lock().await.push("a-start");
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                order.lock().await.push("a-end");
+            })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        let b = {
+            let registry = Arc::clone(&registry);
+            let path = Arc::clone(&path);
+            let order = Arc::clone(&order);
+            tokio::spawn(async move {
+                let _guard = registry.try_acquire(&path).await.expect("lock b");
+                order.lock().await.push("b");
+            })
+        };
+        a.await.expect("join a");
+        b.await.expect("join b");
+        assert_eq!(
+            order.lock().await.clone(),
+            vec!["a-start", "a-end", "b"]
+        );
     }
 
     #[tokio::test]

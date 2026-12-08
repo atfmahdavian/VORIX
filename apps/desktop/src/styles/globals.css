@@ -398,6 +398,14 @@ select {
   background: var(--color-warning);
 }
 
+.gm-tree-status--behind {
+  background: var(--color-neon);
+}
+
+.gm-tree-status--conflict {
+  background: var(--color-danger);
+}
+
 .gm-tree-status--clean {
   background: var(--color-success);
 }
@@ -480,13 +488,42 @@ html[dir="rtl"] .gm-tree-repo--active {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
+.gm-tree-repo--behind {
+  background: color-mix(in srgb, var(--color-neon) 10%, transparent);
+  box-shadow: inset 2px 0 0 var(--color-neon);
+}
+
+html[dir="rtl"] .gm-tree-repo--behind {
+  box-shadow: inset -2px 0 0 var(--color-neon);
+}
+
+.gm-tree-repo--conflict {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--color-danger);
+}
+
+html[dir="rtl"] .gm-tree-repo--conflict {
+  box-shadow: inset -2px 0 0 var(--color-danger);
+}
+
 .gm-tree-sync {
   color: var(--color-accent);
   font-variant-numeric: tabular-nums;
 }
 
+.gm-tree-sync--behind {
+  color: var(--color-neon);
+  font-weight: 600;
+}
+
 .gm-tree-dirty {
   color: var(--color-warning);
+}
+
+.gm-tree-conflict {
+  color: var(--color-danger);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .gm-repo-rail {

@@ -1,8 +1,8 @@
 {
   "name": "vorix",
   "private": true,
-  "version": "0.1.0",
-  "description": "VORIX — premium cross-platform Git workspace (internal packages: @gitmanager/*)",
+  "version": "0.1.1",
+  "description": "VORIX \u2014 premium cross-platform Git workspace (internal packages: @gitmanager/*)",
   "packageManager": "pnpm@12.26.0",
   "scripts": {
     "dev": "pnpm --filter @gitmanager/desktop tauri dev",

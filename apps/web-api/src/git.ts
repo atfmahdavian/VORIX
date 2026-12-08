@@ -162,15 +162,16 @@ export async function listCommits(
   const args = [
     "log",
     `--max-count=${limit + 1}`,
-    "--format=%H%x00%h%x00%s%x00%b%x00%an%x00%ae%x00%aI%x00%P",
+    // Leading RS so multiline commit bodies do not break record splitting.
+    "--format=%x1e%H%x00%h%x00%s%x00%b%x00%an%x00%ae%x00%aI%x00%P",
   ];
   if (opts.cursor) args.push(opts.cursor);
   if (opts.search?.trim()) args.push(`--grep=${opts.search.trim()}`, "-i");
 
   const { stdout } = await runGit(path, args);
   const rows = stdout
-    .split("\n")
-    .map((line) => line.trim())
+    .split("\u{1e}")
+    .map((line) => line.replace(/^[\r\n]+|[\r\n]+$/g, ""))
     .filter(Boolean)
     .map((line) => {
       const [hash, shortHash, subject, body, authorName, authorEmail, authoredAt, parents] =
@@ -186,7 +187,8 @@ export async function listCommits(
         parents: parents ? parents.split(" ").filter(Boolean) : [],
         refs: [] as string[],
       };
-    });
+    })
+    .filter((row) => Boolean(row.hash) && /^[0-9a-f]{7,}$/i.test(row.hash));
 
   const hasMore = rows.length > limit;
   const commits = hasMore ? rows.slice(0, limit) : rows;

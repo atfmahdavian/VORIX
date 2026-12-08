@@ -533,10 +533,32 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
       case "pull_repository": {
         const store = await loadStore();
         const repo = await findRepo(store, String(args.repositoryId));
-        const gitArgs = ["pull"];
+        const gitArgs = ["pull", "--ff-only"];
         if (args.remote) gitArgs.push(String(args.remote));
         if (args.branch) gitArgs.push(String(args.branch));
         await runGit(repo.path, gitArgs);
+        return ok(null);
+      }
+      case "stash_push_repository": {
+        const store = await loadStore();
+        const repo = await findRepo(store, String(args.repositoryId));
+        const message =
+          typeof args.message === "string" && args.message.trim()
+            ? args.message.trim()
+            : "VORIX: stash before pull";
+        await runGit(repo.path, [
+          "stash",
+          "push",
+          "--include-untracked",
+          "-m",
+          message,
+        ]);
+        return ok(null);
+      }
+      case "stash_pop_repository": {
+        const store = await loadStore();
+        const repo = await findRepo(store, String(args.repositoryId));
+        await runGit(repo.path, ["stash", "pop"]);
         return ok(null);
       }
       case "push_repository": {

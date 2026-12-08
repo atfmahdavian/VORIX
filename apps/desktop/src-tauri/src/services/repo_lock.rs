@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use tokio::sync::{Mutex, RwLock};
 
-use crate::error::{AppError, AppResult};
+use crate::error::AppResult;
 
 pub struct RepoLockRegistry {
     locks: RwLock<HashMap<String, Arc<Mutex<()>>>>,
@@ -33,17 +33,12 @@ impl RepoLockRegistry {
         self.lock_key(&key).await
     }
 
+    /// Wait for the per-repo lock. Read queries (status, history, branches, …)
+    /// often fire together when opening a repository; failing fast made history
+    /// look empty. Mutations still serialize correctly by awaiting the same lock.
     pub async fn try_acquire(&self, path: &Path) -> AppResult<tokio::sync::OwnedMutexGuard<()>> {
         let mutex = self.lock_path(path).await;
-        match mutex.try_lock_owned() {
-            Ok(guard) => Ok(guard),
-            Err(_) => Err(AppError::OperationInProgress {
-                details: format!(
-                    "Another Git operation is in progress for {}",
-                    path.display()
-                ),
-            }),
-        }
+        Ok(mutex.lock_owned().await)
     }
 }
 

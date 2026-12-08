@@ -5,7 +5,9 @@ import { branding } from "@gitmanager/design-tokens";
 import { Button, Dialog, Dropdown, EmptyState, Input, LoadingState, cn } from "@gitmanager/ui";
 import { BrandLogo } from "@/components/art/BrandLogo";
 import { VorixMotionArt } from "@/components/art/VorixMotionArt";
+import { ResizeEdge } from "@/components/shell/ResizableColumns";
 import { RepositoryFolderList } from "@/components/shell/RepositoryFolderList";
+import { readLayoutSizes } from "@/lib/layout-storage";
 import {
   CloneActionIcon,
   ImportManyActionIcon,
@@ -43,11 +45,21 @@ const NAV_ITEMS: {
   { id: "settings", labelKey: "nav.settings", icon: NavSettingsIcon, tour: "tour-nav-settings" },
 ];
 
+const SIDEBAR_DEFAULT_WIDTH = 280;
+const SIDEBAR_MIN_WIDTH = 220;
+const SIDEBAR_MAX_WIDTH = 480;
+
 export function Sidebar() {
   const { t } = useTranslation();
   const currentView = useUiStore((s) => s.currentView);
   const setView = useUiStore((s) => s.setView);
   const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const saved = readLayoutSizes("sidebar");
+    const value = saved?.[0];
+    if (typeof value !== "number" || !Number.isFinite(value)) return SIDEBAR_DEFAULT_WIDTH;
+    return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, value));
+  });
   const activeRepositoryId = useUiStore((s) => s.activeRepositoryId);
   const setActiveWorkspaceId = useUiStore((s) => s.setActiveWorkspaceId);
   const openRepository = useUiStore((s) => s.openRepository);
@@ -86,11 +98,21 @@ export function Sidebar() {
 
   const activeStatus = useMemo(() => {
     if (!statusQuery.data) return null;
+    const conflicted = statusQuery.data.entries.filter((entry) => {
+      const xy = entry.xy.length >= 2 ? entry.xy : `${entry.xy} `;
+      return (
+        entry.kind === "unmerged" ||
+        xy[0] === "U" ||
+        xy[1] === "U" ||
+        (xy[0] === "D" && xy[1] === "D")
+      );
+    }).length;
     return {
       branch: statusQuery.data.branch.head ?? null,
       dirty: !isWorkingTreeClean(statusQuery.data),
       ahead: statusQuery.data.branch.ahead,
       behind: statusQuery.data.branch.behind,
+      conflicted,
     };
   }, [statusQuery.data]);
 
@@ -144,10 +166,20 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "flex shrink-0 flex-col border-e border-[var(--color-border)] bg-[var(--color-sidebar)] transition-[width] duration-[var(--motion-normal)] ease-[var(--motion-ease)]",
-        collapsed ? "w-[var(--sidebar-collapsed-width)]" : "w-[var(--sidebar-width)]",
+        "relative flex shrink-0 flex-col border-e border-[var(--color-border)] bg-[var(--color-sidebar)]",
+        collapsed &&
+          "w-[var(--sidebar-collapsed-width)] transition-[width] duration-[var(--motion-normal)] ease-[var(--motion-ease)]",
       )}
+      style={collapsed ? undefined : { width: sidebarWidth }}
     >
+      <ResizeEdge
+        value={sidebarWidth}
+        min={SIDEBAR_MIN_WIDTH}
+        max={SIDEBAR_MAX_WIDTH}
+        onChange={setSidebarWidth}
+        storageKey="sidebar"
+        disabled={collapsed}
+      />
       {!collapsed ? (
         <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--color-border)] px-2.5">
           <div className="min-w-0 flex-1">

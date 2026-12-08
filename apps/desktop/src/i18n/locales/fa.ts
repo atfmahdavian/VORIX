@@ -17,6 +17,7 @@ export const fa: TranslationSchema = {
     back: "قبلی",
     next: "بعدی",
     skip: "رد کردن",
+    later: "بعداً",
     loading: "در حال بارگذاری…",
     browse: "انتخاب",
     change: "تغییر",
@@ -26,6 +27,14 @@ export const fa: TranslationSchema = {
     search: "جستجو",
     yes: "بله",
     no: "خیر",
+  },
+  update: {
+    available: "نسخه {{version}} آماده است — بدون رفتن به گیت‌هاب به‌روز کنید.",
+    action: "به‌روزرسانی",
+    downloading: "در حال دانلود VORIX {{version}}…",
+    restarting: "در حال راه‌اندازی مجدد با نسخه {{version}}…",
+    failed: "به‌روزرسانی ناموفق بود. دوباره تلاش کنید یا از Releases دانلود کنید.",
+    retry: "تلاش دوباره",
   },
   brand: {
     tagline: "مدیریت · همگام‌سازی · رشد",

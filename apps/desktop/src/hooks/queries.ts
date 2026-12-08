@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DiffQuery, UpdateSettingsInput } from "@gitmanager/shared-types";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { DiffQuery, RepositoryStatus, UpdateSettingsInput } from "@gitmanager/shared-types";
+import { groupStatusEntries, isWorkingTreeClean } from "@/lib/repository-status";
 import { nativeApi } from "@/services/native";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -113,6 +114,11 @@ export function useFavoriteRepositoriesQuery() {
   });
 }
 
+function statusHasConflicts(status: RepositoryStatus | undefined): boolean {
+  if (!status) return false;
+  return groupStatusEntries(status.entries).conflicted.length > 0;
+}
+
 export function useRepositoryStatusQuery(repositoryId: string | null) {
   const currentView = useUiStore((s) => s.currentView);
   const enabled = Boolean(repositoryId);
@@ -121,9 +127,52 @@ export function useRepositoryStatusQuery(repositoryId: string | null) {
     queryKey: queryKeys.repositoryStatus(repositoryId ?? ""),
     queryFn: () => nativeApi.getRepositoryStatus(repositoryId!),
     enabled,
-    refetchInterval:
-      enabled && currentView === "repository" ? 5_000 : false,
+    refetchInterval: (query) => {
+      if (!enabled) return false;
+      if (statusHasConflicts(query.state.data)) return 2_000;
+      if (currentView === "repository") return 5_000;
+      return false;
+    },
   });
+}
+
+export type LibraryRepoSync = {
+  branch: string | null;
+  dirty: boolean;
+  ahead: number;
+  behind: number;
+  conflicted: number;
+};
+
+/** Lightweight sync badges for every library repo (after fetch/pull). */
+export function useLibrarySyncStatuses(repositoryIds: string[]) {
+  const queries = useQueries({
+    queries: repositoryIds.map((repositoryId) => ({
+      queryKey: queryKeys.repositoryStatus(repositoryId),
+      queryFn: () => nativeApi.getRepositoryStatus(repositoryId),
+      staleTime: 12_000,
+      refetchOnWindowFocus: true,
+    })),
+  });
+
+  const byId: Record<string, LibraryRepoSync> = {};
+  repositoryIds.forEach((id, index) => {
+    const data = queries[index]?.data;
+    if (!data) return;
+    const grouped = groupStatusEntries(data.entries);
+    byId[id] = {
+      branch: data.branch.head ?? null,
+      dirty: !isWorkingTreeClean(data),
+      ahead: data.branch.ahead,
+      behind: data.branch.behind,
+      conflicted: grouped.conflicted.length,
+    };
+  });
+
+  const behindCount = Object.values(byId).filter((s) => s.behind > 0).length;
+  const conflictCount = Object.values(byId).filter((s) => s.conflicted > 0).length;
+
+  return { byId, behindCount, conflictCount, queries };
 }
 
 export function useRepositoryBranchesQuery(repositoryId: string | null) {

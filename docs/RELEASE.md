@@ -59,6 +59,18 @@ pnpm build:tauri
 
 برای تجربهٔ «بدون هشدار» بعداً می‌توان گواهی Apple/Windows را به workflow اضافه کرد.
 
+## به‌روزرسانی داخل اپ
+
+از نسخهٔ `0.1.1` به بعد، VORIX با `tauri-plugin-updater` به `latest.json` روی GitHub Releases گوش می‌دهد.
+وقتی نسخهٔ جدید منتشر شود، نوار **Update / به‌روزرسانی** بالای اپ ظاهر می‌شود و دانلود+نصب بدون رفتن به گیت‌هاب انجام می‌شود.
+
+Secrets لازم در مخزن:
+
+- `TAURI_SIGNING_PRIVATE_KEY` — کلید خصوصی signer (محتوای فایل `.key`)
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — در صورت خالی بودن پسورد، یک secret خالی یا مقدار خالی بگذارید
+
+کلید عمومی داخل `apps/desktop/src-tauri/tauri.conf.json` → `plugins.updater.pubkey` است.
+
 ## دسترسی Actions
 
 Settings → Actions → General → Workflow permissions → **Read and write permissions**  

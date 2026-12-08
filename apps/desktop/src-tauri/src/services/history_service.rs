@@ -274,7 +274,8 @@ async fn fetch_commit_page(
         "log".into(),
         format!("-{}", limit + 1),
         "--decorate=short".into(),
-        "--pretty=format:%H%x1f%h%x1f%s%x1f%b%x1f%an%x1f%ae%x1f%aI%x1f%P%x1f%D".into(),
+        // Leading RS (\x1e) so multiline %b bodies do not break record splitting.
+        "--pretty=format:%x1e%H%x1f%h%x1f%s%x1f%b%x1f%an%x1f%ae%x1f%aI%x1f%P%x1f%D".into(),
     ];
     if let Some(cursor) = cursor.map(str::trim).filter(|v| !v.is_empty()) {
         args.push(format!("{cursor}^"));
@@ -294,7 +295,7 @@ async fn fetch_commit_page(
     }
 
     let output = runner
-        .run_checked(GitCommandSpec {
+        .run(GitCommandSpec {
             args,
             cwd: Some(repo_path.to_path_buf()),
             timeout: default_timeout(),
@@ -303,13 +304,65 @@ async fn fetch_commit_page(
         })
         .await?;
 
+    if output.exit_code != 0 {
+        let details = output.stderr.to_ascii_lowercase();
+        // Unborn HEAD / empty repository — show an empty list instead of failing the panel.
+        if details.contains("does not have any commits")
+            || details.contains("bad default revision")
+            || details.contains("unknown revision")
+            || details.contains("ambiguous argument 'head'")
+        {
+            return Ok(CommitHistoryPage {
+                commits: Vec::new(),
+                next_cursor: None,
+            });
+        }
+        return Err(AppError::GitExecutionFailed {
+            details: {
+                let trimmed = output.stderr.trim();
+                if trimmed.len() <= 500 {
+                    trimmed.to_string()
+                } else {
+                    format!("{}…", &trimmed[..500])
+                }
+            },
+        });
+    }
+
+    let commits = parse_commit_log(&output.stdout);
+
+    let overflow = commits.len() as u32 > limit;
+    let mut commits = commits;
+    if overflow {
+        commits.truncate(limit as usize);
+    }
+    let next_cursor = if overflow {
+        commits.last().map(|c| c.hash.clone())
+    } else {
+        None
+    };
+
+    Ok(CommitHistoryPage {
+        commits,
+        next_cursor,
+    })
+}
+
+fn parse_commit_log(stdout: &str) -> Vec<CommitSummary> {
     let mut commits = Vec::new();
-    for record in output.stdout.split('\n') {
-        if record.trim().is_empty() {
+    for record in stdout.split('\u{1e}') {
+        let record = record.trim_matches(['\n', '\r']);
+        if record.is_empty() {
             continue;
         }
         let mut parts = record.split('\u{1f}');
-        let Some(hash) = parts.next() else { continue };
+        let Some(hash) = parts.next().map(str::trim).filter(|v| !v.is_empty()) else {
+            continue;
+        };
+        // Ignore continuation junk from older broken parsers / corrupt records.
+        if hash.len() < 7 || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
+            continue;
+        }
         let short_hash = parts.next().unwrap_or("").to_string();
         let subject = parts.next().unwrap_or("").to_string();
         let body = parts
@@ -346,21 +399,49 @@ async fn fetch_commit_page(
             refs,
         });
     }
+    commits
+}
 
-    let overflow = commits.len() as u32 > limit;
-    if overflow {
-        commits.truncate(limit as usize);
+#[cfg(test)]
+mod tests {
+    use super::parse_commit_log;
+
+    #[test]
+    fn parses_multiline_commit_bodies() {
+        let stdout = concat!(
+            "\u{1e}",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u{1f}",
+            "aaaaaaa\u{1f}",
+            "subject one\u{1f}",
+            "body line 1\nbody line 2\u{1f}",
+            "Ada\u{1f}",
+            "ada@example.com\u{1f}",
+            "2024-01-02T03:04:05+00:00\u{1f}",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\u{1f}",
+            "HEAD -> main\n",
+            "\u{1e}",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\u{1f}",
+            "bbbbbbb\u{1f}",
+            "subject two\u{1f}",
+            "\u{1f}",
+            "Ada\u{1f}",
+            "ada@example.com\u{1f}",
+            "2024-01-01T03:04:05+00:00\u{1f}",
+            "\u{1f}",
+            "tag: v1\n",
+        );
+        let commits = parse_commit_log(stdout);
+        assert_eq!(commits.len(), 2);
+        assert_eq!(commits[0].subject, "subject one");
+        assert_eq!(
+            commits[0].body.as_deref(),
+            Some("body line 1\nbody line 2")
+        );
+        assert_eq!(commits[0].author_name, "Ada");
+        assert_eq!(commits[1].subject, "subject two");
+        assert!(commits[1].body.is_none());
+        assert_eq!(commits[1].refs, vec!["tag: v1".to_string()]);
     }
-    let next_cursor = if overflow {
-        commits.last().map(|c| c.hash.clone())
-    } else {
-        None
-    };
-
-    Ok(CommitHistoryPage {
-        commits,
-        next_cursor,
-    })
 }
 
 fn merge_commit_pages(

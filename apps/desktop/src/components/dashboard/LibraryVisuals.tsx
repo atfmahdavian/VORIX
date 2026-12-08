@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import type { RecentRepository, Repository, RepositoryGroup } from "@gitmanager/shared-types";
 import { cn } from "@gitmanager/ui";
+import { ResizableColumns } from "@/components/shell/ResizableColumns";
 
 type LibraryVisualsProps = {
   repositories: Repository[];
@@ -50,93 +51,129 @@ export function LibraryVisuals({
     composition.total === 0 ? 0 : Math.round((favoriteCount / composition.total) * 100);
 
   return (
-    <section className="grid gap-4 lg:grid-cols-3">
-      <VisualPanel
-        title="Library mix"
-        subtitle="Remote vs local-only"
-        className="lg:col-span-1"
-      >
-        <DonutChart
-          segments={[
-            {
-              label: "With remote",
-              value: composition.withRemote,
-              color: "var(--color-accent)",
-            },
-            {
-              label: "Local only",
-              value: composition.localOnly,
-              color: "var(--color-neon)",
-            },
-          ]}
-          centerLabel={String(composition.total)}
-          centerHint="repos"
-        />
-        <Legend
-          items={[
-            { label: "With remote", value: composition.withRemote, color: "var(--color-accent)" },
-            { label: "Local only", value: composition.localOnly, color: "var(--color-neon)" },
-          ]}
-        />
-      </VisualPanel>
-
-      <VisualPanel title="Open rhythm" subtitle="Last 7 days">
-        <ActivityBars days={activity} />
-        <p className="mt-3 text-[10px] text-[var(--color-text-subtle)]">
-          Opens tracked from Recent · peak{" "}
-          <span className="font-medium text-[var(--color-text-muted)]">
-            {Math.max(0, ...activity.map((d) => d.count))}
-          </span>
-        </p>
-      </VisualPanel>
-
-      <VisualPanel title="Placement" subtitle="Folders vs root">
-        <StackMeter
-          segments={[
-            {
-              label: "In folders",
-              value: composition.inFolder,
-              color: "var(--color-accent)",
-            },
-            {
-              label: "At root",
-              value: composition.atRoot,
-              color: "var(--color-neon)",
-            },
-          ]}
-        />
-        <div className="mt-4 space-y-2">
-          {folderBars.rows.length === 0 ? (
-            <p className="text-[11px] text-[var(--color-text-subtle)]">
-              No folder assignments yet — drag repos onto folders in the sidebar.
-            </p>
-          ) : (
-            folderBars.rows.map((row) => (
-              <BarRow
-                key={row.id}
-                label={row.name}
-                value={row.count}
-                max={folderBars.max}
-                tone="accent"
+    <ResizableColumns
+      storageKey="dashboard-visuals"
+      stackBelow={900}
+      className="min-h-0"
+      panes={[
+        {
+          id: "mix",
+          defaultSize: 300,
+          minSize: 220,
+          maxSize: 480,
+          className: "!border-e-0 bg-transparent pe-2",
+          children: (
+            <VisualPanel title="Library mix" subtitle="Remote vs local-only">
+              <DonutChart
+                segments={[
+                  {
+                    label: "With remote",
+                    value: composition.withRemote,
+                    color: "var(--color-accent)",
+                  },
+                  {
+                    label: "Local only",
+                    value: composition.localOnly,
+                    color: "var(--color-neon)",
+                  },
+                ]}
+                centerLabel={String(composition.total)}
+                centerHint="repos"
               />
-            ))
-          )}
-          {folderBars.unfiled > 0 ? (
-            <BarRow
-              label="Root"
-              value={folderBars.unfiled}
-              max={Math.max(folderBars.max, folderBars.unfiled)}
-              tone="neon"
-            />
-          ) : null}
-        </div>
-        <p className="mt-3 text-[10px] text-[var(--color-text-subtle)]">
-          Favorites cover{" "}
-          <span className="font-medium text-[var(--color-text-muted)]">{favoriteShare}%</span> of
-          the library
-        </p>
-      </VisualPanel>
-    </section>
+              <Legend
+                items={[
+                  {
+                    label: "With remote",
+                    value: composition.withRemote,
+                    color: "var(--color-accent)",
+                  },
+                  {
+                    label: "Local only",
+                    value: composition.localOnly,
+                    color: "var(--color-neon)",
+                  },
+                ]}
+              />
+            </VisualPanel>
+          ),
+        },
+        {
+          id: "rhythm",
+          defaultSize: 300,
+          minSize: 220,
+          maxSize: 520,
+          className: "!border-e-0 bg-transparent px-1",
+          children: (
+            <VisualPanel title="Open rhythm" subtitle="Last 7 days">
+              <ActivityBars days={activity} />
+              <p className="mt-3 text-[10px] text-[var(--color-text-subtle)]">
+                Opens tracked from Recent · peak{" "}
+                <span className="font-medium text-[var(--color-text-muted)]">
+                  {Math.max(0, ...activity.map((d) => d.count))}
+                </span>
+              </p>
+            </VisualPanel>
+          ),
+        },
+        {
+          id: "placement",
+          defaultSize: 320,
+          flex: true,
+          minSize: 240,
+          className: "!border-e-0 bg-transparent ps-2",
+          children: (
+            <VisualPanel title="Placement" subtitle="Folders vs root">
+              <StackMeter
+                segments={[
+                  {
+                    label: "In folders",
+                    value: composition.inFolder,
+                    color: "var(--color-accent)",
+                  },
+                  {
+                    label: "At root",
+                    value: composition.atRoot,
+                    color: "var(--color-neon)",
+                  },
+                ]}
+              />
+              <div className="mt-4 space-y-2">
+                {folderBars.rows.length === 0 ? (
+                  <p className="text-[11px] text-[var(--color-text-subtle)]">
+                    No folder assignments yet — drag repos onto folders in the sidebar.
+                  </p>
+                ) : (
+                  folderBars.rows.map((row) => (
+                    <BarRow
+                      key={row.id}
+                      label={row.name}
+                      value={row.count}
+                      max={folderBars.max}
+                      tone="accent"
+                    />
+                  ))
+                )}
+                {folderBars.unfiled > 0 ? (
+                  <BarRow
+                    label="Root"
+                    value={folderBars.unfiled}
+                    max={Math.max(folderBars.max, folderBars.unfiled)}
+                    tone="neon"
+                  />
+                ) : null}
+              </div>
+              <p className="mt-3 text-[10px] text-[var(--color-text-subtle)]">
+                Favorites cover{" "}
+                <span className="font-medium text-[var(--color-text-muted)]">
+                  {favoriteShare}%
+                </span>{" "}
+                of the library
+              </p>
+            </VisualPanel>
+          ),
+        },
+      ]}
+    />
   );
 }
 

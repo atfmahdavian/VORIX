@@ -1,5 +1,5 @@
 import { InvokeError } from "@/lib/invoke";
-import { explainGitFailure } from "@/lib/git-error";
+import { explainGitFailure, isLocalChangesBlockingPull } from "@/lib/git-error";
 import { nativeApi } from "@/services/native";
 
 export type BulkRemoteAction = "fetch" | "pull" | "push";
@@ -8,6 +8,8 @@ export interface BulkRemoteResult {
   repositoryId: string;
   name: string;
   ok: boolean;
+  /** Pull blocked by local changes — offer stash & pull. */
+  needsStash?: boolean;
   detail?: string;
 }
 
@@ -32,16 +34,49 @@ function remoteAndBranch(upstream: string | null | undefined, head: string | nul
   return { remote: "origin", branch };
 }
 
+/** Stash → pull --ff-only → stash pop (pop conflicts left for the user). */
+export async function pullWithStash(
+  repositoryId: string,
+  remote?: string | null,
+  branch?: string | null,
+): Promise<{ popConflict?: string }> {
+  await nativeApi.stashPushRepository(repositoryId, "VORIX: stash before pull");
+  try {
+    await nativeApi.pullRepository(repositoryId, remote ?? null, branch ?? null);
+  } catch (err) {
+    // Leave the stash for the user if pull still fails.
+    throw err;
+  }
+  try {
+    await nativeApi.stashPopRepository(repositoryId);
+    return {};
+  } catch (err) {
+    const detail = failureDetails(err, "Stash pop left conflicts.");
+    return { popConflict: detail };
+  }
+}
+
 async function runOne(
   action: BulkRemoteAction,
   repositoryId: string,
-): Promise<{ ok: boolean; detail?: string }> {
+  options?: { stashAndPull?: boolean },
+): Promise<{ ok: boolean; needsStash?: boolean; detail?: string }> {
   try {
     if (action === "fetch") {
       await nativeApi.fetchRepository(repositoryId, null);
       return { ok: true };
     }
     if (action === "pull") {
+      if (options?.stashAndPull) {
+        const outcome = await pullWithStash(repositoryId, null, null);
+        if (outcome.popConflict) {
+          return {
+            ok: true,
+            detail: `Pulled; stash re-applied with conflicts.\n${outcome.popConflict}`,
+          };
+        }
+        return { ok: true };
+      }
       await nativeApi.pullRepository(repositoryId, null, null);
       return { ok: true };
     }
@@ -63,7 +98,11 @@ async function runOne(
     );
     return { ok: true };
   } catch (err) {
-    return { ok: false, detail: failureDetails(err, `${action} failed.`) };
+    const detail = failureDetails(err, `${action} failed.`);
+    if (action === "pull" && !options?.stashAndPull && isLocalChangesBlockingPull(detail)) {
+      return { ok: false, needsStash: true, detail };
+    }
+    return { ok: false, detail };
   }
 }
 
@@ -72,17 +111,19 @@ export async function runBulkRemoteAction(
   action: BulkRemoteAction,
   repositories: { id: string; name: string }[],
   onProgress?: (done: number, total: number, currentName: string) => void,
+  options?: { stashAndPull?: boolean },
 ): Promise<BulkRemoteResult[]> {
   const results: BulkRemoteResult[] = [];
   const total = repositories.length;
   for (let index = 0; index < repositories.length; index += 1) {
     const repo = repositories[index]!;
     onProgress?.(index, total, repo.name);
-    const outcome = await runOne(action, repo.id);
+    const outcome = await runOne(action, repo.id, options);
     results.push({
       repositoryId: repo.id,
       name: repo.name,
       ok: outcome.ok,
+      needsStash: outcome.needsStash,
       detail: outcome.detail,
     });
   }
@@ -96,6 +137,7 @@ export function summarizeBulkResults(
 ): { title: string; detail: string; tone: "success" | "error" | "info" } {
   const ok = results.filter((r) => r.ok).length;
   const failed = results.filter((r) => !r.ok);
+  const needsStash = results.filter((r) => r.needsStash).length;
   const verb =
     action === "fetch" ? "Fetched" : action === "pull" ? "Pulled" : "Pushed";
   if (failed.length === 0) {
@@ -103,6 +145,13 @@ export function summarizeBulkResults(
       tone: "success",
       title: `${verb} ${ok} repositor${ok === 1 ? "y" : "ies"}`,
       detail: results.map((r) => r.name).join(", "),
+    };
+  }
+  if (needsStash > 0 && needsStash === failed.length) {
+    return {
+      tone: "info",
+      title: `${needsStash} repo${needsStash === 1 ? "" : "s"} need stash before pull`,
+      detail: failed.map((r) => `${r.name}: local changes would be overwritten`).join("\n"),
     };
   }
   if (ok === 0) {

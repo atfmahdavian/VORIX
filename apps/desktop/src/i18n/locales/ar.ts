@@ -16,6 +16,7 @@ export const ar: TranslationSchema = {
     close: "إغلاق",
     back: "رجوع",
     next: "التالي",
+    later: "لاحقاً",
     skip: "تخطي",
     loading: "جارٍ التحميل…",
     browse: "استعراض",
@@ -26,6 +27,14 @@ export const ar: TranslationSchema = {
     search: "بحث",
     yes: "نعم",
     no: "لا",
+  },
+  update: {
+    available: "الإصدار {{version}} جاهز — حدّث دون مغادرة التطبيق.",
+    action: "تحديث الآن",
+    downloading: "جارٍ تنزيل VORIX {{version}}…",
+    restarting: "جارٍ إعادة التشغيل إلى VORIX {{version}}…",
+    failed: "فشل التحديث. أعد المحاولة أو حمّل من GitHub Releases.",
+    retry: "إعادة المحاولة",
   },
   brand: {
     tagline: "إدارة · مزامنة · نمو",

@@ -21,4 +21,11 @@ describe("explainGitFailure", () => {
     );
     expect(message).toContain("Publish");
   });
+
+  it("explains local changes blocking pull", () => {
+    const message = explainGitFailure(
+      "error: Your local changes to the following files would be overwritten by merge",
+    );
+    expect(message).toContain("Stash");
+  });
 });

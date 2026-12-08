@@ -414,6 +414,24 @@ export const nativeApi = {
     });
   },
 
+  async stashPushRepository(
+    repositoryId: string,
+    message?: string | null,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Stashing");
+    return invokeCommand(COMMANDS.stashPushRepository, {
+      repositoryId,
+      message,
+      operationId,
+    });
+  },
+
+  async stashPopRepository(repositoryId: string, operationId?: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Applying stash");
+    return invokeCommand(COMMANDS.stashPopRepository, { repositoryId, operationId });
+  },
+
   async listRepositoryCommits(repositoryId: string, query?: HistoryQuery) {
     if (!isNativeBackendAvailable()) requireBackend("Loading history");
     return invokeCommand(COMMANDS.listRepositoryCommits, {

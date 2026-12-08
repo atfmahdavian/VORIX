@@ -152,3 +152,39 @@ pub async fn push_repository(
     })
     .await
 }
+
+#[tauri::command]
+pub async fn stash_push_repository(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    repository_id: String,
+    message: Option<String>,
+    operation_id: Option<String>,
+) -> Result<(), AppError> {
+    let ctx = prepare_repo_operation(&state, &repository_id, operation_id, Some(app)).await?;
+    with_repo_lock(&state, &ctx.repo_path, || async {
+        RemoteService::stash_push(
+            &ctx.runner,
+            &ctx.repo_path,
+            message.as_deref(),
+            ctx.cancel,
+            ctx.progress,
+        )
+        .await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn stash_pop_repository(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    repository_id: String,
+    operation_id: Option<String>,
+) -> Result<(), AppError> {
+    let ctx = prepare_repo_operation(&state, &repository_id, operation_id, Some(app)).await?;
+    with_repo_lock(&state, &ctx.repo_path, || async {
+        RemoteService::stash_pop(&ctx.runner, &ctx.repo_path, ctx.cancel, ctx.progress).await
+    })
+    .await
+}

@@ -84,6 +84,8 @@ jobs:
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/desktop
           # On tag pushes use the tag; on manual runs create/reuse v__VERSION__ from tauri.conf.json
@@ -101,6 +103,9 @@ jobs:
             | Windows | `.exe` NSIS installer |
             | Linux | `.AppImage` or `.deb` |
 
+            ### In-app updates
+            After this release, older VORIX installs show an **Update** banner and can upgrade without opening GitHub.
+
             ### First open
             - **macOS:** Right-click → **Open** the first time. If macOS says the app is damaged: `xattr -cr /Applications/VORIX.app`
             - **Windows:** If SmartScreen appears → **More info** → **Run anyway**
@@ -109,4 +114,5 @@ jobs:
             Git must be installed and available on your `PATH`.
           releaseDraft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
           prerelease: false
+          uploadUpdaterJson: true
           args: ${{ matrix.args }}

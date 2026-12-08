@@ -23,10 +23,10 @@ const BUCKET_META: {
   label: string;
   emptyLabel: string;
 }[] = [
+  { key: "conflicted", label: "Conflicted", emptyLabel: "No merge conflicts" },
   { key: "staged", label: "Staged", emptyLabel: "Nothing staged" },
   { key: "unstaged", label: "Unstaged", emptyLabel: "No unstaged changes" },
   { key: "untracked", label: "Untracked", emptyLabel: "No untracked files" },
-  { key: "conflicted", label: "Conflicted", emptyLabel: "No merge conflicts" },
 ];
 
 export function FileChangeList({
@@ -57,8 +57,21 @@ export function FileChangeList({
     );
   }
 
+  const conflictCount = grouped.conflicted.length;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col forge-scroll overflow-auto">
+      {conflictCount > 0 ? (
+        <div className="gm-conflict-banner mx-2 mt-2 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-danger)_45%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_12%,transparent)] px-3 py-2">
+          <p className="text-xs font-semibold text-[var(--color-danger)]">
+            {conflictCount} merge conflict{conflictCount === 1 ? "" : "s"}
+          </p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+            Edit the files, then Stage to mark each as resolved. Status refreshes every few
+            seconds.
+          </p>
+        </div>
+      ) : null}
       {visible.map(({ key, label, emptyLabel }) => (
         <ChangeSection
           key={key}
