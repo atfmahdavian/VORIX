@@ -85,9 +85,10 @@ mod tests {
         .await
         .expect("stage");
 
-        let commit = CommitService::commit(&runner, &clone_path, "feature commit", None, None)
-            .await
-            .expect("commit");
+        let commit =
+            CommitService::commit(&runner, &clone_path, "feature commit", false, None, None)
+                .await
+                .expect("commit");
         assert!(!commit.commit_sha.is_empty());
 
         RemoteService::push(&runner, &clone_path, "origin", "feature/test", None, None)
@@ -129,6 +130,118 @@ mod tests {
         .await
         .expect("diff");
         assert!(diff.raw.contains("hello") || diff.additions > 0);
+
+        // Unstage / amend / history search / binary diff / branch delete guard.
+        StagingService::stage_paths(&runner, &clone_path, &["hello.txt".to_string()], None, None)
+            .await
+            .expect("stage hello");
+        StagingService::unstage_paths(&runner, &clone_path, &["hello.txt".to_string()], None, None)
+            .await
+            .expect("unstage hello");
+        StagingService::discard_paths(&runner, &clone_path, &["hello.txt".to_string()], None, None)
+            .await
+            .expect("discard hello edits");
+
+        BranchService::checkout_branch(&runner, &clone_path, "main", None, None)
+            .await
+            .expect("checkout main");
+        std::fs::write(clone_path.join("amend.txt"), "one\n").expect("write amend");
+        StagingService::stage_paths(&runner, &clone_path, &["amend.txt".to_string()], None, None)
+            .await
+            .expect("stage amend");
+        CommitService::commit(&runner, &clone_path, "base amend", false, None, None)
+            .await
+            .expect("base commit");
+        std::fs::write(clone_path.join("amend.txt"), "two\n").expect("rewrite amend");
+        StagingService::stage_paths(&runner, &clone_path, &["amend.txt".to_string()], None, None)
+            .await
+            .expect("stage amend2");
+        let amended =
+            CommitService::commit(&runner, &clone_path, "base amend fixed", true, None, None)
+                .await
+                .expect("amend commit");
+        assert!(!amended.commit_sha.is_empty());
+
+        let searched =
+            HistoryService::list_commits(&runner, &clone_path, 20, None, Some("base amend"))
+                .await
+                .expect("history search");
+        assert!(searched
+            .commits
+            .iter()
+            .any(|c| c.subject.contains("base amend")));
+
+        std::fs::write(clone_path.join("blob.bin"), [0_u8, 1, 2, 255, 0]).expect("binary");
+        StagingService::stage_paths(&runner, &clone_path, &["blob.bin".to_string()], None, None)
+            .await
+            .expect("stage binary");
+        let binary_diff = DiffService::diff(
+            &runner,
+            &clone_path,
+            "staged",
+            Some("blob.bin"),
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("binary diff");
+        assert!(
+            binary_diff.is_binary
+                || binary_diff.raw.contains("Binary")
+                || binary_diff.additions > 0
+                || binary_diff.lines.iter().any(|l| l.kind == "meta")
+        );
+
+        let delete_current =
+            BranchService::delete_branch(&runner, &clone_path, "main", false, None, None).await;
+        assert!(delete_current.is_err(), "must not delete current branch");
+
+        // Reject path traversal in staging inputs.
+        let traversal = StagingService::stage_paths(
+            &runner,
+            &clone_path,
+            &["../outside.txt".to_string()],
+            None,
+            None,
+        )
+        .await;
+        assert!(traversal.is_err());
+
+        // Pull --ff-only conflict: diverge local and remote.
+        let other = root.join("other");
+        run_git(root, &["clone", bare_path.to_str().expect("path"), "other"]);
+        run_git(&other, &["config", "user.email", "other@test.local"]);
+        run_git(&other, &["config", "user.name", "Other"]);
+        std::fs::write(other.join("remote-only.txt"), "remote\n").expect("write");
+        run_git(&other, &["add", "remote-only.txt"]);
+        run_git(&other, &["commit", "-m", "remote tip"]);
+        run_git(&other, &["push", "origin", "main"]);
+
+        std::fs::write(clone_path.join("local-only.txt"), "local\n").expect("write local");
+        StagingService::stage_paths(
+            &runner,
+            &clone_path,
+            &["local-only.txt".to_string()],
+            None,
+            None,
+        )
+        .await
+        .expect("stage local");
+        CommitService::commit(&runner, &clone_path, "local tip", false, None, None)
+            .await
+            .expect("local commit");
+        let pull_err = RemoteService::pull(
+            &runner,
+            &clone_path,
+            Some("origin"),
+            Some("main"),
+            None,
+            None,
+        )
+        .await;
+        assert!(pull_err.is_err(), "diverged history must fail ff-only pull");
     }
 
     #[tokio::test]

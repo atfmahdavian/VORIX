@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Component, Path};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
@@ -20,6 +20,7 @@ impl StagingService {
                 details: "No paths provided to stage.".into(),
             });
         }
+        validate_repo_relative_paths(paths)?;
         let mut args = vec!["add".into(), "-A".into(), "--".into()];
         args.extend(paths.iter().cloned());
         runner
@@ -64,6 +65,7 @@ impl StagingService {
                 details: "No paths provided to unstage.".into(),
             });
         }
+        validate_repo_relative_paths(paths)?;
         let mut args = vec!["restore".into(), "--staged".into(), "--".into()];
         args.extend(paths.iter().cloned());
         runner
@@ -109,6 +111,7 @@ impl StagingService {
                 details: "No paths provided to discard.".into(),
             });
         }
+        validate_repo_relative_paths(paths)?;
         // Remove untracked files explicitly, restore tracked paths from HEAD/index.
         let mut tracked = Vec::new();
         for path in paths {
@@ -173,5 +176,54 @@ impl StagingService {
             })
             .await?;
         Ok(())
+    }
+}
+
+fn validate_repo_relative_paths(paths: &[String]) -> AppResult<()> {
+    for path in paths {
+        validate_repo_relative_path(path)?;
+    }
+    Ok(())
+}
+
+fn validate_repo_relative_path(path: &str) -> AppResult<()> {
+    if path.trim().is_empty() || path.contains('\0') {
+        return Err(AppError::Validation {
+            details: "Path is empty or invalid.".into(),
+        });
+    }
+    let candidate = Path::new(path);
+    if candidate.is_absolute() {
+        return Err(AppError::Validation {
+            details: "Paths must be repository-relative.".into(),
+        });
+    }
+    if candidate
+        .components()
+        .any(|component| matches!(component, Component::ParentDir))
+    {
+        return Err(AppError::Validation {
+            details: "Paths must not contain parent-directory segments.".into(),
+        });
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod path_validation_tests {
+    use super::validate_repo_relative_path;
+
+    #[test]
+    fn accepts_relative_file_paths() {
+        assert!(validate_repo_relative_path("src/main.rs").is_ok());
+        assert!(validate_repo_relative_path("hello.txt").is_ok());
+    }
+
+    #[test]
+    fn rejects_absolute_and_parent_paths() {
+        assert!(validate_repo_relative_path("/tmp/evil").is_err());
+        assert!(validate_repo_relative_path("../secret").is_err());
+        assert!(validate_repo_relative_path("foo/../../etc/passwd").is_err());
+        assert!(validate_repo_relative_path("").is_err());
     }
 }

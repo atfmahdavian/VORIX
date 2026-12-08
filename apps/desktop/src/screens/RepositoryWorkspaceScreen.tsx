@@ -269,9 +269,6 @@ export function RepositoryWorkspaceScreen() {
           onUnstageAll={() =>
             void runMutation(() => nativeApi.unstageAllRepositoryPaths(repositoryId))
           }
-          onDiscard={(paths) =>
-            void runMutation(() => nativeApi.discardRepositoryPaths(repositoryId, paths))
-          }
           onRequestDiscardAll={() => setConfirmDiscardAll(true)}
           busy={busy}
         />
@@ -567,7 +564,6 @@ function ChangesPanel(props: {
   onStageAll: () => void;
   onUnstage: (paths: string[]) => void;
   onUnstageAll: () => void;
-  onDiscard: (paths: string[]) => void;
   onRequestDiscardAll: () => void;
   busy: boolean;
 }) {
@@ -593,7 +589,6 @@ function ChangesPanel(props: {
           actions={[
             { label: "Stage", onClick: props.onStage },
             { label: "Stage all", onClick: () => props.onStageAll() },
-            { label: "Discard", variant: "danger", onClick: props.onDiscard },
             {
               label: "Discard all unstaged",
               variant: "danger",

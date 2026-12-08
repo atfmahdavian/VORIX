@@ -11,6 +11,7 @@ pub async fn commit_repository(
     state: State<'_, AppState>,
     repository_id: String,
     message: String,
+    amend: Option<bool>,
     operation_id: Option<String>,
 ) -> Result<CommitResult, AppError> {
     let ctx = prepare_repo_operation(&state, &repository_id, operation_id, Some(app)).await?;
@@ -19,6 +20,7 @@ pub async fn commit_repository(
             &ctx.runner,
             &ctx.repo_path,
             &message,
+            amend.unwrap_or(false),
             ctx.cancel,
             ctx.progress,
         )

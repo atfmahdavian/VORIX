@@ -44,94 +44,22 @@ impl HistoryService {
         search: Option<&str>,
     ) -> AppResult<CommitHistoryPage> {
         let limit = limit.clamp(1, 200);
-        let mut args = vec![
-            "log".into(),
-            format!("-{}", limit + 1),
-            "--decorate=short".into(),
-            "--pretty=format:%H%x1f%h%x1f%s%x1f%b%x1f%an%x1f%ae%x1f%aI%x1f%P%x1f%D".into(),
-        ];
-        if let Some(cursor) = cursor.map(str::trim).filter(|v| !v.is_empty()) {
-            args.push(format!("{cursor}^"));
-        }
-        if let Some(search) = search.map(str::trim).filter(|v| !v.is_empty()) {
-            args.push(format!("--grep={search}"));
-            args.push(format!("--author={search}"));
-            args.push("--regexp-ignore-case".into());
-        }
+        let search = search.map(str::trim).filter(|v| !v.is_empty());
 
-        let output = runner
-            .run_checked(GitCommandSpec {
-                args,
-                cwd: Some(repo_path.to_path_buf()),
-                timeout: default_timeout(),
-                cancel: None,
-                on_stderr_progress: None,
-            })
-            .await?;
-
-        let mut commits = Vec::new();
-        for record in output.stdout.split('\n') {
-            if record.trim().is_empty() {
-                continue;
-            }
-            let mut parts = record.split('\u{1f}');
-            let Some(hash) = parts.next() else { continue };
-            let short_hash = parts.next().unwrap_or("").to_string();
-            let subject = parts.next().unwrap_or("").to_string();
-            let body = parts
-                .next()
-                .map(str::trim)
-                .filter(|v| !v.is_empty())
-                .map(str::to_string);
-            let author_name = parts.next().unwrap_or("").to_string();
-            let author_email = parts.next().unwrap_or("").to_string();
-            let authored_at = parts.next().unwrap_or("").to_string();
-            let parents = parts
-                .next()
-                .unwrap_or("")
-                .split_whitespace()
-                .map(str::to_string)
-                .collect();
-            let refs = parts
-                .next()
-                .unwrap_or("")
-                .split(',')
-                .map(str::trim)
-                .filter(|v| !v.is_empty())
-                .map(str::to_string)
-                .collect();
-            commits.push(CommitSummary {
-                hash: hash.to_string(),
-                short_hash,
-                subject,
-                body,
-                author_name,
-                author_email,
-                authored_at,
-                parents,
-                refs,
-            });
-        }
-
-        let next_cursor = if commits.len() as u32 > limit {
-            let last = commits.pop();
-            last.map(|c| c.hash)
+        // Git ANDs `--grep` with `--author`. For "message OR author" search we query
+        // both filters separately and merge unique commits by hash.
+        let page = if let Some(query) = search {
+            let by_message =
+                fetch_commit_page(runner, repo_path, limit, cursor, Some(("grep", query))).await?;
+            let by_author =
+                fetch_commit_page(runner, repo_path, limit, cursor, Some(("author", query)))
+                    .await?;
+            merge_commit_pages(by_message, by_author, limit)
         } else {
-            None
+            fetch_commit_page(runner, repo_path, limit, cursor, None).await?
         };
 
-        // When we took limit+1, next_cursor should be the hash of the last kept commit
-        // for "load more" semantics (commits before that).
-        let next_cursor = if next_cursor.is_some() {
-            commits.last().map(|c| c.hash.clone())
-        } else {
-            None
-        };
-
-        Ok(CommitHistoryPage {
-            commits,
-            next_cursor,
-        })
+        Ok(page)
     }
 
     pub async fn commit_files(
@@ -196,5 +124,131 @@ impl HistoryService {
             });
         }
         Ok(files)
+    }
+}
+
+async fn fetch_commit_page(
+    runner: &GitRunner,
+    repo_path: &Path,
+    limit: u32,
+    cursor: Option<&str>,
+    filter: Option<(&str, &str)>,
+) -> AppResult<CommitHistoryPage> {
+    let mut args = vec![
+        "log".into(),
+        format!("-{}", limit + 1),
+        "--decorate=short".into(),
+        "--pretty=format:%H%x1f%h%x1f%s%x1f%b%x1f%an%x1f%ae%x1f%aI%x1f%P%x1f%D".into(),
+    ];
+    if let Some(cursor) = cursor.map(str::trim).filter(|v| !v.is_empty()) {
+        args.push(format!("{cursor}^"));
+    }
+    if let Some((kind, query)) = filter {
+        match kind {
+            "grep" => {
+                args.push(format!("--grep={query}"));
+                args.push("--regexp-ignore-case".into());
+            }
+            "author" => {
+                args.push(format!("--author={query}"));
+                args.push("--regexp-ignore-case".into());
+            }
+            _ => {}
+        }
+    }
+
+    let output = runner
+        .run_checked(GitCommandSpec {
+            args,
+            cwd: Some(repo_path.to_path_buf()),
+            timeout: default_timeout(),
+            cancel: None,
+            on_stderr_progress: None,
+        })
+        .await?;
+
+    let mut commits = Vec::new();
+    for record in output.stdout.split('\n') {
+        if record.trim().is_empty() {
+            continue;
+        }
+        let mut parts = record.split('\u{1f}');
+        let Some(hash) = parts.next() else { continue };
+        let short_hash = parts.next().unwrap_or("").to_string();
+        let subject = parts.next().unwrap_or("").to_string();
+        let body = parts
+            .next()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_string);
+        let author_name = parts.next().unwrap_or("").to_string();
+        let author_email = parts.next().unwrap_or("").to_string();
+        let authored_at = parts.next().unwrap_or("").to_string();
+        let parents = parts
+            .next()
+            .unwrap_or("")
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        let refs = parts
+            .next()
+            .unwrap_or("")
+            .split(',')
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_string)
+            .collect();
+        commits.push(CommitSummary {
+            hash: hash.to_string(),
+            short_hash,
+            subject,
+            body,
+            author_name,
+            author_email,
+            authored_at,
+            parents,
+            refs,
+        });
+    }
+
+    let overflow = commits.len() as u32 > limit;
+    if overflow {
+        commits.truncate(limit as usize);
+    }
+    let next_cursor = if overflow {
+        commits.last().map(|c| c.hash.clone())
+    } else {
+        None
+    };
+
+    Ok(CommitHistoryPage {
+        commits,
+        next_cursor,
+    })
+}
+
+fn merge_commit_pages(
+    primary: CommitHistoryPage,
+    secondary: CommitHistoryPage,
+    limit: u32,
+) -> CommitHistoryPage {
+    let mut seen = std::collections::HashSet::new();
+    let mut commits = Vec::new();
+    for commit in primary.commits.into_iter().chain(secondary.commits) {
+        if seen.insert(commit.hash.clone()) {
+            commits.push(commit);
+        }
+        if commits.len() as u32 >= limit {
+            break;
+        }
+    }
+    let next_cursor = if primary.next_cursor.is_some() || secondary.next_cursor.is_some() {
+        commits.last().map(|c| c.hash.clone())
+    } else {
+        None
+    };
+    CommitHistoryPage {
+        commits,
+        next_cursor,
     }
 }

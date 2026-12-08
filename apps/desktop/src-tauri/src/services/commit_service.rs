@@ -17,10 +17,12 @@ pub struct CommitService;
 
 impl CommitService {
     /// Creates a commit from the current index only (`git commit` without `-a`).
+    /// When `amend` is true, uses `git commit --amend` without auto-staging.
     pub async fn commit(
         runner: &GitRunner,
         repo_path: &Path,
         message: &str,
+        amend: bool,
         cancel: Option<Arc<AtomicBool>>,
         progress: Option<StderrProgressCallback>,
     ) -> AppResult<CommitResult> {
@@ -31,9 +33,16 @@ impl CommitService {
             });
         }
 
-        let output = runner
+        let mut args = vec!["commit".into()];
+        if amend {
+            args.push("--amend".into());
+        }
+        args.push("-m".into());
+        args.push(trimmed.to_string());
+
+        runner
             .run_checked(GitCommandSpec {
-                args: vec!["commit".into(), "-m".into(), trimmed.to_string()],
+                args,
                 cwd: Some(repo_path.to_path_buf()),
                 timeout: default_timeout(),
                 cancel,
@@ -48,7 +57,6 @@ impl CommitService {
             ))
             .await?;
 
-        let _ = output;
         Ok(CommitResult {
             commit_sha: sha_output.stdout.trim().to_string(),
         })

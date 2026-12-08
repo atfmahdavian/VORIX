@@ -90,13 +90,16 @@ pub async fn delete_repository_branch(
     force: Option<bool>,
     operation_id: Option<String>,
 ) -> Result<(), AppError> {
+    // Force-delete (`-D`) is intentionally unavailable through the app surface.
+    // Keep the parameter for API stability but never honor it.
+    let _force = force;
     let ctx = prepare_repo_operation(&state, &repository_id, operation_id, Some(app)).await?;
     with_repo_lock(&state, &ctx.repo_path, || async {
         BranchService::delete_branch(
             &ctx.runner,
             &ctx.repo_path,
             &name,
-            force.unwrap_or(false),
+            false,
             ctx.cancel,
             ctx.progress,
         )
