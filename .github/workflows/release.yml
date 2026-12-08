@@ -31,6 +31,10 @@ jobs:
           - platform: macos-14
             args: --target aarch64-apple-darwin
             rust_targets: aarch64-apple-darwin
+          # Cross-compile Intel macOS from the same Apple Silicon runner.
+          - platform: macos-14
+            args: --target x86_64-apple-darwin
+            rust_targets: x86_64-apple-darwin
           - platform: ubuntu-22.04
             args: ""
             rust_targets: ""
