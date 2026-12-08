@@ -5,6 +5,8 @@ description = "VORIX — refined Git management desktop application"
 authors = ["atfmahdavian"]
 edition = "2021"
 rust-version = "1.77"
+homepage = "https://github.com/atfmahdavian/VORIX"
+repository = "https://github.com/atfmahdavian/VORIX"
 
 [lib]
 name = "vorix_lib"

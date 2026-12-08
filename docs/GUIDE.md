@@ -84,6 +84,17 @@ pnpm web
 
 ---
 
+## انتشار نصب‌پذیر (Download & Run)
+
+بیلد CI برای macOS / Windows / Linux و GitHub Releases: **[RELEASE.md](RELEASE.md)**
+
+```bash
+./scripts/cut-release.sh 0.1.0
+git push origin HEAD && git push origin v0.1.0
+```
+
+---
+
 ## اسکریپت‌ها
 
 | دستور | کار |

@@ -27,7 +27,12 @@
   "mainBinaryName": "VORIX",
   "bundle": {
     "active": true,
-    "targets": ["app"],
+    "targets": ["dmg", "nsis", "appimage", "deb"],
+    "category": "DeveloperTool",
+    "shortDescription": "Local-first Git workspace",
+    "longDescription": "VORIX is a refined desktop Git workspace for local repositories — status, diffs, commits, branches, and remotes without clutter.",
+    "publisher": "atfmahdavian",
+    "homepage": "https://github.com/atfmahdavian/VORIX",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -36,7 +41,23 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "bundleName": "VORIX"
+      "bundleName": "VORIX",
+      "minimumSystemVersion": "10.15",
+      "signingIdentity": "-"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
+    },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": false
+      },
+      "deb": {
+        "depends": []
+      }
     }
   }
 }
