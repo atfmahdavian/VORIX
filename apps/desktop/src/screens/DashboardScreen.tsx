@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, LoadingState, cn } from "@gitmanager/ui";
 import type { Repository } from "@gitmanager/shared-types";
 import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
-import { HelixMotionArt } from "@/components/art/HelixMotionArt";
+import { VorixMotionArt } from "@/components/art/VorixMotionArt";
 import { ContributorActivityPanel } from "@/components/dashboard/ContributorActivity";
 import { LibraryVisuals } from "@/components/dashboard/LibraryVisuals";
 import {
@@ -156,7 +156,7 @@ export function DashboardScreen() {
 
   return (
     <div className="relative flex h-full flex-col overflow-auto forge-scroll">
-      <HelixMotionArt
+      <VorixMotionArt
         variant="cosmos"
         className="pointer-events-none absolute inset-0 opacity-30"
         title="Workspace ambient field"
@@ -193,8 +193,8 @@ export function DashboardScreen() {
           <LoadingState label="Loading repositories…" />
         ) : repos.length === 0 ? (
           <section className="relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-6 py-8 shadow-[var(--shadow-sm)]">
-            <HelixMotionArt
-              variant="helix"
+            <VorixMotionArt
+              variant="emblem"
               className="pointer-events-none absolute -end-1 top-2 h-24 w-24 opacity-55"
               title="VORIX mark"
             />

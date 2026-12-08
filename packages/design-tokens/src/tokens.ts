@@ -1,5 +1,5 @@
 /**
- * Helix visual language: cool neutrals with electric blue
+ * VORIX visual language: cool neutrals with electric blue
  * primary actions and neon pink accents.
  */
 export const colors = {

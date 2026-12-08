@@ -3,14 +3,14 @@ import { cn } from "@gitmanager/ui";
 import { SpiderWebEmblem, SpiderWebField, SpiderWebMark } from "./SpiderWebMark";
 
 /**
- * Ambient marks for Helix — spider-web geometry (threads + rings).
+ * Ambient marks for VORIX — spider-web geometry (threads + rings).
  * Motion stays slow and low-contrast.
  */
 export type ArtVariant =
   | "cosmos"
   | "field"
   | "galaxy"
-  | "helix"
+  | "emblem"
   | "constellation"
   | "system"
   | "orbit"
@@ -18,21 +18,21 @@ export type ArtVariant =
   | "tide"
   | "eclipse";
 
-export interface HelixMotionArtProps {
+export interface VorixMotionArtProps {
   variant?: ArtVariant;
   className?: string;
   title?: string;
 }
 
-export function HelixMotionArt({
+export function VorixMotionArt({
   variant = "cosmos",
   className,
   title,
-}: HelixMotionArtProps) {
+}: VorixMotionArtProps) {
   const id = useId().replace(/:/g, "");
   switch (variant) {
     case "galaxy":
-    case "helix":
+    case "emblem":
       return (
         <SpiderWebEmblem
           uid={`${id}-emblem`}

@@ -101,18 +101,16 @@ select {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-radius: var(--radius-md);
-  border: 1px solid color-mix(in srgb, var(--color-border) 70%, var(--color-accent));
-  background: #070912;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   padding: 0;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-accent) 28%, transparent);
-  transition:
-    transform var(--motion-fast) var(--motion-ease),
-    box-shadow var(--motion-fast) var(--motion-ease);
+  box-shadow: none;
+  transition: transform var(--motion-fast) var(--motion-ease);
 }
 
 .gm-brand-logo {
-  background: #070912;
+  background: transparent;
 }
 
 .gm-welcome-lockup {
@@ -122,16 +120,16 @@ select {
 
 .gm-welcome-lockup-frame {
   display: block;
-  width: min(100%, 18rem);
-  aspect-ratio: 16 / 10;
-  border-radius: calc(var(--radius-xl) + 2px);
-  border: 1px solid color-mix(in srgb, var(--color-border) 70%, var(--color-accent));
-  box-shadow: var(--shadow-md);
+  width: min(100%, 14rem);
+  aspect-ratio: 1024 / 958;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .gm-sidebar-rail-brand:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--color-accent) 34%, transparent);
 }
 
 .gm-sidebar-rail-sep {
@@ -617,7 +615,7 @@ html[dir="rtl"] .gm-tree-repo--active {
   display: block;
 }
 
-/* —— Remove-from-Helix confirmation —— */
+/* —— Remove-from-VORIX confirmation —— */
 .gm-remove-dialog {
   overflow: hidden;
 }

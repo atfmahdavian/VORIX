@@ -20,12 +20,10 @@ export const branding = {
   designer: "atfmahdavian",
   /** Brand image assets served from the desktop app public folder. */
   logos: {
-    /** Full lockup with branching mark + wordmark + tagline */
-    lockup: "/brand/vorix-lockup.jpg",
-    /** Mark + wordmark on dark field */
-    mark: "/brand/vorix-mark.jpg",
-    /** Arrow / branch ribbon mark variant */
-    arrow: "/brand/vorix-arrow.jpg",
+    /** Official glossy branching emblem (used everywhere). */
+    lockup: "/brand/vorix-logo.png",
+    mark: "/brand/vorix-logo.png",
+    arrow: "/brand/vorix-logo.png",
   },
 } as const;
 

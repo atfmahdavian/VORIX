@@ -1,5 +1,5 @@
 {
-  "name": "helix",
+  "name": "vorix",
   "private": true,
   "version": "0.1.0",
   "description": "VORIX — premium cross-platform Git workspace (internal packages: @gitmanager/*)",

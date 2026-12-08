@@ -1,8 +1,8 @@
-# Helix
+# VORIX
 
 Local-first Git workspace — status, diffs, commits, branches, and remotes in a calm desktop (and optional web) shell.
 
-**Product:** Helix · **Packages:** `@gitmanager/*` · **Designed by** atfmahdavian
+**Product:** VORIX · **Packages:** `@gitmanager/*` · **Designed by** atfmahdavian
 
 ## Quick start
 

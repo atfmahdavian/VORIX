@@ -1,10 +1,10 @@
-# Helix — راهنما
+# VORIX — راهنما
 
 یک سند برای شروع، توسعه، معماری و امنیت. (طراح: **atfmahdavian**)
 
 ---
 
-## Helix چیست؟
+## VORIX چیست؟
 
 اپ مدیریت Git محلی:
 
@@ -13,7 +13,7 @@
 - **Desktop** (`pnpm dev`) — Tauri native
 - **Web** (`pnpm web`) — همان UI در مرورگر + API محلی Node
 
-نام محصول: **Helix** · پکیج‌های داخلی: `@gitmanager/*`
+نام محصول: **VORIX** · پکیج‌های داخلی: `@gitmanager/*`
 
 ---
 
@@ -34,8 +34,8 @@
 ## کلون و نصب
 
 ```bash
-git clone https://github.com/atfmahdavian/gitManager.git
-cd gitManager
+git clone https://github.com/atfmahdavian/VORIX.git
+cd VORIX
 pnpm install
 ```
 
@@ -45,7 +45,7 @@ pnpm install
 
 | هدف | دستور | نتیجه |
 |-----|--------|--------|
-| دسکتاپ (پیشنهادی) | `pnpm dev` | پنجرهٔ Helix |
+| دسکتاپ (پیشنهادی) | `pnpm dev` | پنجرهٔ VORIX |
 | وب کامل | `pnpm web` | http://127.0.0.1:1420 |
 | فقط UI بدون backend | Vite alone | Preview — Git واقعی کار نمی‌کند |
 
@@ -61,7 +61,7 @@ pnpm install
    - **Clone** / **Start new**
 4. از سایدبار باز کن
 
-فولدرهای داخل Helix فقط برای سازماندهی محلی‌اند (remote نیستند). Drag ریپو روی فولدرها کار می‌کند.
+فولدرهای داخل VORIX فقط برای سازماندهی محلی‌اند (remote نیستند). Drag ریپو روی فولدرها کار می‌کند.
 
 ### وب
 
@@ -114,7 +114,7 @@ Migrations در `apps/desktop/src-tauri/migrations` هنگام استارت اج
 ## نقشهٔ کد
 
 ```text
-Helix/
+VORIX/
 ├── apps/
 │   ├── desktop/          # React + Vite + Tauri/Rust
 │   │   ├── src/          # UI، hooks، services، stores

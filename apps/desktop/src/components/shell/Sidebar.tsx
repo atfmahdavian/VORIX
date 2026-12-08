@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { branding } from "@gitmanager/design-tokens";
 import { Button, Dialog, Dropdown, EmptyState, Input, LoadingState, cn } from "@gitmanager/ui";
 import { BrandLogo } from "@/components/art/BrandLogo";
-import { HelixMotionArt } from "@/components/art/HelixMotionArt";
+import { VorixMotionArt } from "@/components/art/VorixMotionArt";
 import { RepositoryFolderList } from "@/components/shell/RepositoryFolderList";
 import {
   CloneActionIcon,
@@ -154,7 +154,7 @@ export function Sidebar() {
             <div className="flex items-center gap-2">
               <BrandLogo
                 variant="mark"
-                className="size-7 shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-border)] shadow-[var(--shadow-sm)]"
+                className="size-7 shrink-0"
                 title={branding.displayName}
               />
               <div className="min-w-0">
@@ -191,7 +191,6 @@ export function Sidebar() {
             <BrandLogo
               variant="mark"
               className="size-full"
-              imgClassName="rounded-[var(--radius-md)]"
               title={branding.displayName}
             />
           </button>
@@ -382,7 +381,7 @@ export function Sidebar() {
                   <EmptyState compact title={t("shell.noMatches")} description={t("shell.noMatchesBody")} />
                 ) : !hasRepos ? (
                   <div className="gm-repo-empty p-3">
-                    <HelixMotionArt
+                    <VorixMotionArt
                       variant="galaxy"
                       className="pointer-events-none absolute -end-2 -top-2 size-20 opacity-65"
                       title="Empty sky — awaiting repositories"
@@ -397,7 +396,7 @@ export function Sidebar() {
                       <p className="mt-1 text-[10px] text-[var(--color-text-subtle)]">
                         {t("shell.libraryEmptyHint")}
                       </p>
-                      <HelixMotionArt
+                      <VorixMotionArt
                         variant="constellation"
                         className="mt-2 h-8 w-full max-w-[12rem] opacity-75"
                         title="Repository constellation map"

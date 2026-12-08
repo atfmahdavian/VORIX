@@ -4,7 +4,7 @@ import { Button, Input, LoadingState, cn } from "@gitmanager/ui";
 import type { AppLocale, ThemePreference } from "@gitmanager/shared-types";
 import { branding } from "@gitmanager/design-tokens";
 import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
-import { HelixMotionArt } from "@/components/art/HelixMotionArt";
+import { VorixMotionArt } from "@/components/art/VorixMotionArt";
 import { GitProfileCard } from "@/components/repository/GitProfileCard";
 import {
   queryKeys,
@@ -145,7 +145,7 @@ export function SettingsScreen() {
       </div>
 
       <header className="relative shrink-0 px-6 pb-2 pt-7">
-        <HelixMotionArt
+        <VorixMotionArt
           variant="eclipse"
           className="pointer-events-none absolute end-4 top-0 h-32 w-32 opacity-75 sm:end-10"
           title="Eclipse — appearance and identity"
@@ -167,7 +167,7 @@ export function SettingsScreen() {
           <p className="mt-2 max-w-lg text-sm leading-relaxed text-[var(--color-text-muted)]">
             {t("settings.subtitle", { name: branding.displayName })}
           </p>
-          <HelixMotionArt
+          <VorixMotionArt
             variant="system"
             className="mt-3 size-14 opacity-80"
             title="Identity orbit"

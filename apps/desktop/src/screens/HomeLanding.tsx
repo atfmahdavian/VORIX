@@ -52,7 +52,7 @@ function Hero({
       <div className="gm-home-hero-copy relative z-[1]">
         <BrandLogo
           variant="mark"
-          className="mb-4 size-16 rounded-[var(--radius-lg)] border border-[var(--color-border)] shadow-[var(--shadow-md)] sm:size-20"
+          className="mb-4 size-16 sm:size-20"
           title={branding.displayName}
         />
         <p className="gm-home-eyebrow">{t("home.eyebrow")}</p>

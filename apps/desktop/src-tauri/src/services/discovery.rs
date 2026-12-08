@@ -37,7 +37,7 @@ pub struct DiscoverAndRegisterRequest<'a> {
     pub root_path: &'a str,
     pub max_depth: u32,
     pub auto_register: bool,
-    /// Existing Helix folder to place every imported repo into.
+    /// Existing VORIX folder to place every imported repo into.
     pub group_id: Option<&'a str>,
     /// Create (or reuse) a root folder with this name, then place imports there.
     pub create_group_name: Option<&'a str>,

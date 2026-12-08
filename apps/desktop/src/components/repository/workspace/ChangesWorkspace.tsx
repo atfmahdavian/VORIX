@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { FileDiff } from "@gitmanager/shared-types";
 import { Button, Dialog, LoadingState, Tabs, cn } from "@gitmanager/ui";
-import { HelixMotionArt } from "@/components/art/HelixMotionArt";
+import { VorixMotionArt } from "@/components/art/VorixMotionArt";
 import { DiffViewer } from "@/components/repository/DiffViewer";
 import { FileChangeList } from "@/components/repository/FileChangeList";
 import { generateCommitMessage } from "@/lib/generate-commit-message";
@@ -154,7 +154,7 @@ export function ChangesWorkspace({
             className="pointer-events-none absolute inset-x-0 top-0 h-28"
             style={{ background: "var(--gradient-glow)" }}
           />
-          <HelixMotionArt
+          <VorixMotionArt
             variant="tide"
             className="pointer-events-none absolute inset-x-2 top-8 h-14 opacity-40"
             title="Tide — flow of working-tree changes"
@@ -209,7 +209,7 @@ export function ChangesWorkspace({
             <div className="flex min-h-0 flex-1 flex-col">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label
-                  htmlFor="helix-commit-message"
+                  htmlFor="vorix-commit-message"
                   className="text-[11px] font-medium text-[var(--color-text-muted)]"
                 >
                   Message
@@ -226,7 +226,7 @@ export function ChangesWorkspace({
                 </span>
               </div>
               <textarea
-                id="helix-commit-message"
+                id="vorix-commit-message"
                 className="min-h-[8.5rem] flex-1 resize-none rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg)]/90 p-3 text-sm leading-5 text-[var(--color-text)] shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-bg-elevated)_80%,transparent)] placeholder:text-[var(--color-text-subtle)] focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]"
                 value={commitMessage}
                 onChange={(e) => {

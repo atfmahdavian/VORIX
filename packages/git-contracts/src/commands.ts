@@ -153,9 +153,9 @@ export interface CommandMap {
       rootPath: string;
       maxDepth?: number;
       autoRegister?: boolean;
-      /** Place every imported repo into this existing Helix folder. */
+      /** Place every imported repo into this existing VORIX folder. */
       groupId?: string | null;
-      /** Create/reuse a root Helix folder with this name for all imports. */
+      /** Create/reuse a root VORIX folder with this name for all imports. */
       createGroupName?: string | null;
     };
     result: DiscoveryResult;
