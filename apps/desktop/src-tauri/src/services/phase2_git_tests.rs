@@ -1,0 +1,203 @@
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    use crate::db::init_database;
+    use crate::git::detect::resolve_git_executable;
+    use crate::git::discovery::{scan_for_repositories, DiscoveryScanOptions};
+    use crate::git::runner::GitRunner;
+    use crate::services::branch_service::BranchService;
+    use crate::services::clone_service::CloneService;
+    use crate::services::commit_service::CommitService;
+    use crate::services::diff_service::DiffService;
+    use crate::services::history_service::HistoryService;
+    use crate::services::remote_service::RemoteService;
+    use crate::services::repo_lock::RepoLockRegistry;
+    use crate::services::repository::{RegisterRepositoryInput, RepositoryService};
+    use crate::services::staging::StagingService;
+    use crate::services::status_service::StatusService;
+    use crate::services::workspace::{CreateWorkspaceInput, WorkspaceService};
+
+    fn configure_git_template() -> tempfile::TempDir {
+        let template = tempfile::tempdir().expect("template");
+        // Avoid copying sample hooks (blocked in some CI/sandbox environments).
+        std::env::set_var("GIT_TEMPLATE_DIR", template.path());
+        template
+    }
+
+    async fn test_git_runner() -> GitRunner {
+        let git = resolve_git_executable(None).expect("git on path");
+        GitRunner::new(git)
+    }
+
+    fn run_git(cwd: &std::path::Path, args: &[&str]) {
+        let status = Command::new("git").current_dir(cwd).args(args).status();
+        assert!(status.expect("spawn").success(), "git {:?} failed", args);
+    }
+
+    #[tokio::test]
+    async fn phase2_git_workflow_local_remote_without_network() {
+        let _template = configure_git_template();
+        let temp = tempfile::tempdir().expect("tempdir");
+        let root = temp.path();
+
+        let bare_path = root.join("origin.git");
+        std::fs::create_dir_all(&bare_path).expect("bare dir");
+        run_git(&bare_path, &["init", "--bare"]);
+
+        let clone_path = root.join("client");
+        run_git(
+            root,
+            &["clone", bare_path.to_str().expect("path"), "client"],
+        );
+
+        run_git(&clone_path, &["config", "user.email", "forge@test.local"]);
+        run_git(&clone_path, &["config", "user.name", "Forge Test"]);
+        std::fs::write(clone_path.join("hello.txt"), "hello\n").expect("write");
+        run_git(&clone_path, &["add", "hello.txt"]);
+        run_git(&clone_path, &["commit", "-m", "initial"]);
+        run_git(&clone_path, &["push", "-u", "origin", "main"]);
+
+        let runner = test_git_runner().await;
+
+        let status = StatusService::load_status(&runner, &clone_path, None, None)
+            .await
+            .expect("status");
+        assert_eq!(status.branch.head.as_deref(), Some("main"));
+
+        let branches = BranchService::list_branches(&runner, &clone_path)
+            .await
+            .expect("branches");
+        assert!(branches.iter().any(|b| b.is_current));
+
+        BranchService::create_branch(&runner, &clone_path, "feature/test", true, None, None)
+            .await
+            .expect("branch");
+        std::fs::write(clone_path.join("feature.txt"), "data\n").expect("write");
+        StagingService::stage_paths(
+            &runner,
+            &clone_path,
+            &["feature.txt".to_string()],
+            None,
+            None,
+        )
+        .await
+        .expect("stage");
+
+        let commit = CommitService::commit(&runner, &clone_path, "feature commit", None, None)
+            .await
+            .expect("commit");
+        assert!(!commit.commit_sha.is_empty());
+
+        RemoteService::push(&runner, &clone_path, "origin", "feature/test", None, None)
+            .await
+            .expect("push");
+
+        let mirror = root.join("mirror");
+        CloneService::clone_repository(
+            &runner,
+            &bare_path.display().to_string(),
+            &mirror,
+            false,
+            None,
+            None,
+        )
+        .await
+        .expect("clone bare local");
+
+        RemoteService::fetch(&runner, &mirror, Some("origin"), None, None)
+            .await
+            .expect("fetch");
+
+        let history = HistoryService::list_commits(&runner, &mirror, 5, None, None)
+            .await
+            .expect("history");
+        assert!(!history.commits.is_empty());
+
+        std::fs::write(clone_path.join("hello.txt"), "hello world\n").expect("mutate");
+        let diff = DiffService::diff(
+            &runner,
+            &clone_path,
+            "unstaged",
+            Some("hello.txt"),
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("diff");
+        assert!(diff.raw.contains("hello") || diff.additions > 0);
+    }
+
+    #[tokio::test]
+    async fn discovery_init_and_repository_registration() {
+        let _template = configure_git_template();
+        let temp = tempfile::tempdir().expect("tempdir");
+        let app_data = PathBuf::from(temp.path()).join("app");
+        let (pool, _) = init_database(&app_data).await.expect("db");
+
+        let workspace_root = temp.path().join("workspace");
+        std::fs::create_dir_all(&workspace_root).expect("workspace");
+
+        let workspace = WorkspaceService::create(
+            &pool,
+            CreateWorkspaceInput {
+                name: "Phase 2".into(),
+                root_path: workspace_root.display().to_string(),
+            },
+        )
+        .await
+        .expect("workspace");
+
+        let runner = test_git_runner().await;
+        let nested = workspace_root.join("apps").join("demo");
+        CloneService::init_repository(&runner, &nested, false, None, None)
+            .await
+            .expect("init");
+
+        let found = scan_for_repositories(&DiscoveryScanOptions::with_defaults(
+            workspace_root.clone(),
+            5,
+        ))
+        .expect("discover");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].path, nested);
+
+        let row = RepositoryService::register(
+            &pool,
+            None,
+            RegisterRepositoryInput {
+                path: nested.display().to_string(),
+                workspace_id: workspace.id,
+                group_id: None,
+                name: None,
+            },
+        )
+        .await
+        .expect("register");
+
+        assert!(!row.is_bare);
+        assert!(row.last_scanned_at.is_some());
+
+        let refreshed = RepositoryService::refresh_metadata(&pool, None, &row.id)
+            .await
+            .expect("refresh");
+        assert_eq!(refreshed.id, row.id);
+    }
+
+    #[tokio::test]
+    async fn repo_lock_blocks_parallel_operations() {
+        let registry = RepoLockRegistry::new();
+        let temp = tempfile::tempdir().expect("tempdir");
+        let path = temp.path().join("repo");
+        std::fs::create_dir_all(&path).expect("dir");
+
+        let guard = registry.try_acquire(&path).await.expect("first lock");
+        let blocked = registry.try_acquire(&path).await;
+        assert!(blocked.is_err());
+        drop(guard);
+        registry.try_acquire(&path).await.expect("second lock");
+    }
+}

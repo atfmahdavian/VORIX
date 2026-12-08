@@ -15,8 +15,15 @@
 └────────────────────────────────────────────────────────────┘
 ┌───────────────┬─────────────────┬──────────────────────────┐
 │ Git runner    │ SQLite / SQLx   │ Config / diagnostics     │
-│ (native git)  │ migrations      │ OS paths                 │
+│ (arg arrays,  │ metadata only   │ OS paths                 │
+│  cancel,      │ (not Git truth) │ repo locks               │
+│  progress)    │                 │                          │
 └───────────────┴─────────────────┴──────────────────────────┘
+
+Phase 2 Git services (desktop core):
+discovery · status (porcelain v2) · staging · commit · branch ·
+remote · history · diff · clone/init · identity
+
 
 Later (not in desktop runtime):
 ┌────────────────────────────────────────────────────────────┐

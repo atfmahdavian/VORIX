@@ -4,7 +4,7 @@ use serde::Serialize;
 use which::which;
 
 use crate::error::{AppError, AppResult};
-use crate::git::runner::{default_timeout, GitCommandSpec, GitRunner};
+use crate::git::runner::{GitCommandSpec, GitRunner};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,11 +55,10 @@ pub async fn detect_git(configured: Option<&str>) -> GitInstallation {
 async fn probe_version(path: &Path) -> AppResult<String> {
     let runner = GitRunner::new(path.to_path_buf());
     let output = runner
-        .run_checked(GitCommandSpec {
-            args: vec!["--version".into()],
-            cwd: None,
-            timeout: default_timeout(),
-        })
+        .run_checked(GitCommandSpec::with_default_timeout(
+            vec!["--version".into()],
+            None,
+        ))
         .await?;
     Ok(output.stdout.trim().to_string())
 }
@@ -70,11 +69,10 @@ pub async fn read_remote_origin_url(
 ) -> AppResult<Option<String>> {
     let runner = GitRunner::new(git_path.to_path_buf());
     let output = runner
-        .run(GitCommandSpec {
-            args: vec!["remote".into(), "get-url".into(), "origin".into()],
-            cwd: Some(repo_path.to_path_buf()),
-            timeout: default_timeout(),
-        })
+        .run(GitCommandSpec::with_default_timeout(
+            vec!["remote".into(), "get-url".into(), "origin".into()],
+            Some(repo_path.to_path_buf()),
+        ))
         .await?;
 
     if output.exit_code != 0 {
@@ -89,13 +87,27 @@ pub async fn read_remote_origin_url(
 }
 
 pub async fn is_git_repository(git_path: &Path, path: &Path) -> AppResult<bool> {
+    is_valid_git_dir(git_path, path).await
+}
+
+pub async fn is_bare_repository(git_path: &Path, path: &Path) -> AppResult<bool> {
     let runner = GitRunner::new(git_path.to_path_buf());
     let output = runner
-        .run(GitCommandSpec {
-            args: vec!["rev-parse".into(), "--is-inside-work-tree".into()],
-            cwd: Some(path.to_path_buf()),
-            timeout: default_timeout(),
-        })
+        .run(GitCommandSpec::with_default_timeout(
+            vec!["rev-parse".into(), "--is-bare-repository".into()],
+            Some(path.to_path_buf()),
+        ))
         .await?;
     Ok(output.exit_code == 0 && output.stdout.trim() == "true")
+}
+
+async fn is_valid_git_dir(git_path: &Path, path: &Path) -> AppResult<bool> {
+    let runner = GitRunner::new(git_path.to_path_buf());
+    let output = runner
+        .run(GitCommandSpec::with_default_timeout(
+            vec!["rev-parse".into(), "--git-dir".into()],
+            Some(path.to_path_buf()),
+        ))
+        .await?;
+    Ok(output.exit_code == 0 && !output.stdout.trim().is_empty())
 }

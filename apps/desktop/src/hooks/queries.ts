@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { UpdateSettingsInput } from "@gitmanager/shared-types";
+import type { DiffQuery, UpdateSettingsInput } from "@gitmanager/shared-types";
 import { nativeApi } from "@/services/native";
+import { useUiStore } from "@/stores/ui-store";
 
 export const queryKeys = {
   settings: ["settings"] as const,
@@ -11,6 +12,24 @@ export const queryKeys = {
     ["repositories", workspaceId ?? "all"] as const,
   recent: ["recent-repositories"] as const,
   favorites: ["favorite-repositories"] as const,
+  repositoryStatus: (repositoryId: string) =>
+    ["repository-status", repositoryId] as const,
+  repositoryBranches: (repositoryId: string) =>
+    ["repository-branches", repositoryId] as const,
+  repositoryRemotes: (repositoryId: string) =>
+    ["repository-remotes", repositoryId] as const,
+  repositoryIdentity: (repositoryId: string) =>
+    ["repository-identity", repositoryId] as const,
+  repositoryHistory: (repositoryId: string, search?: string | null) =>
+    ["repository-history", repositoryId, search ?? ""] as const,
+  commitFiles: (repositoryId: string, commitHash: string) =>
+    ["commit-files", repositoryId, commitHash] as const,
+  repositoryDiff: (
+    repositoryId: string,
+    kind: string,
+    path: string | null | undefined,
+    commitHash?: string | null,
+  ) => ["repository-diff", repositoryId, kind, path ?? "", commitHash ?? ""] as const,
 };
 
 export function useSettingsQuery() {
@@ -71,4 +90,96 @@ export function useFavoriteRepositoriesQuery() {
     queryKey: queryKeys.favorites,
     queryFn: () => nativeApi.listFavoriteRepositories(),
   });
+}
+
+export function useRepositoryStatusQuery(repositoryId: string | null) {
+  const currentView = useUiStore((s) => s.currentView);
+  const enabled = Boolean(repositoryId);
+
+  return useQuery({
+    queryKey: queryKeys.repositoryStatus(repositoryId ?? ""),
+    queryFn: () => nativeApi.getRepositoryStatus(repositoryId!),
+    enabled,
+    refetchInterval:
+      enabled && currentView === "repository" ? 5_000 : false,
+  });
+}
+
+export function useRepositoryBranchesQuery(repositoryId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.repositoryBranches(repositoryId ?? ""),
+    queryFn: () => nativeApi.listRepositoryBranches(repositoryId!),
+    enabled: Boolean(repositoryId),
+  });
+}
+
+export function useRepositoryRemotesQuery(repositoryId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.repositoryRemotes(repositoryId ?? ""),
+    queryFn: () => nativeApi.listRepositoryRemotes(repositoryId!),
+    enabled: Boolean(repositoryId),
+  });
+}
+
+export function useRepositoryIdentityQuery(repositoryId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.repositoryIdentity(repositoryId ?? ""),
+    queryFn: () => nativeApi.getRepositoryIdentity(repositoryId!),
+    enabled: Boolean(repositoryId),
+  });
+}
+
+export function useRepositoryHistoryQuery(
+  repositoryId: string | null,
+  search?: string | null,
+) {
+  return useQuery({
+    queryKey: queryKeys.repositoryHistory(repositoryId ?? "", search),
+    queryFn: () =>
+      nativeApi.listRepositoryCommits(repositoryId!, {
+        limit: 50,
+        search: search?.trim() ? search.trim() : null,
+      }),
+    enabled: Boolean(repositoryId),
+  });
+}
+
+export function useCommitFilesQuery(repositoryId: string | null, commitHash: string | null) {
+  return useQuery({
+    queryKey: queryKeys.commitFiles(repositoryId ?? "", commitHash ?? ""),
+    queryFn: () => nativeApi.listCommitFiles(repositoryId!, commitHash!),
+    enabled: Boolean(repositoryId && commitHash),
+  });
+}
+
+export function useRepositoryDiffQuery(
+  repositoryId: string | null,
+  query: DiffQuery | null,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: queryKeys.repositoryDiff(
+      repositoryId ?? "",
+      query?.kind ?? "unstaged",
+      query?.path,
+      query?.commitHash,
+    ),
+    queryFn: () => nativeApi.diffRepositoryPath(repositoryId!, query!),
+    enabled: Boolean(repositoryId && query && enabled),
+  });
+}
+
+export function useInvalidateRepositoryQueries() {
+  const client = useQueryClient();
+  return async (repositoryId: string, workspaceId?: string | null) => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: queryKeys.repositoryStatus(repositoryId) }),
+      client.invalidateQueries({ queryKey: queryKeys.repositoryBranches(repositoryId) }),
+      client.invalidateQueries({ queryKey: queryKeys.repositoryRemotes(repositoryId) }),
+      client.invalidateQueries({ queryKey: queryKeys.repositoryIdentity(repositoryId) }),
+      client.invalidateQueries({ queryKey: queryKeys.repositoryHistory(repositoryId) }),
+      client.invalidateQueries({ queryKey: queryKeys.repositories(workspaceId) }),
+      client.invalidateQueries({ queryKey: queryKeys.recent }),
+    ]);
+  };
 }

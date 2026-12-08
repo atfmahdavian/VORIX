@@ -19,6 +19,8 @@ pub struct RepositoryRow {
     pub path: String,
     pub remote_url: Option<String>,
     pub group_id: Option<String>,
+    pub is_bare: bool,
+    pub last_scanned_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -33,6 +35,8 @@ pub struct RecentRepositoryRow {
     pub path: String,
     pub remote_url: Option<String>,
     pub group_id: Option<String>,
+    pub is_bare: bool,
+    pub last_scanned_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -47,6 +51,8 @@ pub struct FavoriteRepositoryRow {
     pub path: String,
     pub remote_url: Option<String>,
     pub group_id: Option<String>,
+    pub is_bare: bool,
+    pub last_scanned_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }

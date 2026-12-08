@@ -5,12 +5,23 @@
 import type {
   AppDiagnostics,
   ApplicationSettings,
+  CloneRepositoryInput,
+  CommitHistoryPage,
+  CommitInput,
   CreateWorkspaceInput,
+  DiffQuery,
+  DiscoveryResult,
   FavoriteRepository,
+  FileDiff,
+  GitBranch,
+  GitIdentity,
   GitInstallation,
+  GitRemote,
+  HistoryQuery,
   RecentRepository,
   RegisterRepositoryInput,
   Repository,
+  RepositoryStatus,
   UpdateSettingsInput,
   Workspace,
 } from "@gitmanager/shared-types";
@@ -30,9 +41,46 @@ export const COMMANDS = {
   toggleFavoriteRepository: "toggle_favorite_repository",
   markRepositoryOpened: "mark_repository_opened",
   completeOnboarding: "complete_onboarding",
+  unregisterRepository: "unregister_repository",
+  refreshRepositoryMetadata: "refresh_repository_metadata",
+  discoverRepositories: "discover_repositories",
+  cancelDiscovery: "cancel_discovery",
+  getRepositoryStatus: "get_repository_status",
+  stageRepositoryPaths: "stage_repository_paths",
+  stageAllRepositoryPaths: "stage_all_repository_paths",
+  unstageRepositoryPaths: "unstage_repository_paths",
+  unstageAllRepositoryPaths: "unstage_all_repository_paths",
+  discardRepositoryPaths: "discard_repository_paths",
+  discardAllUnstagedChanges: "discard_all_unstaged_changes",
+  commitRepository: "commit_repository",
+  listRepositoryBranches: "list_repository_branches",
+  createRepositoryBranch: "create_repository_branch",
+  checkoutRepositoryBranch: "checkout_repository_branch",
+  renameRepositoryBranch: "rename_repository_branch",
+  deleteRepositoryBranch: "delete_repository_branch",
+  listRepositoryRemotes: "list_repository_remotes",
+  addRepositoryRemote: "add_repository_remote",
+  setRepositoryRemoteUrl: "set_repository_remote_url",
+  removeRepositoryRemote: "remove_repository_remote",
+  fetchRepository: "fetch_repository",
+  pullRepository: "pull_repository",
+  pushRepository: "push_repository",
+  listRepositoryCommits: "list_repository_commits",
+  listCommitFiles: "list_commit_files",
+  diffRepositoryPath: "diff_repository_path",
+  initRepository: "init_repository",
+  cloneRepository: "clone_repository",
+  getRepositoryIdentity: "get_repository_identity",
+  setRepositoryIdentity: "set_repository_identity",
 } as const;
 
 export type CommandName = (typeof COMMANDS)[keyof typeof COMMANDS];
+
+/** Progress event names emitted by the native core. */
+export const EVENTS = {
+  discoveryProgress: "discovery-progress",
+  gitOperationProgress: "git-operation-progress",
+} as const;
 
 export interface CommandMap {
   get_settings: { args: void; result: ApplicationSettings };
@@ -58,4 +106,183 @@ export interface CommandMap {
   };
   mark_repository_opened: { args: { repositoryId: string }; result: void };
   complete_onboarding: { args: void; result: ApplicationSettings };
+  unregister_repository: { args: { repositoryId: string }; result: void };
+  refresh_repository_metadata: {
+    args: { repositoryId: string };
+    result: Repository;
+  };
+  discover_repositories: {
+    args: {
+      workspaceId: string;
+      rootPath: string;
+      maxDepth?: number;
+      autoRegister?: boolean;
+    };
+    result: DiscoveryResult;
+  };
+  cancel_discovery: { args: { operationId: string }; result: void };
+  get_repository_status: {
+    args: { repositoryId: string; operationId?: string };
+    result: RepositoryStatus;
+  };
+  stage_repository_paths: {
+    args: { repositoryId: string; paths: string[]; operationId?: string };
+    result: void;
+  };
+  stage_all_repository_paths: {
+    args: { repositoryId: string; operationId?: string };
+    result: void;
+  };
+  unstage_repository_paths: {
+    args: { repositoryId: string; paths: string[]; operationId?: string };
+    result: void;
+  };
+  unstage_all_repository_paths: {
+    args: { repositoryId: string; operationId?: string };
+    result: void;
+  };
+  discard_repository_paths: {
+    args: { repositoryId: string; paths: string[]; operationId?: string };
+    result: void;
+  };
+  discard_all_unstaged_changes: {
+    args: { repositoryId: string; operationId?: string };
+    result: void;
+  };
+  commit_repository: {
+    args: {
+      repositoryId: string;
+      message: string;
+      amend?: boolean;
+      operationId?: string;
+    };
+    result: string;
+  };
+  list_repository_branches: {
+    args: { repositoryId: string };
+    result: GitBranch[];
+  };
+  create_repository_branch: {
+    args: {
+      repositoryId: string;
+      name: string;
+      checkout?: boolean;
+      operationId?: string;
+    };
+    result: void;
+  };
+  checkout_repository_branch: {
+    args: { repositoryId: string; name: string; operationId?: string };
+    result: void;
+  };
+  rename_repository_branch: {
+    args: {
+      repositoryId: string;
+      oldName: string;
+      newName: string;
+      operationId?: string;
+    };
+    result: void;
+  };
+  delete_repository_branch: {
+    args: {
+      repositoryId: string;
+      name: string;
+      force?: boolean;
+      operationId?: string;
+    };
+    result: void;
+  };
+  list_repository_remotes: {
+    args: { repositoryId: string };
+    result: GitRemote[];
+  };
+  add_repository_remote: {
+    args: {
+      repositoryId: string;
+      name: string;
+      url: string;
+      operationId?: string;
+    };
+    result: void;
+  };
+  set_repository_remote_url: {
+    args: {
+      repositoryId: string;
+      name: string;
+      url: string;
+      operationId?: string;
+    };
+    result: void;
+  };
+  remove_repository_remote: {
+    args: { repositoryId: string; name: string; operationId?: string };
+    result: void;
+  };
+  fetch_repository: {
+    args: {
+      repositoryId: string;
+      remote?: string | null;
+      operationId?: string;
+    };
+    result: void;
+  };
+  pull_repository: {
+    args: {
+      repositoryId: string;
+      remote?: string | null;
+      branch?: string | null;
+      operationId?: string;
+    };
+    result: void;
+  };
+  push_repository: {
+    args: {
+      repositoryId: string;
+      remote: string;
+      branch: string;
+      operationId?: string;
+    };
+    result: void;
+  };
+  list_repository_commits: {
+    args: HistoryQuery & { repositoryId: string };
+    result: CommitHistoryPage;
+  };
+  list_commit_files: {
+    args: { repositoryId: string; commitHash: string };
+    result: { path: string; status: string }[];
+  };
+  diff_repository_path: {
+    args: DiffQuery & { repositoryId: string; operationId?: string };
+    result: FileDiff;
+  };
+  init_repository: {
+    args: {
+      workspaceId: string;
+      path: string;
+      bare?: boolean;
+      register?: boolean;
+      operationId?: string;
+    };
+    result: { path: string };
+  };
+  clone_repository: {
+    args: { input: CloneRepositoryInput & Record<string, unknown> };
+    result: { path: string };
+  };
+  get_repository_identity: {
+    args: { repositoryId: string };
+    result: GitIdentity;
+  };
+  set_repository_identity: {
+    args: {
+      repositoryId: string;
+      input: { name?: string | null; email?: string | null; global: boolean };
+    };
+    result: GitIdentity;
+  };
 }
+
+// Re-export unused types that keep contracts discoverable for future screens.
+export type { CommitInput };

@@ -1,5 +1,16 @@
+pub mod branch;
+pub mod clone;
+pub mod commit;
 pub mod diagnostics;
+pub mod diff;
+pub mod discovery;
 pub mod git;
+pub mod git_common;
+pub mod history;
+pub mod identity;
+pub mod remote;
 pub mod repository;
 pub mod settings;
+pub mod staging;
+pub mod status;
 pub mod workspace;

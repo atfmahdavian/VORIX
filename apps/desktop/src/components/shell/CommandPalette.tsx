@@ -36,6 +36,12 @@ export function CommandPalette() {
         run: () => setView("dashboard"),
       },
       {
+        id: "repository",
+        label: "Go to Repository",
+        hint: "Navigation",
+        run: () => setView("repository"),
+      },
+      {
         id: "settings",
         label: "Open Settings",
         hint: "Navigation",

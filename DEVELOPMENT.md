@@ -49,9 +49,10 @@ Migrations live in `apps/desktop/src-tauri/migrations` and run automatically on 
 
 ## Testing notes
 
-- Vitest covers UI primitives and pure TS helpers.
-- Rust tests cover Git runner (when `git` is available) and migrations.
-- Playwright smoke tests exercise the Vite UI shell; they do not claim full native Tauri coverage unless a Tauri harness is added later.
+- Vitest covers UI primitives, status mapping helpers, and commit validation.
+- Rust unit tests cover porcelain/NUL/diff parsing; integration tests use temporary local Git remotes (no network).
+- Playwright smoke tests exercise the Vite UI shell (including repository empty state); they do not claim full native Tauri WebDriver coverage.
+- Packages without tests may use Vitest `--passWithNoTests` so workspace `pnpm test` can complete — that is **not** feature coverage.
 
 ## Branding
 

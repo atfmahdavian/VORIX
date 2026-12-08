@@ -1,8 +1,8 @@
 import { branding } from "@gitmanager/design-tokens";
-import { Button, LoadingState } from "@gitmanager/ui";
-import { cn } from "@gitmanager/ui";
+import { Button, LoadingState, cn } from "@gitmanager/ui";
 import {
   useFavoriteRepositoriesQuery,
+  useRepositoryStatusQuery,
   useUpdateSettingsMutation,
   useSettingsQuery,
   useWorkspacesQuery,
@@ -11,6 +11,7 @@ import { useUiStore, type AppView } from "@/stores/ui-store";
 
 const navItems: { id: AppView; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
+  { id: "repository", label: "Repository" },
   { id: "welcome", label: "Onboarding" },
   { id: "settings", label: "Settings" },
 ];
@@ -19,11 +20,14 @@ export function Sidebar() {
   const currentView = useUiStore((s) => s.currentView);
   const setView = useUiStore((s) => s.setView);
   const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
+  const activeRepositoryId = useUiStore((s) => s.activeRepositoryId);
   const setActiveWorkspaceId = useUiStore((s) => s.setActiveWorkspaceId);
+  const openRepository = useUiStore((s) => s.openRepository);
 
   const settingsQuery = useSettingsQuery();
   const workspacesQuery = useWorkspacesQuery();
   const favoritesQuery = useFavoriteRepositoriesQuery();
+  const statusQuery = useRepositoryStatusQuery(activeRepositoryId);
   const updateSettings = useUpdateSettingsMutation();
 
   const collapsed = settingsQuery.data?.sidebarCollapsed ?? false;
@@ -59,22 +63,30 @@ export function Sidebar() {
       </div>
 
       <nav className="flex flex-col gap-1 p-2" aria-label="Primary">
-        {navItems.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={cn(
-              "rounded-[var(--radius-md)] px-3 py-2 text-left text-sm transition-colors",
-              currentView === item.id
-                ? "bg-[var(--color-accent-muted)] text-[var(--color-accent)]"
-                : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]",
-              collapsed && "px-2 text-center",
-            )}
-            onClick={() => setView(item.id)}
-          >
-            {collapsed ? item.label.slice(0, 1) : item.label}
-          </button>
-        ))}
+        {navItems.map((item) => {
+          const disabled = item.id === "repository" && !activeRepositoryId;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              disabled={disabled}
+              className={cn(
+                "rounded-[var(--radius-md)] px-3 py-2 text-left text-sm transition-colors",
+                currentView === item.id
+                  ? "bg-[var(--color-accent-muted)] text-[var(--color-accent)]"
+                  : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]",
+                collapsed && "px-2 text-center",
+                disabled && "cursor-not-allowed opacity-50 hover:bg-transparent",
+              )}
+              onClick={() => {
+                if (disabled) return;
+                setView(item.id);
+              }}
+            >
+              {collapsed ? item.label.slice(0, 1) : item.label}
+            </button>
+          );
+        })}
       </nav>
 
       {!collapsed ? (
@@ -122,6 +134,24 @@ export function Sidebar() {
             )}
           </section>
 
+          {activeRepositoryId ? (
+            <section className="mt-5">
+              <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+                Active repository
+              </h2>
+              <button
+                type="button"
+                className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-2.5 py-2 text-left text-sm hover:bg-[var(--color-bg-subtle)]"
+                onClick={() => setView("repository")}
+              >
+                <span className="block truncate font-medium font-mono text-xs">
+                  {statusQuery.data?.branch.head ??
+                    (statusQuery.data?.branch.detached ? "(detached)" : activeRepositoryId)}
+                </span>
+              </button>
+            </section>
+          ) : null}
+
           <section className="mt-5">
             <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
               Favorites
@@ -129,11 +159,14 @@ export function Sidebar() {
             {favoritesQuery.data && favoritesQuery.data.length > 0 ? (
               <ul className="space-y-1">
                 {favoritesQuery.data.map((favorite) => (
-                  <li
-                    key={favorite.repositoryId}
-                    className="truncate rounded-[var(--radius-md)] px-2.5 py-1.5 text-sm text-[var(--color-text-muted)]"
-                  >
-                    {favorite.repository?.name ?? favorite.repositoryId}
+                  <li key={favorite.repositoryId}>
+                    <button
+                      type="button"
+                      className="w-full truncate rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)]"
+                      onClick={() => openRepository(favorite.repositoryId)}
+                    >
+                      {favorite.repository?.name ?? favorite.repositoryId}
+                    </button>
                   </li>
                 ))}
               </ul>

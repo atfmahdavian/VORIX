@@ -27,6 +27,10 @@ pub enum AppError {
     NotFound { details: String },
     #[error("Resource already exists")]
     AlreadyExists { details: String },
+    #[error("Operation conflict")]
+    Conflict { details: String },
+    #[error("Operation already in progress")]
+    OperationInProgress { details: String },
     #[error("Internal application error")]
     Internal { details: String },
 }
@@ -54,6 +58,8 @@ impl AppError {
             Self::Validation { .. } => "VALIDATION_ERROR",
             Self::NotFound { .. } => "NOT_FOUND",
             Self::AlreadyExists { .. } => "ALREADY_EXISTS",
+            Self::Conflict { .. } => "CONFLICT",
+            Self::OperationInProgress { .. } => "OPERATION_IN_PROGRESS",
             Self::Internal { .. } => "INTERNAL",
         }
     }
@@ -66,6 +72,8 @@ impl AppError {
             | Self::Validation { details }
             | Self::NotFound { details }
             | Self::AlreadyExists { details }
+            | Self::Conflict { details }
+            | Self::OperationInProgress { details }
             | Self::Internal { details } => Some(details.clone()),
             Self::PathNotFound { path }
             | Self::PathNotDirectory { path }
@@ -137,6 +145,12 @@ impl AppError {
                 details: details.clone(),
             },
             Self::AlreadyExists { details } => Self::AlreadyExists {
+                details: details.clone(),
+            },
+            Self::Conflict { details } => Self::Conflict {
+                details: details.clone(),
+            },
+            Self::OperationInProgress { details } => Self::OperationInProgress {
                 details: details.clone(),
             },
             Self::Internal { details } => Self::Internal {

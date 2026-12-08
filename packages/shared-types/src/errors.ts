@@ -12,6 +12,8 @@ export const AppErrorCodeSchema = z.enum([
   "VALIDATION_ERROR",
   "NOT_FOUND",
   "ALREADY_EXISTS",
+  "CONFLICT",
+  "OPERATION_IN_PROGRESS",
   "INTERNAL",
   "UNSUPPORTED",
 ]);

@@ -2,6 +2,9 @@ import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, LoadingState, Table, Tooltip } from "@gitmanager/ui";
 import type { Repository } from "@gitmanager/shared-types";
+import { CloneRepositoryDialog } from "@/components/repository/CloneRepositoryDialog";
+import { DiscoverRepositoryDialog } from "@/components/repository/DiscoverRepositoryDialog";
+import { InitRepositoryDialog } from "@/components/repository/InitRepositoryDialog";
 import {
   queryKeys,
   useFavoriteRepositoriesQuery,
@@ -17,6 +20,7 @@ export function DashboardScreen() {
   const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
   const setActiveWorkspaceId = useUiStore((s) => s.setActiveWorkspaceId);
   const setView = useUiStore((s) => s.setView);
+  const openRepository = useUiStore((s) => s.openRepository);
 
   const workspacesQuery = useWorkspacesQuery();
   const workspaceId = activeWorkspaceId ?? workspacesQuery.data?.[0]?.id ?? null;
@@ -28,11 +32,21 @@ export function DashboardScreen() {
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [discoverOpen, setDiscoverOpen] = useState(false);
+  const [cloneOpen, setCloneOpen] = useState(false);
+  const [initOpen, setInitOpen] = useState(false);
 
   const activeWorkspace = useMemo(
     () => workspacesQuery.data?.find((w) => w.id === workspaceId) ?? null,
     [workspacesQuery.data, workspaceId],
   );
+
+  const invalidateRepos = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.repositories(workspaceId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.recent }),
+    ]);
+  };
 
   const registerRepository = async () => {
     if (!workspaceId) {
@@ -49,10 +63,8 @@ export function DashboardScreen() {
         workspaceId,
       });
       await nativeApi.markRepositoryOpened(repo.id);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.repositories(workspaceId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.recent }),
-      ]);
+      await invalidateRepos();
+      openRepository(repo.id);
     } catch (err) {
       setError(
         err instanceof InvokeError
@@ -69,9 +81,10 @@ export function DashboardScreen() {
     await queryClient.invalidateQueries({ queryKey: queryKeys.favorites });
   };
 
-  const openRepository = async (repository: Repository) => {
+  const openRepositoryRow = async (repository: Repository) => {
     await nativeApi.markRepositoryOpened(repository.id);
     await queryClient.invalidateQueries({ queryKey: queryKeys.recent });
+    openRepository(repository.id);
   };
 
   if (workspacesQuery.isLoading) {
@@ -112,6 +125,15 @@ export function DashboardScreen() {
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setView("welcome")}>
               Add workspace
+            </Button>
+            <Button variant="secondary" onClick={() => setDiscoverOpen(true)}>
+              Discover
+            </Button>
+            <Button variant="secondary" onClick={() => setCloneOpen(true)}>
+              Clone
+            </Button>
+            <Button variant="secondary" onClick={() => setInitOpen(true)}>
+              Initialize
             </Button>
             <Button onClick={registerRepository} loading={busy}>
               Register repository
@@ -158,11 +180,11 @@ export function DashboardScreen() {
           <Table
             rows={repositoriesQuery.data ?? []}
             rowKey={(row) => row.id}
-            onRowClick={(row) => void openRepository(row)}
+            onRowClick={(row) => void openRepositoryRow(row)}
             empty={
               <EmptyState
                 title="No repositories registered"
-                description="Register an existing local Git repository. Status is always refreshed from the real repository — nothing is fabricated."
+                description="Register, discover, clone, or initialize a repository. Status is always refreshed from the real repository — nothing is fabricated."
                 action={
                   <Button onClick={registerRepository} loading={busy}>
                     Register repository
@@ -219,16 +241,21 @@ export function DashboardScreen() {
           {recentQuery.data && recentQuery.data.length > 0 ? (
             <ul className="space-y-2">
               {recentQuery.data.map((item) => (
-                <li
-                  key={item.repositoryId}
-                  className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-2"
-                >
-                  <p className="text-sm font-medium">
-                    {item.repository?.name ?? item.repositoryId}
-                  </p>
-                  <p className="font-mono text-[11px] text-[var(--color-text-subtle)]">
-                    {item.openedAt}
-                  </p>
+                <li key={item.repositoryId}>
+                  <button
+                    type="button"
+                    className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-2 text-left hover:bg-[var(--color-bg-subtle)]"
+                    onClick={() => {
+                      if (item.repositoryId) openRepository(item.repositoryId);
+                    }}
+                  >
+                    <p className="text-sm font-medium">
+                      {item.repository?.name ?? item.repositoryId}
+                    </p>
+                    <p className="font-mono text-[11px] text-[var(--color-text-subtle)]">
+                      {item.openedAt}
+                    </p>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -247,11 +274,14 @@ export function DashboardScreen() {
           {favoritesQuery.data && favoritesQuery.data.length > 0 ? (
             <ul className="space-y-2">
               {favoritesQuery.data.map((item) => (
-                <li
-                  key={item.repositoryId}
-                  className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm"
-                >
-                  {item.repository?.name ?? item.repositoryId}
+                <li key={item.repositoryId}>
+                  <button
+                    type="button"
+                    className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-2 text-left text-sm hover:bg-[var(--color-bg-subtle)]"
+                    onClick={() => openRepository(item.repositoryId)}
+                  >
+                    {item.repository?.name ?? item.repositoryId}
+                  </button>
                 </li>
               ))}
             </ul>
@@ -263,6 +293,25 @@ export function DashboardScreen() {
           )}
         </section>
       </div>
+
+      <DiscoverRepositoryDialog
+        open={discoverOpen}
+        workspaceId={workspaceId}
+        onClose={() => setDiscoverOpen(false)}
+        onComplete={() => void invalidateRepos()}
+      />
+      <CloneRepositoryDialog
+        open={cloneOpen}
+        workspaceId={workspaceId}
+        onClose={() => setCloneOpen(false)}
+        onComplete={() => void invalidateRepos()}
+      />
+      <InitRepositoryDialog
+        open={initOpen}
+        workspaceId={workspaceId}
+        onClose={() => setInitOpen(false)}
+        onComplete={() => void invalidateRepos()}
+      />
     </div>
   );
 }

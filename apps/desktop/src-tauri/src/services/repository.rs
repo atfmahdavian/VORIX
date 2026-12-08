@@ -6,7 +6,9 @@ use uuid::Uuid;
 
 use crate::db::models::{FavoriteRepositoryRow, RecentRepositoryRow, RepositoryRow};
 use crate::error::{AppError, AppResult};
-use crate::git::detect::{is_git_repository, read_remote_origin_url, resolve_git_executable};
+use crate::git::detect::{
+    is_bare_repository, is_git_repository, read_remote_origin_url, resolve_git_executable,
+};
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +35,11 @@ pub struct FavoriteRepositoryDto {
     pub repository: RepositoryRow,
 }
 
+const REPOSITORY_SELECT: &str = r#"
+    SELECT id, name, path, remote_url, group_id, is_bare, last_scanned_at, created_at, updated_at
+    FROM repositories
+"#;
+
 pub struct RepositoryService;
 
 impl RepositoryService {
@@ -43,26 +50,22 @@ impl RepositoryService {
         if let Some(workspace_id) = workspace_id {
             let rows = sqlx::query_as::<_, RepositoryRow>(
                 r#"
-                SELECT r.id, r.name, r.path, r.remote_url, r.group_id, r.created_at, r.updated_at
+                SELECT r.id, r.name, r.path, r.remote_url, r.group_id, r.is_bare, r.last_scanned_at, r.created_at, r.updated_at
                 FROM repositories r
                 INNER JOIN workspace_repositories wr ON wr.repository_id = r.id
                 WHERE wr.workspace_id = ?
                 ORDER BY r.name COLLATE NOCASE ASC
                 "#,
             )
-            .bind(workspace_id)
-            .fetch_all(pool)
-            .await?;
+                .bind(workspace_id)
+                .fetch_all(pool)
+                .await?;
             return Ok(rows);
         }
 
-        let rows = sqlx::query_as::<_, RepositoryRow>(
-            r#"
-            SELECT id, name, path, remote_url, group_id, created_at, updated_at
-            FROM repositories
-            ORDER BY name COLLATE NOCASE ASC
-            "#,
-        )
+        let rows = sqlx::query_as::<_, RepositoryRow>(&format!(
+            "{REPOSITORY_SELECT} ORDER BY name COLLATE NOCASE ASC"
+        ))
         .fetch_all(pool)
         .await?;
         Ok(rows)
@@ -92,6 +95,8 @@ impl RepositoryService {
             });
         }
 
+        let is_bare = is_bare_repository(&git, &path).await?;
+
         let name = input
             .name
             .map(|v| v.trim().to_string())
@@ -110,8 +115,8 @@ impl RepositoryService {
 
         sqlx::query(
             r#"
-            INSERT INTO repositories (id, name, path, remote_url, group_id)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO repositories (id, name, path, remote_url, group_id, is_bare, last_scanned_at)
+            VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
             "#,
         )
         .bind(&id)
@@ -119,6 +124,7 @@ impl RepositoryService {
         .bind(&path_string)
         .bind(&remote_url)
         .bind(&input.group_id)
+        .bind(is_bare)
         .execute(&mut *tx)
         .await
         .map_err(|err| match err {
@@ -155,18 +161,46 @@ impl RepositoryService {
 
         tx.commit().await?;
 
-        let row = sqlx::query_as::<_, RepositoryRow>(
+        repository_by_id(pool, &id).await
+    }
+
+    pub async fn unregister(pool: &SqlitePool, repository_id: &str) -> AppResult<()> {
+        let deleted = sqlx::query("DELETE FROM repositories WHERE id = ?")
+            .bind(repository_id)
+            .execute(pool)
+            .await?;
+
+        if deleted.rows_affected() == 0 {
+            return Err(AppError::NotFound {
+                details: "Repository not found.".into(),
+            });
+        }
+
+        sqlx::query(
             r#"
-            SELECT id, name, path, remote_url, group_id, created_at, updated_at
-            FROM repositories
-            WHERE id = ?
+            INSERT INTO operation_history (id, operation_type, target_path, status, message)
+            VALUES (?, 'unregister_repository', NULL, 'success', ?)
             "#,
         )
-        .bind(&id)
-        .fetch_one(pool)
+        .bind(Uuid::new_v4().to_string())
+        .bind(format!("Unregistered repository {repository_id}"))
+        .execute(pool)
         .await?;
 
-        Ok(row)
+        Ok(())
+    }
+
+    pub async fn refresh_metadata(
+        pool: &SqlitePool,
+        git_executable: Option<&str>,
+        repository_id: &str,
+    ) -> AppResult<RepositoryRow> {
+        let existing = repository_by_id(pool, repository_id).await?;
+        refresh_repository_metadata_for_path(pool, git_executable, &existing.path)
+            .await?
+            .ok_or_else(|| AppError::NotFound {
+                details: "Repository not found.".into(),
+            })
     }
 
     pub async fn list_recent(pool: &SqlitePool, limit: i64) -> AppResult<Vec<RecentRepositoryDto>> {
@@ -180,6 +214,8 @@ impl RepositoryService {
                 r.path,
                 r.remote_url,
                 r.group_id,
+                r.is_bare,
+                r.last_scanned_at,
                 r.created_at,
                 r.updated_at
             FROM recent_repositories rr
@@ -194,18 +230,14 @@ impl RepositoryService {
 
         Ok(rows
             .into_iter()
-            .map(|row| RecentRepositoryDto {
-                repository_id: row.repository_id,
-                opened_at: row.opened_at,
-                repository: RepositoryRow {
-                    id: row.id,
-                    name: row.name,
-                    path: row.path,
-                    remote_url: row.remote_url,
-                    group_id: row.group_id,
-                    created_at: row.created_at,
-                    updated_at: row.updated_at,
-                },
+            .map(|row| {
+                let repository_id = row.repository_id.clone();
+                let opened_at = row.opened_at.clone();
+                RecentRepositoryDto {
+                    repository_id,
+                    opened_at,
+                    repository: repository_from_join(row),
+                }
             })
             .collect())
     }
@@ -221,6 +253,8 @@ impl RepositoryService {
                 r.path,
                 r.remote_url,
                 r.group_id,
+                r.is_bare,
+                r.last_scanned_at,
                 r.created_at,
                 r.updated_at
             FROM favorite_repositories fr
@@ -233,18 +267,14 @@ impl RepositoryService {
 
         Ok(rows
             .into_iter()
-            .map(|row| FavoriteRepositoryDto {
-                repository_id: row.repository_id,
-                created_at: row.favorite_created_at,
-                repository: RepositoryRow {
-                    id: row.id,
-                    name: row.name,
-                    path: row.path,
-                    remote_url: row.remote_url,
-                    group_id: row.group_id,
-                    created_at: row.created_at,
-                    updated_at: row.updated_at,
-                },
+            .map(|row| {
+                let repository_id = row.repository_id.clone();
+                let created_at = row.favorite_created_at.clone();
+                FavoriteRepositoryDto {
+                    repository_id,
+                    created_at,
+                    repository: repository_from_join_favorite(row),
+                }
             })
             .collect())
     }
@@ -265,6 +295,7 @@ impl RepositoryService {
             return Ok(false);
         }
 
+        ensure_repository_exists(pool, repository_id).await?;
         sqlx::query("INSERT INTO favorite_repositories (repository_id) VALUES (?)")
             .bind(repository_id)
             .execute(pool)
@@ -289,6 +320,55 @@ impl RepositoryService {
     }
 }
 
+pub async fn refresh_repository_metadata_for_path(
+    pool: &SqlitePool,
+    git_executable: Option<&str>,
+    path: &str,
+) -> AppResult<Option<RepositoryRow>> {
+    let git = resolve_git_executable(git_executable)?;
+    let path_buf = PathBuf::from(path);
+    if !is_git_repository(&git, &path_buf).await? {
+        return Err(AppError::Validation {
+            details: "Path is no longer a valid Git repository.".into(),
+        });
+    }
+
+    let is_bare = is_bare_repository(&git, &path_buf).await?;
+    let remote_url = read_remote_origin_url(&git, &path_buf).await?;
+
+    sqlx::query(
+        r#"
+        UPDATE repositories
+        SET is_bare = ?,
+            remote_url = ?,
+            last_scanned_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        WHERE path = ?
+        "#,
+    )
+    .bind(is_bare)
+    .bind(remote_url)
+    .bind(path)
+    .execute(pool)
+    .await?;
+
+    let row = sqlx::query_as::<_, RepositoryRow>(&format!("{REPOSITORY_SELECT} WHERE path = ?"))
+        .bind(path)
+        .fetch_optional(pool)
+        .await?;
+    Ok(row)
+}
+
+async fn repository_by_id(pool: &SqlitePool, id: &str) -> AppResult<RepositoryRow> {
+    sqlx::query_as::<_, RepositoryRow>(&format!("{REPOSITORY_SELECT} WHERE id = ?"))
+        .bind(id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| AppError::NotFound {
+            details: "Repository not found.".into(),
+        })
+}
+
 async fn ensure_repository_exists(pool: &SqlitePool, repository_id: &str) -> AppResult<()> {
     let found: Option<(String,)> = sqlx::query_as("SELECT id FROM repositories WHERE id = ?")
         .bind(repository_id)
@@ -300,4 +380,32 @@ async fn ensure_repository_exists(pool: &SqlitePool, repository_id: &str) -> App
         });
     }
     Ok(())
+}
+
+fn repository_from_join(row: RecentRepositoryRow) -> RepositoryRow {
+    RepositoryRow {
+        id: row.id,
+        name: row.name,
+        path: row.path,
+        remote_url: row.remote_url,
+        group_id: row.group_id,
+        is_bare: row.is_bare,
+        last_scanned_at: row.last_scanned_at,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+    }
+}
+
+fn repository_from_join_favorite(row: FavoriteRepositoryRow) -> RepositoryRow {
+    RepositoryRow {
+        id: row.id,
+        name: row.name,
+        path: row.path,
+        remote_url: row.remote_url,
+        group_id: row.group_id,
+        is_bare: row.is_bare,
+        last_scanned_at: row.last_scanned_at,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+    }
 }

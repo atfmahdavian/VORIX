@@ -40,6 +40,7 @@ async fn applies_initial_migration_and_creates_tables() {
         "recent_repositories",
         "favorite_repositories",
         "operation_history",
+        "discovery_exclusions",
     ] {
         assert!(
             names.iter().any(|name| name == required),

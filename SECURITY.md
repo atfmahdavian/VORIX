@@ -12,12 +12,16 @@
 - Distinguish Git, filesystem, permission, and application errors via `AppError` codes.
 - Detection / read-only probes set `GIT_TERMINAL_PROMPT=0`.
 - Repository hooks/scripts are **not** auto-run outside explicit user-initiated Git operations.
+- Force-push is not offered. Pull uses `--ff-only` and surfaces conflicts.
+- Destructive discard/delete operations require explicit UI confirmation.
+- Mutating repository operations are serialized per path.
 
 ## Credentials
 
-- Do **not** store credentials in plain text.
-- Phase 1 does not implement remote authentication.
-- Future auth must use OS credential storage (e.g. macOS Keychain, Windows Credential Manager, libsecret) through a dedicated secure integration.
+- Do **not** store credentials in plain text or SQLite.
+- Phase 2 remote ops (clone/fetch/pull/push) rely on the system Git credential helper and SSH agent.
+- Credentials, tokens, and private keys must never be logged or returned over IPC.
+- Future hosted OAuth remains out of Phase 2 and must use OS credential storage.
 
 ## IPC / UI
 

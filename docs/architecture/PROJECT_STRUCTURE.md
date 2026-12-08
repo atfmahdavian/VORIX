@@ -8,16 +8,17 @@ gitManager/
 │       │   ├── components/      # Shell & feature compositions
 │       │   ├── hooks/           # TanStack Query hooks
 │       │   ├── lib/             # Theme, invoke helpers
-│       │   ├── screens/         # Welcome, Dashboard, Settings
+│       │   ├── components/repository/  # Diff, dialogs, change lists
+│       │   ├── screens/         # Welcome, Dashboard, Settings, Repository
 │       │   ├── services/        # Frontend → native service layer
 │       │   └── stores/          # Zustand UI state
 │       └── src-tauri/           # Rust native core
-│           ├── migrations/      # Versioned SQLite migrations
+│           ├── migrations/      # Versioned SQLite migrations (001, 002, …)
 │           └── src/
 │               ├── commands/    # Tauri command handlers
 │               ├── db/          # Pool + row models
-│               ├── git/         # Runner + detection
-│               └── services/    # Domain application services
+│               ├── git/         # Runner, porcelain parse, discovery
+│               └── services/    # Status, staging, commit, branch, remote, …
 ├── packages/
 │   ├── design-tokens/           # Branding + visual tokens + CSS variables
 │   ├── git-contracts/           # Typed IPC command map

@@ -17,13 +17,15 @@ Ship a production-grade foundation for the Forge desktop application: launchable
 | UX foundations | Command palette, global search shell, notifications shell |
 | Quality | Format, lint, typecheck, unit tests, frontend build, Rust checks |
 
-## Out of scope (later phases)
+## Phase 2 (implemented)
 
-- Clone / fetch / push / pull UI
-- Commit graph, staging, commit creation
-- Diff / merge conflict editor
-- Hosted provider OAuth and credential vault UI beyond architecture notes
-- Discovery scanners across large trees
+Core Git management: discovery, clone/init, status, staging/commit, branches, remotes, history, diffs, identity.
+
+## Out of scope (Phase 3+)
+
+- Interactive commit graph visualization
+- Merge conflict resolution editor
+- Hosted provider OAuth account linking
 - Plugins, AI workflows, team sync
 - Java / Spring Boot cloud service
 

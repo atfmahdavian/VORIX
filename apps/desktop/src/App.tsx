@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppShell } from "@/components/shell/AppShell";
 import { useSettingsQuery } from "@/hooks/queries";
 import { applyTheme, resolveTheme } from "@/lib/theme";
 import { DashboardScreen } from "@/screens/DashboardScreen";
+import { RepositoryWorkspaceScreen } from "@/screens/RepositoryWorkspaceScreen";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 import { WelcomeScreen } from "@/screens/WelcomeScreen";
 import { useUiStore } from "@/stores/ui-store";
@@ -40,22 +41,27 @@ function BootRouter() {
   const currentView = useUiStore((s) => s.currentView);
   const setView = useUiStore((s) => s.setView);
   const setActiveWorkspaceId = useUiStore((s) => s.setActiveWorkspaceId);
+  const bootstrapped = useRef(false);
 
   useEffect(() => {
-    if (!settingsQuery.data) return;
+    if (!settingsQuery.data || bootstrapped.current) return;
+    bootstrapped.current = true;
     if (settingsQuery.data.defaultWorkspaceId) {
       setActiveWorkspaceId(settingsQuery.data.defaultWorkspaceId);
     }
     if (!settingsQuery.data.onboardingCompleted) {
-      setView("welcome");
+      if (currentView === "welcome" || currentView === "dashboard") {
+        setView("welcome");
+      }
     } else if (currentView === "welcome") {
       setView("dashboard");
     }
-    // Intentionally run when settings first load.
+    // Intentionally run once when settings first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settingsQuery.data?.onboardingCompleted, settingsQuery.data?.defaultWorkspaceId]);
+  }, [settingsQuery.data]);
 
   if (currentView === "settings") return <SettingsScreen />;
+  if (currentView === "repository") return <RepositoryWorkspaceScreen />;
   if (currentView === "dashboard") return <DashboardScreen />;
   return <WelcomeScreen />;
 }

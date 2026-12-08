@@ -28,6 +28,8 @@ export const RepositorySchema = z.object({
   path: z.string().min(1),
   remoteUrl: z.string().nullable(),
   groupId: z.string().uuid().nullable(),
+  isBare: z.boolean().optional(),
+  lastScannedAt: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

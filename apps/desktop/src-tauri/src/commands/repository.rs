@@ -55,3 +55,25 @@ pub async fn mark_repository_opened(
 ) -> Result<(), AppError> {
     RepositoryService::mark_opened(&state.pool, &repository_id).await
 }
+
+#[tauri::command]
+pub async fn unregister_repository(
+    state: State<'_, AppState>,
+    repository_id: String,
+) -> Result<(), AppError> {
+    RepositoryService::unregister(&state.pool, &repository_id).await
+}
+
+#[tauri::command]
+pub async fn refresh_repository_metadata(
+    state: State<'_, AppState>,
+    repository_id: String,
+) -> Result<RepositoryRow, AppError> {
+    let settings = SettingsService::get(&state.pool).await?;
+    RepositoryService::refresh_metadata(
+        &state.pool,
+        settings.git_executable_path.as_deref(),
+        &repository_id,
+    )
+    .await
+}

@@ -11,17 +11,38 @@ use tauri::Manager;
 use tracing_subscriber::EnvFilter;
 
 use crate::commands::{
+    branch::{
+        checkout_repository_branch, create_repository_branch, delete_repository_branch,
+        list_repository_branches, rename_repository_branch,
+    },
+    clone::{clone_repository, init_repository},
+    commit::commit_repository,
     diagnostics::get_diagnostics,
+    diff::diff_repository_path,
+    discovery::{cancel_discovery, discover_repositories},
     git::detect_git,
+    history::{list_commit_files, list_repository_commits},
+    identity::{get_repository_identity, set_repository_identity},
+    remote::{
+        add_repository_remote, fetch_repository, list_repository_remotes, pull_repository,
+        push_repository, remove_repository_remote, set_repository_remote_url,
+    },
     repository::{
         list_favorite_repositories, list_recent_repositories, list_repositories,
-        mark_repository_opened, register_repository, toggle_favorite_repository,
+        mark_repository_opened, refresh_repository_metadata, register_repository,
+        toggle_favorite_repository, unregister_repository,
     },
     settings::{complete_onboarding, get_settings, update_settings},
+    staging::{
+        discard_all_unstaged_changes, discard_repository_paths, stage_all_repository_paths,
+        stage_repository_paths, unstage_all_repository_paths, unstage_repository_paths,
+    },
+    status::get_repository_status,
     workspace::{create_workspace, list_workspaces, select_directory},
 };
 use crate::db::init_database;
-use crate::state::AppState;
+use crate::services::repo_lock::RepoLockRegistry;
+use crate::state::{AppState, CancelRegistry};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -50,6 +71,8 @@ pub fn run() {
                 pool,
                 database_path,
                 app_version: Arc::<str>::from(app_version),
+                cancel_flags: Arc::new(CancelRegistry::new()),
+                repo_locks: Arc::new(RepoLockRegistry::new()),
             });
 
             Ok(())
@@ -69,6 +92,37 @@ pub fn run() {
             list_favorite_repositories,
             toggle_favorite_repository,
             mark_repository_opened,
+            unregister_repository,
+            refresh_repository_metadata,
+            discover_repositories,
+            cancel_discovery,
+            get_repository_status,
+            stage_repository_paths,
+            stage_all_repository_paths,
+            unstage_repository_paths,
+            unstage_all_repository_paths,
+            discard_repository_paths,
+            discard_all_unstaged_changes,
+            commit_repository,
+            list_repository_branches,
+            create_repository_branch,
+            checkout_repository_branch,
+            rename_repository_branch,
+            delete_repository_branch,
+            list_repository_remotes,
+            add_repository_remote,
+            set_repository_remote_url,
+            remove_repository_remote,
+            fetch_repository,
+            pull_repository,
+            push_repository,
+            list_repository_commits,
+            list_commit_files,
+            diff_repository_path,
+            init_repository,
+            clone_repository,
+            get_repository_identity,
+            set_repository_identity,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
