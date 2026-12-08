@@ -1,6 +1,7 @@
 import type { FileDiff, GitIdentity } from "@gitmanager/shared-types";
 import { Button, EmptyState, Input, LoadingState } from "@gitmanager/ui";
 import { DiffViewer } from "@/components/repository/DiffViewer";
+import { HelixMotionArt } from "@/components/art/HelixMotionArt";
 import {
   GitProfileAvatar,
   GitProfileCard,
@@ -62,7 +63,12 @@ export function HistoryMode({
   return (
     <section className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
       <div className="forge-pane flex min-h-48 flex-col overflow-hidden lg:min-h-0">
-        <div className="shrink-0 space-y-2 border-b border-[var(--color-border)] p-2">
+        <div className="relative shrink-0 space-y-2 overflow-hidden border-b border-[var(--color-border)] p-2">
+          <HelixMotionArt
+            variant="comet"
+            className="pointer-events-none absolute -right-2 top-0 h-12 w-36 opacity-45"
+            title="Comet trail — commit history"
+          />
           <GitProfileCard
             identity={identity}
             loading={identityLoading}

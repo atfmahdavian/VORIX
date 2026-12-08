@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { FileDiff } from "@gitmanager/shared-types";
 import { Button, Dialog, LoadingState, Tabs, cn } from "@gitmanager/ui";
+import { HelixMotionArt } from "@/components/art/HelixMotionArt";
 import { DiffViewer } from "@/components/repository/DiffViewer";
 import { FileChangeList } from "@/components/repository/FileChangeList";
 import { generateCommitMessage } from "@/lib/generate-commit-message";
@@ -149,7 +150,15 @@ export function ChangesWorkspace({
 
       <WorkspacePane className="min-h-48 lg:min-h-0" last>
         <div className="relative flex h-full flex-col overflow-hidden">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--color-accent)_12%,transparent),transparent_70%)]" />
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-28"
+            style={{ background: "var(--gradient-glow)" }}
+          />
+          <HelixMotionArt
+            variant="tide"
+            className="pointer-events-none absolute inset-x-2 top-8 h-14 opacity-40"
+            title="Tide — flow of working-tree changes"
+          />
 
           <div className="relative flex items-start justify-between gap-3 border-b border-[var(--color-border)] px-3 py-3">
             <div className="min-w-0">

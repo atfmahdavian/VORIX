@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { branding } from "@gitmanager/design-tokens";
 import { Button, LoadingState, cn } from "@gitmanager/ui";
+import { HelixMotionArt } from "@/components/art/HelixMotionArt";
 import {
   queryKeys,
   useGitQuery,
@@ -92,23 +93,40 @@ export function WelcomeScreen() {
       <div
         className="pointer-events-none absolute inset-0"
         aria-hidden
-        style={{
-          background:
-            "radial-gradient(ellipse 80% 55% at 15% 10%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 55%), radial-gradient(ellipse 60% 40% at 90% 85%, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 50%)",
-        }}
+        style={{ background: "var(--gradient-glow)" }}
+      />
+      <HelixMotionArt
+        variant="cosmos"
+        className="opacity-95"
+        title="Cosmos backdrop — your Git universe"
       />
 
       <div className="relative mx-auto flex w-full max-w-2xl flex-col justify-center gap-8 px-8 py-12">
         <header className="space-y-4">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-[var(--radius-lg)] bg-[var(--color-accent)] text-sm font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-sm)]">
-              H
+            <span className="relative flex size-14 shrink-0 items-center justify-center">
+              <HelixMotionArt
+                variant="galaxy"
+                className="absolute inset-[-10px] size-[76px] opacity-90"
+                title="Spiral galaxy — Helix identity"
+              />
+              <span
+                className="relative z-[1] flex size-10 items-center justify-center rounded-[var(--radius-lg)] text-sm font-semibold text-white shadow-[var(--shadow-sm)]"
+                style={{ background: "var(--gradient-brand)" }}
+              >
+                H
+              </span>
             </span>
             <div>
               <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text)]">
                 {branding.displayName}
               </h1>
               <p className="text-sm text-[var(--color-text-muted)]">{branding.tagline}</p>
+              <HelixMotionArt
+                variant="constellation"
+                className="mt-2 h-9 w-52 opacity-85"
+                title="Constellation — connected repositories"
+              />
               {isWebApiRuntime() ? (
                 <p className="mt-1.5 text-[11px] text-[var(--color-accent)]">
                   Web edition — runs in the browser with a local Git API (no desktop install).
@@ -220,7 +238,11 @@ export function WelcomeScreen() {
 
         <ol className="grid gap-3 sm:grid-cols-3">
           <StepCard step="1" title="Workspace" body="Choose a root folder on your machine." />
-          <StepCard step="2" title="Repositories" body="Open, clone, or discover local Git repos." />
+          <StepCard
+            step="2"
+            title="Repositories"
+            body="Open one repo, or import a whole parent folder at once."
+          />
           <StepCard step="3" title="Work" body="Review changes, commit, fetch, pull, and push." />
         </ol>
       </div>

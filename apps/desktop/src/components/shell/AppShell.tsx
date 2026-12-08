@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
+import { GuidedTour } from "@/components/guide/GuidedTour";
+import { AddRepositoryHost } from "@/components/repository/AddRepositoryHost";
+import { ActionFeedback } from "./ActionFeedback";
+import { CommandPalette } from "./CommandPalette";
+import { GlobalSearch } from "./GlobalSearch";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
-import { CommandPalette } from "./CommandPalette";
-import { GlobalSearch } from "./GlobalSearch";
-import { ActionFeedback } from "./ActionFeedback";
-import { AddRepositoryHost } from "@/components/repository/AddRepositoryHost";
 
 export interface AppShellProps {
   children: ReactNode;
@@ -26,6 +27,7 @@ export function AppShell({ children }: AppShellProps) {
       <CommandPalette />
       <GlobalSearch />
       <AddRepositoryHost />
+      <GuidedTour />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Button, Input, LoadingState, cn } from "@gitmanager/ui";
 import type { ThemePreference } from "@gitmanager/shared-types";
 import { branding } from "@gitmanager/design-tokens";
+import { HelixMotionArt } from "@/components/art/HelixMotionArt";
 import { GitProfileCard } from "@/components/repository/GitProfileCard";
 import {
   queryKeys,
@@ -24,6 +25,7 @@ export function SettingsScreen() {
   const diagnosticsQuery = useDiagnosticsQuery(true);
   const updateSettings = useUpdateSettingsMutation();
   const activeRepositoryId = useUiStore((s) => s.activeRepositoryId);
+  const startGuidedTour = useUiStore((s) => s.startGuidedTour);
   const identityQuery = useRepositoryIdentityQuery(activeRepositoryId);
   const queryClient = useQueryClient();
   const showFeedback = useFeedbackStore((s) => s.show);
@@ -128,12 +130,20 @@ export function SettingsScreen() {
       </div>
 
       <header className="relative shrink-0 px-6 pb-2 pt-7">
+        <HelixMotionArt
+          variant="eclipse"
+          className="pointer-events-none absolute right-4 top-0 h-32 w-32 opacity-75 sm:right-10"
+          title="Eclipse — appearance and identity"
+        />
         <div
-          className="gm-rise mx-auto w-full max-w-2xl"
+          className="gm-rise relative mx-auto w-full max-w-2xl"
           style={{ "--gm-rise-delay": "0ms" } as CSSProperties}
         >
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)] backdrop-blur-md">
-            <span className="gm-pulse-dot size-1.5 rounded-full bg-[var(--color-accent)]" />
+            <span
+              className="gm-pulse-dot size-1.5 rounded-full"
+              style={{ background: "var(--gradient-brand)" }}
+            />
             Preferences
           </div>
           <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[var(--color-text)]">
@@ -143,6 +153,11 @@ export function SettingsScreen() {
             Shape how {branding.displayName} looks and how Git speaks for you — theme, binary,
             and the author profile stamped into every commit.
           </p>
+          <HelixMotionArt
+            variant="system"
+            className="mt-3 size-14 opacity-80"
+            title="Identity orbit"
+          />
         </div>
       </header>
 
@@ -212,9 +227,31 @@ export function SettingsScreen() {
 
         <SettingsSection
           index={2}
+          eyebrow="Guide"
+          title="Interactive walkthrough"
+          purpose="Turn on the in-app guide — Helix highlights each area and explains it step by step."
+        >
+          <p className="mb-4 text-xs leading-relaxed text-[var(--color-text-muted)]">
+            Covers Home, the library, adding repos, Changes, repository modes, Git path, and
+            your commit identity. Use Next / Back, or Esc to leave.
+          </p>
+          <Button
+            size="sm"
+            onClick={() => {
+              startGuidedTour();
+              showFeedback("info", "Guide started", "Follow the highlighted steps.");
+            }}
+          >
+            Start guided tour
+          </Button>
+        </SettingsSection>
+
+        <SettingsSection
+          index={3}
           eyebrow="Runtime"
           title="Git on this computer"
           purpose={`${branding.displayName} calls the real git binary on your machine.`}
+          tourId="tour-settings-git"
         >
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span
@@ -263,10 +300,11 @@ export function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection
-          index={3}
+          index={4}
           eyebrow="Identity"
           title="Git profile"
           purpose="Name and email written into new commits — your signature on history."
+          tourId="tour-settings-identity"
         >
           {!activeRepositoryId ? (
             <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg)]/40 px-4 py-5">
@@ -324,7 +362,7 @@ export function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection
-          index={4}
+          index={5}
           eyebrow="Meta"
           title="About"
           purpose={`${branding.displayName} stays local — repositories and Git stay on your machine.`}
@@ -376,15 +414,18 @@ function SettingsSection({
   title,
   purpose,
   children,
+  tourId,
 }: {
   index: number;
   eyebrow: string;
   title: string;
   purpose: string;
   children: ReactNode;
+  tourId?: string;
 }) {
   return (
     <section
+      data-tour={tourId}
       className="gm-rise gm-settings-card group relative overflow-hidden rounded-[calc(var(--radius-xl)+2px)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/85 px-5 py-5 shadow-[var(--shadow-sm)] backdrop-blur-md transition-transform duration-300 ease-[var(--motion-ease)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)]"
       style={{ "--gm-rise-delay": `${80 + index * 70}ms` } as CSSProperties}
     >

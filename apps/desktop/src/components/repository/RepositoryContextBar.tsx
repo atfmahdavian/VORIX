@@ -100,7 +100,10 @@ export function RepositoryContextBar({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 px-3 pb-2">
+      <div
+        className="flex flex-wrap items-center gap-3 px-3 pb-2"
+        data-tour="tour-repo-modes"
+      >
         <Tabs
           items={MODE_TABS}
           value={mode}

@@ -22,6 +22,8 @@ interface UiState {
   activeWorkspaceId: string | null;
   activeRepositoryId: string | null;
   repositoryMode: RepositoryMode;
+  guidedTourActive: boolean;
+  guidedTourStep: number;
   setView: (view: AppView) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setSearchOpen: (open: boolean) => void;
@@ -33,6 +35,10 @@ interface UiState {
   setActiveRepositoryId: (id: string | null) => void;
   setRepositoryMode: (mode: RepositoryMode) => void;
   openRepository: (repositoryId: string, mode?: RepositoryMode) => void;
+  startGuidedTour: () => void;
+  endGuidedTour: () => void;
+  nextGuidedTourStep: (totalSteps: number) => void;
+  prevGuidedTourStep: () => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -45,6 +51,8 @@ export const useUiStore = create<UiState>((set) => ({
   activeWorkspaceId: null,
   activeRepositoryId: null,
   repositoryMode: "changes",
+  guidedTourActive: false,
+  guidedTourStep: 0,
   setView: (view) => set({ currentView: view }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
   setSearchOpen: (open) => set({ searchOpen: open }),
@@ -63,4 +71,26 @@ export const useUiStore = create<UiState>((set) => ({
       currentView: "repository",
       repositoryMode: mode,
     }),
+  startGuidedTour: () =>
+    set({
+      guidedTourActive: true,
+      guidedTourStep: 0,
+      commandPaletteOpen: false,
+      searchOpen: false,
+      addRepositoryOpen: false,
+      currentView: "dashboard",
+    }),
+  endGuidedTour: () => set({ guidedTourActive: false, guidedTourStep: 0 }),
+  nextGuidedTourStep: (totalSteps) =>
+    set((state) => {
+      if (!state.guidedTourActive) return state;
+      if (state.guidedTourStep >= totalSteps - 1) {
+        return { guidedTourActive: false, guidedTourStep: 0 };
+      }
+      return { guidedTourStep: state.guidedTourStep + 1 };
+    }),
+  prevGuidedTourStep: () =>
+    set((state) => ({
+      guidedTourStep: Math.max(0, state.guidedTourStep - 1),
+    })),
 }));

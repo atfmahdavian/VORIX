@@ -16,9 +16,10 @@ export function GitProfileAvatar({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-muted)] font-semibold text-[var(--color-accent)]",
+        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white",
         sizeClass,
       )}
+      style={{ background: "var(--gradient-brand)" }}
       aria-hidden
     >
       {profileInitials(name, email)}

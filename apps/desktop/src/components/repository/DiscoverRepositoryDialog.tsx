@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EVENTS } from "@gitmanager/git-contracts";
-import type { DiscoveredRepository, DiscoveryProgressEvent } from "@gitmanager/shared-types";
-import { Button, Dialog, Input } from "@gitmanager/ui";
-import { useQueryClient } from "@tanstack/react-query";
+import type { DiscoveryProgressEvent } from "@gitmanager/shared-types";
+import { Button, Dialog } from "@gitmanager/ui";
 import { listen } from "@tauri-apps/api/event";
-import { queryKeys } from "@/hooks/queries";
-import { InvokeError, isTauriRuntime } from "@/lib/invoke";
+import { InvokeError, isTauriRuntime, isWebApiRuntime } from "@/lib/invoke";
 import { nativeApi } from "@/services/native";
 import { useFeedbackStore } from "@/stores/feedback-store";
+
+const DEFAULT_MAX_DEPTH = 8;
 
 export interface DiscoverRepositoryDialogProps {
   open: boolean;
@@ -16,26 +16,27 @@ export interface DiscoverRepositoryDialogProps {
   onComplete: () => void;
 }
 
+/**
+ * One-shot folder import: pick a system directory, scan for Git repos,
+ * and register them all into the workspace.
+ */
 export function DiscoverRepositoryDialog({
   open,
   workspaceId,
   onClose,
   onComplete,
 }: DiscoverRepositoryDialogProps) {
-  const queryClient = useQueryClient();
   const showFeedback = useFeedbackStore((s) => s.show);
-  const [rootPath, setRootPath] = useState("");
-  const [maxDepth, setMaxDepth] = useState("6");
-  const [autoRegister, setAutoRegister] = useState(true);
+  const started = useRef(false);
+  const [rootPath, setRootPath] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<DiscoveryProgressEvent | null>(null);
   const [operationId, setOperationId] = useState<string | null>(null);
-  const [discovered, setDiscovered] = useState<DiscoveredRepository[]>([]);
-  const [registeringPath, setRegisteringPath] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open || !isTauriRuntime()) return;
+    if (!open || (!isTauriRuntime() && !isWebApiRuntime())) return;
+    if (!isTauriRuntime()) return;
     let unlisten: (() => void) | undefined;
     void listen<DiscoveryProgressEvent>(EVENTS.discoveryProgress, (event) => {
       setProgress(event.payload);
@@ -48,164 +49,148 @@ export function DiscoverRepositoryDialog({
 
   useEffect(() => {
     if (!open) {
-      setDiscovered([]);
+      started.current = false;
+      setRootPath(null);
       setError(null);
       setProgress(null);
+      setBusy(false);
+      setOperationId(null);
+      return;
     }
-  }, [open]);
+    if (!workspaceId) return;
+    if (started.current) return;
+    started.current = true;
+    void importFolder();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, workspaceId]);
 
-  const pickRoot = async () => {
-    const path = await nativeApi.selectDirectory();
-    if (path) setRootPath(path);
-  };
-
-  const run = async () => {
-    if (!workspaceId || !rootPath.trim()) return;
+  const importFolder = async () => {
+    if (!workspaceId) {
+      showFeedback("error", "Create a workspace first");
+      onClose();
+      return;
+    }
     setBusy(true);
     setError(null);
     setProgress(null);
-    setDiscovered([]);
     try {
-      const result = await nativeApi.discoverRepositories({
-        workspaceId,
-        rootPath: rootPath.trim(),
-        maxDepth: Number.parseInt(maxDepth, 10) || 6,
-        autoRegister,
-      });
-      if (autoRegister) {
-        showFeedback(
-          "success",
-          "Discovery complete",
-          `${result.registeredIds.length} repositor${result.registeredIds.length === 1 ? "y" : "ies"} registered`,
-        );
-        onComplete();
+      const path = await nativeApi.selectDirectory(
+        "Select a folder — Helix will import every Git repo inside it",
+      );
+      if (!path) {
         onClose();
         return;
       }
-      setDiscovered(result.discovered);
-      if (result.discovered.length === 0) {
-        showFeedback("info", "No repositories found");
+      setRootPath(path);
+      const result = await nativeApi.discoverRepositories({
+        workspaceId,
+        rootPath: path,
+        maxDepth: DEFAULT_MAX_DEPTH,
+        autoRegister: true,
+      });
+      const count = result.registeredIds.length;
+      const found = result.discovered.length;
+      await onComplete();
+      onClose();
+      if (count === 0 && found === 0) {
+        showFeedback(
+          "info",
+          "No repositories found",
+          `Nothing with a .git folder under ${path}`,
+        );
+        return;
       }
+      showFeedback(
+        "success",
+        count === 1 ? "1 repository imported" : `${count} repositories imported`,
+        found > count
+          ? `${found} found · ${count} newly registered (others may already be in the library)`
+          : path,
+      );
     } catch (err) {
-      setError(
+      const details =
         err instanceof InvokeError
           ? (err.appError.details ?? err.message)
-          : "Discovery failed.",
-      );
+          : "Could not import repositories from that folder.";
+      setError(details);
+      showFeedback("error", "Import failed", details);
     } finally {
       setBusy(false);
-    }
-  };
-
-  const registerDiscovered = async (path: string) => {
-    if (!workspaceId) return;
-    setRegisteringPath(path);
-    setError(null);
-    try {
-      await nativeApi.registerRepository({ path, workspaceId });
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.repositories(workspaceId),
-      });
-      setDiscovered((prev) => prev.filter((entry) => entry.path !== path));
-      showFeedback("success", "Repository registered");
-      onComplete();
-    } catch (err) {
-      setError(
-        err instanceof InvokeError
-          ? (err.appError.details ?? err.message)
-          : "Registration failed.",
-      );
-    } finally {
-      setRegisteringPath(null);
+      started.current = false;
     }
   };
 
   const cancel = async () => {
     if (operationId) await nativeApi.cancelDiscovery(operationId);
+    onClose();
   };
 
   return (
     <Dialog
       open={open}
-      title="Discover repositories"
-      description="Scan a directory tree for Git repositories under the active workspace."
-      onClose={onClose}
+      title={busy ? "Importing repositories…" : "Import folder"}
+      description={
+        busy
+          ? "Scanning the selected folder for Git repositories and adding them to your library."
+          : "Choose a parent folder on disk. Every Git repo inside it will be registered automatically."
+      }
+      onClose={() => {
+        if (busy) void cancel();
+        else onClose();
+      }}
       footer={
-        <>
-          <Button variant="ghost" onClick={() => void cancel()} disabled={!busy}>
-            Cancel scan
+        error ? (
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              Close
+            </Button>
+            <Button
+              onClick={() => {
+                started.current = true;
+                void importFolder();
+              }}
+            >
+              Choose another folder
+            </Button>
+          </>
+        ) : (
+          <Button variant="secondary" onClick={() => void cancel()} disabled={!busy && !error}>
+            {busy ? "Cancel scan" : "Close"}
           </Button>
-          <Button variant="secondary" onClick={onClose}>
-            Close
-          </Button>
-          <Button onClick={() => void run()} loading={busy} disabled={!workspaceId}>
-            Discover
-          </Button>
-        </>
+        )
       }
     >
-      <div className="space-y-4">
-        <div>
-          <label className="text-xs font-medium text-[var(--color-text-muted)]">
-            Root directory
-          </label>
-          <div className="mt-1 flex gap-2">
-            <Input value={rootPath} onChange={(e) => setRootPath(e.target.value)} />
-            <Button variant="secondary" onClick={() => void pickRoot()}>
-              Browse
-            </Button>
-          </div>
-        </div>
-        <div>
-          <label className="text-xs font-medium text-[var(--color-text-muted)]">
-            Max depth
-          </label>
-          <Input
-            className="mt-1 max-w-[8rem]"
-            value={maxDepth}
-            onChange={(e) => setMaxDepth(e.target.value)}
-          />
-        </div>
-        <label className="flex items-center gap-2 text-sm text-[var(--color-text-muted)]">
-          <input
-            type="checkbox"
-            checked={autoRegister}
-            onChange={(e) => setAutoRegister(e.target.checked)}
-          />
-          Automatically register discovered repositories
-        </label>
-        {progress ? (
-          <p className="forge-mono text-xs text-[var(--color-text-subtle)]">
-            Scanned {progress.scanned} dirs · found {progress.found}
-            {progress.currentPath ? ` · ${progress.currentPath}` : ""}
+      <div className="space-y-3">
+        {rootPath ? (
+          <p className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-3 py-2 forge-mono text-[11px] text-[var(--color-text-muted)]">
+            {rootPath}
+          </p>
+        ) : busy ? (
+          <p className="text-xs text-[var(--color-text-subtle)]">
+            Waiting for folder selection…
           </p>
         ) : null}
-        {discovered.length > 0 ? (
-          <ul className="max-h-48 divide-y divide-[var(--color-border)] overflow-auto rounded-[var(--radius-md)] border border-[var(--color-border)] forge-scroll">
-            {discovered.map((entry) => (
-              <li
-                key={entry.path}
-                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-              >
-                <div className="min-w-0">
-                  <p className="truncate forge-mono text-[11px]">{entry.path}</p>
-                  <p className="text-[11px] text-[var(--color-text-subtle)]">
-                    {entry.isBare ? "bare" : "worktree"}
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  loading={registeringPath === entry.path}
-                  onClick={() => void registerDiscovered(entry.path)}
-                >
-                  Register
-                </Button>
-              </li>
-            ))}
-          </ul>
+
+        {busy && rootPath ? (
+          <div className="space-y-1.5">
+            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--color-bg-muted)]">
+              <div
+                className="h-full w-1/3 animate-pulse rounded-full"
+                style={{ background: "var(--gradient-brand)" }}
+              />
+            </div>
+            <p className="forge-mono text-[11px] text-[var(--color-text-subtle)]">
+              {progress
+                ? `Scanned ${progress.scanned} dirs · found ${progress.found}${
+                    progress.currentPath ? ` · ${progress.currentPath}` : ""
+                  }`
+                : "Scanning for .git folders…"}
+            </p>
+          </div>
         ) : null}
+
         {error ? (
-          <p className="text-sm text-[var(--color-danger)]" role="alert">
+          <p className="text-xs text-[var(--color-danger)]" role="alert">
             {error}
           </p>
         ) : null}

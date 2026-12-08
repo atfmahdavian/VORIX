@@ -73,12 +73,41 @@ export function AddRepositoryHost() {
         close();
         return;
       }
-      const repo = await nativeApi.registerRepository({ path, workspaceId });
-      await nativeApi.markRepositoryOpened(repo.id);
-      await invalidate();
-      close();
-      openRepository(repo.id);
-      showFeedback("success", "Repository opened");
+      try {
+        const repo = await nativeApi.registerRepository({ path, workspaceId });
+        await nativeApi.markRepositoryOpened(repo.id);
+        await invalidate();
+        close();
+        openRepository(repo.id);
+        showFeedback("success", "Repository opened");
+        return;
+      } catch (registerErr) {
+        // Folder is not a single repo — import every Git repo under it instead.
+        const result = await nativeApi.discoverRepositories({
+          workspaceId,
+          rootPath: path,
+          maxDepth: 8,
+          autoRegister: true,
+        });
+        await invalidate();
+        close();
+        const count = result.registeredIds.length;
+        if (count === 0) {
+          const details =
+            registerErr instanceof InvokeError
+              ? (registerErr.appError.details ?? registerErr.message)
+              : "Not a Git repository, and no nested repos were found.";
+          setError(details);
+          showFeedback("error", "Could not open repository", details);
+          return;
+        }
+        showFeedback(
+          "success",
+          count === 1 ? "1 repository imported" : `${count} repositories imported`,
+          `Imported all Git repos under ${path}`,
+        );
+        setView("dashboard");
+      }
     } catch (err) {
       const details =
         err instanceof InvokeError
@@ -211,7 +240,7 @@ export function AddRepositoryHost() {
           variant="secondary"
           onClick={() => openAddRepository("discover")}
         >
-          Discover repositories
+          Import folder (all repos inside)
         </Button>
       </div>
     </Dialog>

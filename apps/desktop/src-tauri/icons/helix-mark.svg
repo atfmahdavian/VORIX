@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="g" x1="180" y1="820" x2="840" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4C82FF"/>
+      <stop offset="48%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#FF4FD8"/>
+    </linearGradient>
+    <linearGradient id="border" x1="80" y1="940" x2="940" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4C82FF"/>
+      <stop offset="100%" stop-color="#FF4FD8"/>
+    </linearGradient>
+  </defs>
+  <!-- Squircle base — Helix dark shell -->
+  <rect x="48" y="48" width="928" height="928" rx="220" fill="#0B0D14"/>
+  <rect x="48" y="48" width="928" height="928" rx="220" stroke="url(#border)" stroke-width="28" fill="none"/>
+  <!-- Helix / interlocking arcs -->
+  <path d="M292 690 C292 520 430 470 512 470 C594 470 732 520 732 690" stroke="url(#g)" stroke-width="78" stroke-linecap="round" fill="none"/>
+  <path d="M292 334 C292 504 430 554 512 554 C594 554 732 504 732 334" stroke="url(#g)" stroke-width="78" stroke-linecap="round" fill="none"/>
+  <!-- Nodes: electric blue + neon pink -->
+  <circle cx="292" cy="690" r="58" fill="#4C82FF"/>
+  <circle cx="732" cy="334" r="58" fill="#FF4FD8"/>
+</svg>

@@ -1,16 +1,19 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { branding } from "@gitmanager/design-tokens";
 import { Button, EmptyState, LoadingState, cn } from "@gitmanager/ui";
 import type { Repository } from "@gitmanager/shared-types";
+import { HelixMotionArt } from "@/components/art/HelixMotionArt";
+import { LibraryVisuals } from "@/components/dashboard/LibraryVisuals";
 import {
   queryKeys,
   useFavoriteRepositoriesQuery,
   useRecentRepositoriesQuery,
   useRepositoriesQuery,
+  useRepositoryGroupsQuery,
   useWorkspacesQuery,
 } from "@/hooks/queries";
 import { nativeApi } from "@/services/native";
+import { HomeLanding } from "@/screens/HomeLanding";
 import { useUiStore } from "@/stores/ui-store";
 
 function FavoriteToggle({
@@ -93,6 +96,7 @@ export function DashboardScreen() {
   const workspacesQuery = useWorkspacesQuery();
   const workspaceId = activeWorkspaceId ?? workspacesQuery.data?.[0]?.id ?? null;
   const repositoriesQuery = useRepositoriesQuery(workspaceId);
+  const groupsQuery = useRepositoryGroupsQuery(workspaceId);
   const recentQuery = useRecentRepositoriesQuery();
   const favoritesQuery = useFavoriteRepositoriesQuery();
   const queryClient = useQueryClient();
@@ -126,34 +130,35 @@ export function DashboardScreen() {
 
   if (!workspacesQuery.data || workspacesQuery.data.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center px-8">
-        <div className="w-full max-w-md">
-          <p className="text-lg font-semibold tracking-tight text-[var(--color-text)]">
-            {branding.displayName}
-          </p>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">
-            Create a workspace to organize the repositories you work in every day.
-          </p>
-          <Button className="mt-5" onClick={() => setView("welcome")}>
-            Set up workspace
-          </Button>
-        </div>
-      </div>
+      <HomeLanding
+        onSetupWorkspace={() => setView("welcome")}
+        onOpenSettings={() => setView("settings")}
+      />
     );
   }
 
   const repos = repositoriesQuery.data ?? [];
-  const recent = (recentQuery.data ?? [])
+  const groups = groupsQuery.data ?? [];
+  const recentEntries = recentQuery.data ?? [];
+  const recent = recentEntries
     .map((entry) => entry.repository)
     .filter((repo): repo is Repository => Boolean(repo));
   const favorites = (favoritesQuery.data ?? [])
     .map((entry) => entry.repository)
     .filter((repo): repo is Repository => Boolean(repo));
 
+  const remoteCount = repos.filter((repo) => Boolean(repo.remoteUrl)).length;
+  const folderedCount = repos.filter((repo) => repo.groupId != null).length;
+
   return (
-    <div className="flex h-full flex-col overflow-auto forge-scroll">
-      <header className="shrink-0 border-b border-[var(--color-border)] px-6 py-4">
-        <div className="mx-auto flex w-full max-w-4xl flex-wrap items-end justify-between gap-3">
+    <div className="relative flex h-full flex-col overflow-auto forge-scroll">
+      <HelixMotionArt
+        variant="cosmos"
+        className="pointer-events-none absolute inset-0 opacity-30"
+        title="Workspace ambient field"
+      />
+      <header className="relative shrink-0 border-b border-[var(--color-border)] px-6 py-4">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
               Workspace
@@ -178,38 +183,66 @@ export function DashboardScreen() {
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-6">
+      <div className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-6 py-6">
         {repositoriesQuery.isLoading ? (
           <LoadingState label="Loading repositories…" />
         ) : repos.length === 0 ? (
-          <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-6 py-8 shadow-[var(--shadow-sm)]">
-            <p className="text-base font-semibold text-[var(--color-text)]">
+          <section className="relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-6 py-8 shadow-[var(--shadow-sm)]">
+            <HelixMotionArt
+              variant="helix"
+              className="pointer-events-none absolute -right-1 top-2 h-24 w-24 opacity-55"
+              title="Helix mark"
+            />
+            <p className="relative text-base font-semibold text-[var(--color-text)]">
               Add your first repository
             </p>
             <p className="mt-2 max-w-lg text-sm leading-relaxed text-[var(--color-text-muted)]">
-              Bring in a local Git project, clone from a remote, initialize a new one, or
-              scan a folder for nearby repositories.
+              Open one repo, import a whole Projects folder, clone from a URL, or start a
+              new empty Git repo.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Button onClick={() => openAddRepository("register")}>Open existing</Button>
+              <Button onClick={() => openAddRepository("register")}>Open one repo</Button>
+              <Button variant="ghost" onClick={() => openAddRepository("discover")}>
+                Import many
+              </Button>
               <Button variant="secondary" onClick={() => openAddRepository("clone")}>
-                Clone
+                Clone from URL
               </Button>
               <Button variant="secondary" onClick={() => openAddRepository("init")}>
-                Initialize
-              </Button>
-              <Button variant="ghost" onClick={() => openAddRepository("discover")}>
-                Discover
+                Start new
               </Button>
             </div>
           </section>
         ) : (
           <>
             <section className="grid gap-3 sm:grid-cols-3">
-              <StatCard label="Repositories" value={String(repos.length)} />
-              <StatCard label="Recent" value={String(recent.length)} />
-              <StatCard label="Favorites" value={String(favorites.length)} />
+              <StatCard
+                label="Repositories"
+                value={String(repos.length)}
+                hint={`${remoteCount} with remote`}
+                meter={repos.length === 0 ? 0 : remoteCount / repos.length}
+              />
+              <StatCard
+                label="Recent"
+                value={String(recent.length)}
+                hint="Opened lately"
+                meter={repos.length === 0 ? 0 : recent.length / repos.length}
+                tone="neon"
+              />
+              <StatCard
+                label="Favorites"
+                value={String(favorites.length)}
+                hint={`${folderedCount} in folders`}
+                meter={repos.length === 0 ? 0 : favorites.length / repos.length}
+              />
             </section>
+
+            <LibraryVisuals
+              repositories={repos}
+              groups={groups}
+              recent={recentEntries}
+              favoriteCount={favorites.length}
+            />
 
             <div className="grid gap-8 lg:grid-cols-2">
               <section>
@@ -269,7 +302,20 @@ export function DashboardScreen() {
   );
 }
 
-function StatCard({ label, value }: { label: string; value: string }) {
+function StatCard({
+  label,
+  value,
+  hint,
+  meter,
+  tone = "accent",
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  meter: number;
+  tone?: "accent" | "neon";
+}) {
+  const width = Math.max(4, Math.round(Math.min(1, Math.max(0, meter)) * 100));
   return (
     <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-4 py-3 shadow-[var(--shadow-sm)]">
       <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
@@ -278,6 +324,16 @@ function StatCard({ label, value }: { label: string; value: string }) {
       <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--color-text)]">
         {value}
       </p>
+      <p className="mt-1 text-[10px] text-[var(--color-text-subtle)]">{hint}</p>
+      <div className="mt-3 h-1 overflow-hidden rounded-full bg-[var(--color-bg-muted)]">
+        <div
+          className="h-full rounded-full transition-[width] duration-300"
+          style={{
+            width: `${width}%`,
+            background: tone === "neon" ? "var(--color-neon)" : "var(--color-accent)",
+          }}
+        />
+      </div>
     </div>
   );
 }
