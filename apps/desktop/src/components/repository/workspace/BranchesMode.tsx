@@ -24,6 +24,8 @@ export function BranchesMode({
   const [newName, setNewName] = useState("");
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [checkoutTarget, setCheckoutTarget] = useState<string | null>(null);
 
   if (loading) {
     return (
@@ -63,13 +65,13 @@ export function BranchesMode({
           setRenameTarget(name);
           setRenameValue(name);
         }}
-        onDelete={onDelete}
+        onDelete={setDeleteTarget}
       />
       <BranchTable
         title="Remote"
         branches={remote}
         currentBranch={currentBranch}
-        onCheckout={onCheckout}
+        onCheckout={setCheckoutTarget}
         onRename={() => undefined}
         onDelete={() => undefined}
         remoteMode
@@ -98,6 +100,57 @@ export function BranchesMode({
       >
         <Input value={renameValue} onChange={(e) => setRenameValue(e.target.value)} />
       </Dialog>
+      <Dialog
+        open={Boolean(deleteTarget)}
+        title="Delete branch?"
+        description={
+          deleteTarget
+            ? `Delete local branch ${deleteTarget}. This uses a safe delete and fails if the branch is unmerged.`
+            : undefined
+        }
+        onClose={() => setDeleteTarget(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (deleteTarget) onDelete(deleteTarget);
+                setDeleteTarget(null);
+              }}
+            >
+              Delete
+            </Button>
+          </>
+        }
+      />
+      <Dialog
+        open={Boolean(checkoutTarget)}
+        title="Check out remote branch?"
+        description={
+          checkoutTarget
+            ? `Create or switch to a local branch that tracks ${checkoutTarget}.`
+            : undefined
+        }
+        onClose={() => setCheckoutTarget(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCheckoutTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (checkoutTarget) onCheckout(checkoutTarget);
+                setCheckoutTarget(null);
+              }}
+            >
+              Check out
+            </Button>
+          </>
+        }
+      />
     </section>
   );
 }
@@ -138,32 +191,33 @@ function BranchTable({
         {
           id: "actions",
           header: "",
-          cell: (row) =>
-            remoteMode ? null : (
-              <div className="flex justify-end gap-1">
-                {!row.isCurrent ? (
-                  <Button size="sm" variant="ghost" onClick={() => onCheckout(row.name)}>
-                    Checkout
+          cell: (row) => (
+            <div className="flex justify-end gap-1">
+              {!row.isCurrent ? (
+                <Button size="sm" variant="ghost" onClick={() => onCheckout(row.name)}>
+                  Checkout
+                </Button>
+              ) : null}
+              {!remoteMode ? (
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => onRename(row.name)}>
+                    Rename
                   </Button>
-                ) : null}
-                <Button size="sm" variant="ghost" onClick={() => onRename(row.name)}>
-                  Rename
-                </Button>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  disabled={row.isCurrent || row.name === currentBranch}
-                  onClick={() => {
-                    if (row.isCurrent || row.name === currentBranch) return;
-                    if (window.confirm(`Delete branch ${row.name}?`)) {
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={row.isCurrent || row.name === currentBranch}
+                    onClick={() => {
+                      if (row.isCurrent || row.name === currentBranch) return;
                       onDelete(row.name);
-                    }
-                  }}
-                >
-                  Delete
-                </Button>
-              </div>
-            ),
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ),
         },
       ]}
     />

@@ -6,6 +6,7 @@ import { InitRepositoryDialog } from "@/components/repository/InitRepositoryDial
 import { queryKeys, useWorkspacesQuery } from "@/hooks/queries";
 import { InvokeError } from "@/lib/invoke";
 import { nativeApi } from "@/services/native";
+import { useFeedbackStore } from "@/stores/feedback-store";
 import { useUiStore } from "@/stores/ui-store";
 import { useState } from "react";
 
@@ -19,6 +20,7 @@ export function AddRepositoryHost() {
   const workspacesQuery = useWorkspacesQuery();
   const workspaceId = activeWorkspaceId ?? workspacesQuery.data?.[0]?.id ?? null;
   const queryClient = useQueryClient();
+  const showFeedback = useFeedbackStore((s) => s.show);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -27,6 +29,27 @@ export function AddRepositoryHost() {
       queryClient.invalidateQueries({ queryKey: queryKeys.repositories(workspaceId) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.recent }),
     ]);
+  };
+
+  const openRepositoryAtPath = async (path: string, successTitle: string) => {
+    await invalidate();
+    const repos = await nativeApi.listRepositories(workspaceId);
+    const repo =
+      repos.find((entry) => entry.path === path) ??
+      repos.find(
+        (entry) =>
+          entry.path.replace(/\/$/, "") === path.replace(/\/$/, ""),
+      ) ??
+      null;
+    close();
+    if (repo) {
+      await nativeApi.markRepositoryOpened(repo.id);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.recent });
+      openRepository(repo.id);
+      showFeedback("success", successTitle);
+      return;
+    }
+    showFeedback("success", successTitle);
   };
 
   const registerExisting = async () => {
@@ -44,6 +67,7 @@ export function AddRepositoryHost() {
       await invalidate();
       close();
       openRepository(repo.id);
+      showFeedback("success", "Repository registered");
     } catch (err) {
       setError(
         err instanceof InvokeError
@@ -63,8 +87,8 @@ export function AddRepositoryHost() {
         open
         workspaceId={workspaceId}
         onClose={close}
-        onComplete={() => {
-          void invalidate();
+        onComplete={(path) => {
+          void openRepositoryAtPath(path, "Repository cloned");
         }}
       />
     );
@@ -76,8 +100,8 @@ export function AddRepositoryHost() {
         open
         workspaceId={workspaceId}
         onClose={close}
-        onComplete={() => {
-          void invalidate();
+        onComplete={(path) => {
+          void openRepositoryAtPath(path, "Repository initialized");
         }}
       />
     );

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DiffQuery } from "@gitmanager/shared-types";
 import { Button, EmptyState } from "@gitmanager/ui";
 import {
@@ -20,9 +20,11 @@ import {
   useRepositoryStatusQuery,
   useWorkspacesQuery,
 } from "@/hooks/queries";
+import { explainGitFailure } from "@/lib/git-error";
 import { groupStatusEntries, validateCommitMessage } from "@/lib/repository-status";
 import { InvokeError } from "@/lib/invoke";
 import { nativeApi } from "@/services/native";
+import { useFeedbackStore } from "@/stores/feedback-store";
 import { useUiStore } from "@/stores/ui-store";
 
 export function RepositoryWorkspaceScreen() {
@@ -49,8 +51,12 @@ export function RepositoryWorkspaceScreen() {
   const [extraCommits, setExtraCommits] = useState<
     Awaited<ReturnType<typeof nativeApi.listRepositoryCommits>>["commits"]
   >([]);
+  const [historyNextCursor, setHistoryNextCursor] = useState<string | null>(null);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const showFeedback = useFeedbackStore((s) => s.show);
 
   const statusQuery = useRepositoryStatusQuery(repositoryId);
   const branchesQuery = useRepositoryBranchesQuery(repositoryId);
@@ -82,47 +88,86 @@ export function RepositoryWorkspaceScreen() {
     [statusQuery.data?.entries],
   );
 
-  const currentBranch =
-    statusQuery.data?.branch.head ??
-    (statusQuery.data?.branch.detached ? null : "main");
+  const currentBranch = statusQuery.data?.branch.head ?? null;
 
   const defaultRemote = remotesQuery.data?.[0]?.name ?? "origin";
   const commitValidation = validateCommitMessage(commitMessage);
+  const stagedCount = grouped.staged.length;
 
-  const runMutation = async (fn: () => Promise<void>) => {
-    if (!repositoryId) return;
+  useEffect(() => {
+    setExtraCommits([]);
+    setHistoryNextCursor(historyQuery.data?.nextCursor ?? null);
+  }, [historyQuery.dataUpdatedAt, historyQuery.data?.nextCursor, historySearch, repositoryId]);
+
+  const failureDetails = (err: unknown, fallback: string) => {
+    const raw =
+      err instanceof InvokeError
+        ? (err.appError.details ?? err.message)
+        : err instanceof Error
+          ? err.message
+          : fallback;
+    return explainGitFailure(raw);
+  };
+
+  const runMutation = async (fn: () => Promise<void>, successTitle: string) => {
+    if (!repositoryId || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
       await fn();
       await invalidateRepo(repositoryId, workspaceId);
       await statusQuery.refetch();
+      showFeedback("success", successTitle);
     } catch (err) {
-      setError(
-        err instanceof InvokeError
-          ? (err.appError.details ?? err.message)
-          : "Operation failed.",
-      );
+      const details = failureDetails(err, "Operation failed.");
+      setError(details);
+      showFeedback("error", successTitle, details, () => {
+        void runMutation(fn, successTitle);
+      });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
 
+  const runPush = (setUpstream: boolean) => {
+    if (!currentBranch) {
+      const details = "Check out a branch before pushing.";
+      setError(details);
+      showFeedback("error", "Push failed", details);
+      return;
+    }
+    void runMutation(
+      () =>
+        nativeApi.pushRepository(
+          repositoryId!,
+          defaultRemote,
+          currentBranch,
+          setUpstream,
+        ),
+      setUpstream ? "Branch published" : "Pushed",
+    );
+  };
+
   const refresh = async () => {
-    if (!repositoryId) return;
+    if (!repositoryId || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
       await nativeApi.refreshRepositoryMetadata(repositoryId);
       await invalidateRepo(repositoryId, workspaceId);
       await statusQuery.refetch();
+      showFeedback("success", "Repository refreshed");
     } catch (err) {
-      setError(
-        err instanceof InvokeError
-          ? (err.appError.details ?? err.message)
-          : "Refresh failed.",
-      );
+      const details = failureDetails(err, "Refresh failed.");
+      setError(details);
+      showFeedback("error", "Refresh failed", details, () => {
+        void refresh();
+      });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -145,7 +190,7 @@ export function RepositoryWorkspaceScreen() {
     return (
       <RepositoryEmptyState
         title="Desktop runtime required"
-        description="Repository operations run through Tauri commands. Open the Forge desktop app to work with a real repository."
+        description="Repository operations run through Tauri commands. Open the GitManager desktop app to work with a real repository."
         action={
           <Button variant="secondary" onClick={() => setView("dashboard")}>
             Back to dashboard
@@ -177,6 +222,7 @@ export function RepositoryWorkspaceScreen() {
         name={repository?.name ?? repositoryId}
         path={repository?.path ?? null}
         branch={statusQuery.data?.branch}
+        branches={branchesQuery.data ?? []}
         busy={busy}
         error={error}
         mode={mode}
@@ -185,23 +231,32 @@ export function RepositoryWorkspaceScreen() {
           if (next !== "history") setSelectedCommit(null);
         }}
         onRefresh={() => void refresh()}
+        onCheckout={(name) =>
+          void runMutation(
+            () => nativeApi.checkoutRepositoryBranch(repositoryId, name),
+            "Branch checked out",
+          )
+        }
         onFetch={() =>
-          void runMutation(() => nativeApi.fetchRepository(repositoryId, null))
-        }
-        onPull={() =>
-          void runMutation(() =>
-            nativeApi.pullRepository(repositoryId, null, currentBranch),
+          void runMutation(
+            () => nativeApi.fetchRepository(repositoryId, null),
+            "Fetched",
           )
         }
-        onPush={() =>
-          void runMutation(() =>
-            nativeApi.pushRepository(
-              repositoryId,
-              defaultRemote,
-              currentBranch ?? "main",
-            ),
-          )
-        }
+        onPull={() => {
+          if (!currentBranch) {
+            const details = "Check out a branch before pulling.";
+            setError(details);
+            showFeedback("error", "Pull failed", details);
+            return;
+          }
+          void runMutation(
+            () => nativeApi.pullRepository(repositoryId, null, currentBranch),
+            "Pulled",
+          );
+        }}
+        onPush={() => runPush(false)}
+        onPublish={() => runPush(true)}
       />
 
       {mode === "changes" ? (
@@ -221,7 +276,10 @@ export function RepositoryWorkspaceScreen() {
           amend={amend}
           onCommitMessage={setCommitMessage}
           onAmend={setAmend}
-          commitDisabled={!commitValidation.valid || busy}
+          stagedCount={stagedCount}
+          commitDisabled={
+            !commitValidation.valid || busy || (stagedCount === 0 && !amend)
+          }
           commitHint={commitValidation.error}
           onCommit={() =>
             void runMutation(async () => {
@@ -232,36 +290,42 @@ export function RepositoryWorkspaceScreen() {
               );
               setCommitMessage("");
               setAmend(false);
-            })
+            }, "Committed")
           }
           onStage={(paths) =>
-            void runMutation(() =>
-              nativeApi.stageRepositoryPaths(repositoryId, paths),
+            void runMutation(
+              () => nativeApi.stageRepositoryPaths(repositoryId, paths),
+              "Staged",
             )
           }
           onStageAll={() =>
-            void runMutation(() =>
-              nativeApi.stageAllRepositoryPaths(repositoryId),
+            void runMutation(
+              () => nativeApi.stageAllRepositoryPaths(repositoryId),
+              "Staged all changes",
             )
           }
           onUnstage={(paths) =>
-            void runMutation(() =>
-              nativeApi.unstageRepositoryPaths(repositoryId, paths),
+            void runMutation(
+              () => nativeApi.unstageRepositoryPaths(repositoryId, paths),
+              "Unstaged",
             )
           }
           onUnstageAll={() =>
-            void runMutation(() =>
-              nativeApi.unstageAllRepositoryPaths(repositoryId),
+            void runMutation(
+              () => nativeApi.unstageAllRepositoryPaths(repositoryId),
+              "Unstaged all changes",
             )
           }
           onDiscardAllUnstaged={() =>
-            void runMutation(() =>
-              nativeApi.discardAllUnstagedChanges(repositoryId),
+            void runMutation(
+              () => nativeApi.discardAllUnstagedChanges(repositoryId),
+              "Discarded unstaged changes",
             )
           }
           onDiscardPaths={(paths) =>
-            void runMutation(() =>
-              nativeApi.discardRepositoryPaths(repositoryId, paths),
+            void runMutation(
+              () => nativeApi.discardRepositoryPaths(repositoryId, paths),
+              "Discarded changes",
             )
           }
           busy={busy}
@@ -288,15 +352,26 @@ export function RepositoryWorkspaceScreen() {
           diff={diffQuery.data}
           diffLoading={diffQuery.isLoading}
           onLoadMore={async () => {
-            if (!historyQuery.data?.nextCursor) return;
-            const page = await nativeApi.listRepositoryCommits(repositoryId, {
-              limit: 50,
-              cursor: historyQuery.data.nextCursor,
-              search: historySearch.trim() || null,
-            });
-            setExtraCommits((prev) => [...prev, ...page.commits]);
+            if (!repositoryId || !historyNextCursor || historyLoadingMore) return;
+            setHistoryLoadingMore(true);
+            try {
+              const page = await nativeApi.listRepositoryCommits(repositoryId, {
+                limit: 50,
+                cursor: historyNextCursor,
+                search: historySearch.trim() || null,
+              });
+              setExtraCommits((prev) => [...prev, ...page.commits]);
+              setHistoryNextCursor(page.nextCursor ?? null);
+            } catch (err) {
+              const details = failureDetails(err, "Could not load more commits.");
+              setError(details);
+              showFeedback("error", "History failed", details);
+            } finally {
+              setHistoryLoadingMore(false);
+            }
           }}
-          hasMore={Boolean(historyQuery.data?.nextCursor)}
+          hasMore={Boolean(historyNextCursor)}
+          loadingMore={historyLoadingMore}
         />
       ) : null}
 
@@ -306,23 +381,27 @@ export function RepositoryWorkspaceScreen() {
           branches={branchesQuery.data ?? []}
           currentBranch={statusQuery.data?.branch.head}
           onCheckout={(name) =>
-            void runMutation(() =>
-              nativeApi.checkoutRepositoryBranch(repositoryId, name),
+            void runMutation(
+              () => nativeApi.checkoutRepositoryBranch(repositoryId, name),
+              "Branch checked out",
             )
           }
           onCreate={(name, checkout) =>
-            void runMutation(() =>
-              nativeApi.createRepositoryBranch(repositoryId, name, checkout),
+            void runMutation(
+              () => nativeApi.createRepositoryBranch(repositoryId, name, checkout),
+              "Branch created",
             )
           }
           onRename={(oldName, newName) =>
-            void runMutation(() =>
-              nativeApi.renameRepositoryBranch(repositoryId, oldName, newName),
+            void runMutation(
+              () => nativeApi.renameRepositoryBranch(repositoryId, oldName, newName),
+              "Branch renamed",
             )
           }
           onDelete={(name) =>
-            void runMutation(() =>
-              nativeApi.deleteRepositoryBranch(repositoryId, name),
+            void runMutation(
+              () => nativeApi.deleteRepositoryBranch(repositoryId, name),
+              "Branch deleted",
             )
           }
         />
@@ -332,37 +411,56 @@ export function RepositoryWorkspaceScreen() {
         <RemotesMode
           loading={remotesQuery.isLoading}
           remotes={remotesQuery.data ?? []}
-          currentBranch={currentBranch ?? "main"}
+          currentBranch={currentBranch ?? ""}
+          onPublish={(remote, branch) =>
+            void runMutation(
+              () =>
+                nativeApi.pushRepository(repositoryId, remote, branch, true),
+              "Branch published",
+            )
+          }
           onAdd={(name, url) =>
-            void runMutation(() =>
-              nativeApi.addRepositoryRemote(repositoryId, name, url),
+            void runMutation(
+              () => nativeApi.addRepositoryRemote(repositoryId, name, url),
+              "Remote added",
             )
           }
           onSetUrl={(name, url) =>
-            void runMutation(() =>
-              nativeApi.setRepositoryRemoteUrl(repositoryId, name, url),
+            void runMutation(
+              () => nativeApi.setRepositoryRemoteUrl(repositoryId, name, url),
+              "Remote URL updated",
             )
           }
           onRemove={(name) =>
-            void runMutation(() =>
-              nativeApi.removeRepositoryRemote(repositoryId, name),
+            void runMutation(
+              () => nativeApi.removeRepositoryRemote(repositoryId, name),
+              "Remote removed",
             )
           }
           onFetch={(remote) =>
-            void runMutation(() =>
-              nativeApi.fetchRepository(repositoryId, remote),
+            void runMutation(
+              () => nativeApi.fetchRepository(repositoryId, remote),
+              "Fetched",
             )
           }
           onPull={(remote, branch) =>
-            void runMutation(() =>
-              nativeApi.pullRepository(repositoryId, remote, branch),
+            void runMutation(
+              () => nativeApi.pullRepository(repositoryId, remote, branch),
+              "Pulled",
             )
           }
-          onPush={(remote, branch) =>
-            void runMutation(() =>
-              nativeApi.pushRepository(repositoryId, remote, branch),
-            )
-          }
+          onPush={(remote, branch) => {
+            if (!branch) {
+              const details = "Check out a branch before pushing.";
+              setError(details);
+              showFeedback("error", "Push failed", details);
+              return;
+            }
+            void runMutation(
+              () => nativeApi.pushRepository(repositoryId, remote, branch, false),
+              "Pushed",
+            );
+          }}
         />
       ) : null}
     </div>

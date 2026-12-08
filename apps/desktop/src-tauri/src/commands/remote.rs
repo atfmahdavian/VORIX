@@ -134,6 +134,7 @@ pub async fn push_repository(
     repository_id: String,
     remote: String,
     branch: String,
+    set_upstream: Option<bool>,
     operation_id: Option<String>,
 ) -> Result<(), AppError> {
     let ctx = prepare_repo_operation(&state, &repository_id, operation_id, Some(app)).await?;
@@ -143,6 +144,7 @@ pub async fn push_repository(
             &ctx.repo_path,
             &remote,
             &branch,
+            set_upstream.unwrap_or(false),
             ctx.cancel,
             ctx.progress,
         )

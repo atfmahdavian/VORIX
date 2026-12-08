@@ -1,60 +1,33 @@
-import { branding } from "@gitmanager/design-tokens";
-import { Button, Tooltip } from "@gitmanager/ui";
 import { useUiStore } from "@/stores/ui-store";
 
 export function TitleBar() {
   const setCommandPaletteOpen = useUiStore((s) => s.setCommandPaletteOpen);
-  const setSearchOpen = useUiStore((s) => s.setSearchOpen);
   const setView = useUiStore((s) => s.setView);
 
   return (
     <header
-      className="flex h-[var(--titlebar-height)] shrink-0 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3"
+      className="flex h-9 shrink-0 items-center gap-3 border-b border-[var(--color-border)] bg-[var(--color-bg)] px-3"
       data-tauri-drag-region
     >
-      <div className="flex items-center gap-2.5" data-tauri-drag-region>
-        <div
-          className="flex size-5 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-accent-muted)]"
-          aria-hidden
-        >
-          <span className="font-mono text-[10px] font-semibold text-[var(--color-accent)]">
-            Fg
-          </span>
-        </div>
-        <p className="text-sm font-medium tracking-tight" data-tauri-drag-region>
-          {branding.displayName}
-        </p>
-      </div>
-
-      <div className="flex items-center gap-1">
-        <Tooltip content="Find repositories">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Open search"
-            onClick={() => setSearchOpen(true)}
-          >
-            Find
-          </Button>
-        </Tooltip>
-        <Tooltip content="Command palette">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Open command palette"
-            onClick={() => setCommandPaletteOpen(true)}
-          >
-            ⌘K
-          </Button>
-        </Tooltip>
-        <Button
-          variant="ghost"
-          size="sm"
+      <div className="min-w-0 flex-1" data-tauri-drag-region />
+      <button
+        type="button"
+        aria-label="Open command palette"
+        className="flex h-7 w-full max-w-sm items-center justify-between rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-2.5 text-xs text-[var(--color-text-subtle)] shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--color-border-strong)] hover:text-[var(--color-text)]"
+        onClick={() => setCommandPaletteOpen(true)}
+      >
+        <span>Search or run a command</span>
+        <span className="forge-mono text-[10px]">⌘K</span>
+      </button>
+      <div className="flex min-w-0 flex-1 justify-end" data-tauri-drag-region>
+        <button
+          type="button"
           aria-label="Open settings"
+          className="rounded-[var(--radius-sm)] px-2 py-1 text-xs text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]"
           onClick={() => setView("settings")}
         >
           Settings
-        </Button>
+        </button>
       </div>
     </header>
   );

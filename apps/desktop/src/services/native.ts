@@ -99,6 +99,50 @@ export const nativeApi = {
     return invokeCommand(COMMANDS.listRepositories, { workspaceId });
   },
 
+  async listRepositoryGroups(workspaceId: string) {
+    if (!isTauriRuntime()) return [];
+    return invokeCommand(COMMANDS.listRepositoryGroups, { workspaceId });
+  },
+
+  async createRepositoryGroup(
+    workspaceId: string,
+    name: string,
+    parentGroupId?: string | null,
+  ) {
+    if (!isTauriRuntime()) requireTauri("Creating a folder");
+    return invokeCommand(COMMANDS.createRepositoryGroup, {
+      workspaceId,
+      name,
+      parentGroupId: parentGroupId ?? null,
+    });
+  },
+
+  async renameRepositoryGroup(groupId: string, name: string) {
+    if (!isTauriRuntime()) requireTauri("Renaming a folder");
+    return invokeCommand(COMMANDS.renameRepositoryGroup, { groupId, name });
+  },
+
+  async moveRepositoryGroup(groupId: string, parentGroupId?: string | null) {
+    if (!isTauriRuntime()) requireTauri("Moving a folder");
+    return invokeCommand(COMMANDS.moveRepositoryGroup, {
+      groupId,
+      parentGroupId: parentGroupId ?? null,
+    });
+  },
+
+  async deleteRepositoryGroup(groupId: string) {
+    if (!isTauriRuntime()) requireTauri("Deleting a folder");
+    return invokeCommand(COMMANDS.deleteRepositoryGroup, { groupId });
+  },
+
+  async assignRepositoryGroup(repositoryId: string, groupId?: string | null) {
+    if (!isTauriRuntime()) requireTauri("Moving a repository");
+    return invokeCommand(COMMANDS.assignRepositoryGroup, {
+      repositoryId,
+      groupId: groupId ?? null,
+    });
+  },
+
   async registerRepository(input: RegisterRepositoryInput) {
     if (!isTauriRuntime()) requireTauri("Registering a repository");
     return invokeCommand(COMMANDS.registerRepository, { input });
@@ -341,6 +385,7 @@ export const nativeApi = {
     repositoryId: string,
     remote: string,
     branch: string,
+    setUpstream?: boolean,
     operationId?: string,
   ) {
     if (!isTauriRuntime()) requireTauri("Pushing");
@@ -348,6 +393,7 @@ export const nativeApi = {
       repositoryId,
       remote,
       branch,
+      setUpstream,
       operationId,
     });
   },

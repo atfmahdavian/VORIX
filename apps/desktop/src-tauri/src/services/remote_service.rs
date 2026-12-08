@@ -189,6 +189,7 @@ impl RemoteService {
         repo_path: &Path,
         remote: &str,
         branch: &str,
+        set_upstream: bool,
         cancel: Option<Arc<AtomicBool>>,
         progress: Option<StderrProgressCallback>,
     ) -> AppResult<()> {
@@ -200,10 +201,17 @@ impl RemoteService {
             });
         }
 
-        // Never force-push.
+        // Never force-push. Optional `-u` publishes / sets upstream for new branches.
+        let mut args = vec!["push".into()];
+        if set_upstream {
+            args.push("-u".into());
+        }
+        args.push(remote.to_string());
+        args.push(branch.to_string());
+
         let output = runner
             .run(GitCommandSpec {
-                args: vec!["push".into(), remote.to_string(), branch.to_string()],
+                args,
                 cwd: Some(repo_path.to_path_buf()),
                 timeout: long_timeout(),
                 cancel,

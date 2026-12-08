@@ -91,9 +91,17 @@ mod tests {
                 .expect("commit");
         assert!(!commit.commit_sha.is_empty());
 
-        RemoteService::push(&runner, &clone_path, "origin", "feature/test", None, None)
-            .await
-            .expect("push");
+        RemoteService::push(
+            &runner,
+            &clone_path,
+            "origin",
+            "feature/test",
+            true,
+            None,
+            None,
+        )
+        .await
+        .expect("push");
 
         let mirror = root.join("mirror");
         CloneService::clone_repository(
@@ -312,5 +320,62 @@ mod tests {
         assert!(blocked.is_err());
         drop(guard);
         registry.try_acquire(&path).await.expect("second lock");
+    }
+
+    #[tokio::test]
+    async fn history_pagination_and_remote_checkout_use_real_git() {
+        let _template = configure_git_template();
+        let temp = tempfile::tempdir().expect("tempdir");
+        let root = temp.path();
+        let bare = root.join("origin.git");
+        std::fs::create_dir_all(&bare).expect("bare");
+        run_git(&bare, &["init", "--bare", "--initial-branch", "main"]);
+
+        let client = root.join("client");
+        run_git(root, &["clone", bare.to_str().expect("path"), "client"]);
+        run_git(&client, &["config", "user.email", "forge@test.local"]);
+        run_git(&client, &["config", "user.name", "Forge Test"]);
+
+        for n in 1..=3 {
+            std::fs::write(client.join(format!("f{n}.txt")), format!("{n}\n")).expect("write");
+            run_git(&client, &["add", "."]);
+            run_git(&client, &["commit", "-m", &format!("commit {n}")]);
+        }
+        run_git(&client, &["push", "-u", "origin", "main"]);
+        run_git(&client, &["checkout", "-b", "feature/one"]);
+        std::fs::write(client.join("feature.txt"), "feature\n").expect("write");
+        run_git(&client, &["add", "feature.txt"]);
+        run_git(&client, &["commit", "-m", "feature work"]);
+        run_git(&client, &["push", "-u", "origin", "feature/one"]);
+        run_git(&client, &["checkout", "main"]);
+
+        let runner = test_git_runner().await;
+        let page = HistoryService::list_commits(&runner, &client, 2, None, None)
+            .await
+            .expect("first page");
+        assert_eq!(page.commits.len(), 2);
+        let cursor = page.next_cursor.expect("cursor");
+        let next = HistoryService::list_commits(&runner, &client, 2, Some(&cursor), None)
+            .await
+            .expect("second page");
+        assert!(!next.commits.is_empty());
+        assert!(next.commits.iter().all(|c| c.hash != cursor));
+
+        BranchService::checkout_branch(&runner, &client, "origin/feature/one", None, None)
+            .await
+            .expect("track remote");
+        let branches = BranchService::list_branches(&runner, &client)
+            .await
+            .expect("branches");
+        assert!(branches
+            .iter()
+            .any(|b| b.is_current && b.name == "feature/one"));
+
+        BranchService::checkout_branch(&runner, &client, "main", None, None)
+            .await
+            .expect("back to main");
+        BranchService::checkout_branch(&runner, &client, "origin/feature/one", None, None)
+            .await
+            .expect("switch existing local from remote name");
     }
 }

@@ -6,6 +6,7 @@ pub mod diff;
 pub mod discovery;
 pub mod git;
 pub mod git_common;
+pub mod group;
 pub mod history;
 pub mod identity;
 pub mod remote;

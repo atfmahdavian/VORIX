@@ -10,6 +10,8 @@ export const queryKeys = {
   workspaces: ["workspaces"] as const,
   repositories: (workspaceId?: string | null) =>
     ["repositories", workspaceId ?? "all"] as const,
+  repositoryGroups: (workspaceId?: string | null) =>
+    ["repository-groups", workspaceId ?? "none"] as const,
   recent: ["recent-repositories"] as const,
   favorites: ["favorite-repositories"] as const,
   repositoryStatus: (repositoryId: string) =>
@@ -68,6 +70,14 @@ export function useWorkspacesQuery() {
   return useQuery({
     queryKey: queryKeys.workspaces,
     queryFn: () => nativeApi.listWorkspaces(),
+  });
+}
+
+export function useRepositoryGroupsQuery(workspaceId?: string | null) {
+  return useQuery({
+    queryKey: queryKeys.repositoryGroups(workspaceId),
+    queryFn: () => nativeApi.listRepositoryGroups(workspaceId!),
+    enabled: Boolean(workspaceId),
   });
 }
 

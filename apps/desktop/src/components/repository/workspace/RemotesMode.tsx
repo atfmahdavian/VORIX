@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { GitRemote } from "@gitmanager/shared-types";
 import { Button, Dialog, EmptyState, Input, LoadingState, Table } from "@gitmanager/ui";
 import { maskRemoteUrl } from "@/lib/remote-url";
@@ -13,6 +13,7 @@ export interface RemotesModeProps {
   onFetch: (remote: string | null) => void;
   onPull: (remote: string | null, branch: string | null) => void;
   onPush: (remote: string, branch: string) => void;
+  onPublish?: (remote: string, branch: string) => void;
 }
 
 export function RemotesMode({
@@ -25,11 +26,24 @@ export function RemotesMode({
   onFetch,
   onPull,
   onPush,
+  onPublish,
 }: RemotesModeProps) {
   const [name, setName] = useState("origin");
   const [url, setUrl] = useState("");
+  const [selectedRemote, setSelectedRemote] = useState<string | null>(null);
   const [editRemote, setEditRemote] = useState<string | null>(null);
   const [editUrl, setEditUrl] = useState("");
+  const [removeTarget, setRemoveTarget] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (remotes.length === 0) {
+      setSelectedRemote(null);
+      return;
+    }
+    setSelectedRemote((prev) =>
+      prev && remotes.some((r) => r.name === prev) ? prev : (remotes[0]?.name ?? null),
+    );
+  }, [remotes]);
 
   if (loading) {
     return (
@@ -39,7 +53,8 @@ export function RemotesMode({
     );
   }
 
-  const defaultRemote = remotes[0]?.name ?? "origin";
+  const activeRemote = selectedRemote ?? remotes[0]?.name ?? null;
+  const branchForSync = currentBranch.trim() || null;
 
   return (
     <section className="forge-scroll min-h-0 flex-1 space-y-4 overflow-auto p-3">
@@ -64,20 +79,50 @@ export function RemotesMode({
             Add remote
           </Button>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" onClick={() => onFetch(null)}>
+        <div className="flex flex-wrap items-center gap-2">
+          {activeRemote ? (
+            <span className="text-xs text-[var(--color-text-subtle)]">
+              Selected: <span className="forge-mono">{activeRemote}</span>
+            </span>
+          ) : null}
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!activeRemote}
+            onClick={() => onFetch(activeRemote)}
+          >
             Fetch
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => onPull(null, currentBranch)}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!activeRemote || !branchForSync}
+            onClick={() => onPull(activeRemote, branchForSync)}
+          >
             Pull
           </Button>
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => onPush(name.trim() || defaultRemote, currentBranch)}
+            disabled={!activeRemote || !branchForSync}
+            onClick={() => {
+              if (activeRemote && branchForSync) onPush(activeRemote, branchForSync);
+            }}
           >
             Push
           </Button>
+          {onPublish ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!activeRemote || !branchForSync}
+              onClick={() => {
+                if (activeRemote && branchForSync) onPublish(activeRemote, branchForSync);
+              }}
+            >
+              Publish
+            </Button>
+          ) : null}
         </div>
       </div>
       <Table
@@ -85,7 +130,23 @@ export function RemotesMode({
         rowKey={(row) => row.name}
         empty={<EmptyState title="No remotes" description="Add a remote to push or pull." />}
         columns={[
-          { id: "name", header: "Name", cell: (row) => row.name },
+          {
+            id: "name",
+            header: "Name",
+            cell: (row) => (
+              <button
+                type="button"
+                className={`text-left text-sm ${
+                  row.name === activeRemote
+                    ? "font-medium text-[var(--color-accent)]"
+                    : "text-[var(--color-text)]"
+                }`}
+                onClick={() => setSelectedRemote(row.name)}
+              >
+                {row.name}
+              </button>
+            ),
+          },
           {
             id: "fetch",
             header: "Fetch URL",
@@ -97,6 +158,13 @@ export function RemotesMode({
             header: "",
             cell: (row) => (
               <div className="flex justify-end gap-1">
+                <Button
+                  size="sm"
+                  variant={row.name === activeRemote ? "secondary" : "ghost"}
+                  onClick={() => setSelectedRemote(row.name)}
+                >
+                  Select
+                </Button>
                 <Button size="sm" variant="ghost" onClick={() => onFetch(row.name)}>
                   Fetch
                 </Button>
@@ -113,9 +181,7 @@ export function RemotesMode({
                 <Button
                   size="sm"
                   variant="danger"
-                  onClick={() => {
-                    if (window.confirm(`Remove remote ${row.name}?`)) onRemove(row.name);
-                  }}
+                  onClick={() => setRemoveTarget(row.name)}
                 >
                   Remove
                 </Button>
@@ -148,6 +214,32 @@ export function RemotesMode({
       >
         <Input value={editUrl} onChange={(e) => setEditUrl(e.target.value)} />
       </Dialog>
+      <Dialog
+        open={Boolean(removeTarget)}
+        title="Remove remote?"
+        description={
+          removeTarget
+            ? `Remove ${removeTarget} from this repository. The remote server is not changed.`
+            : undefined
+        }
+        onClose={() => setRemoveTarget(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRemoveTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (removeTarget) onRemove(removeTarget);
+                setRemoveTarget(null);
+              }}
+            >
+              Remove
+            </Button>
+          </>
+        }
+      />
     </section>
   );
 }

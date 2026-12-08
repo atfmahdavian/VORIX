@@ -17,8 +17,9 @@ export function Tabs({ items, value, onChange, className }: TabsProps) {
     <div
       role="tablist"
       aria-orientation="horizontal"
+      style={{ display: "inline-flex", width: "max-content" }}
       className={cn(
-        "inline-flex items-center gap-0.5 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)] p-0.5",
+        "items-center gap-0.5 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)] p-0.5",
         className,
       )}
     >

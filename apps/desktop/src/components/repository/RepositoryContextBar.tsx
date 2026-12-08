@@ -1,5 +1,5 @@
-import type { BranchStatus } from "@gitmanager/shared-types";
-import { Button, Tabs } from "@gitmanager/ui";
+import type { BranchStatus, GitBranch } from "@gitmanager/shared-types";
+import { Button, Dropdown, Tabs } from "@gitmanager/ui";
 
 export type RepositoryWorkspaceMode = "changes" | "history" | "branches" | "remotes";
 
@@ -14,6 +14,7 @@ export interface RepositoryContextBarProps {
   name: string;
   path: string | null;
   branch: BranchStatus | undefined;
+  branches: GitBranch[];
   busy: boolean;
   error: string | null;
   mode: RepositoryWorkspaceMode;
@@ -22,6 +23,8 @@ export interface RepositoryContextBarProps {
   onFetch: () => void;
   onPull: () => void;
   onPush: () => void;
+  onPublish: () => void;
+  onCheckout: (name: string) => void;
 }
 
 function branchLabel(branch: BranchStatus | undefined): string {
@@ -34,6 +37,7 @@ export function RepositoryContextBar({
   name,
   path,
   branch,
+  branches,
   busy,
   error,
   mode,
@@ -42,27 +46,40 @@ export function RepositoryContextBar({
   onFetch,
   onPull,
   onPush,
+  onPublish,
+  onCheckout,
 }: RepositoryContextBarProps) {
+  const localBranches = branches.filter((b) => !b.isRemote);
+  const needsUpstream =
+    Boolean(branch?.head) && !branch?.detached && !branch?.upstream;
+
   return (
     <header className="flex shrink-0 flex-col border-b border-[var(--color-border)] bg-[var(--color-bg)]">
-      <div className="flex h-10 items-center gap-3 px-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <span className="truncate text-sm font-medium">{name}</span>
-            {path ? (
-              <span className="hidden truncate forge-mono text-[11px] text-[var(--color-text-subtle)] sm:inline">
-                {path}
-              </span>
-            ) : null}
-          </div>
+      <div className="flex min-h-10 flex-wrap items-center gap-2 px-3 py-1.5">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium" title={path ?? undefined}>
+            {name}
+          </p>
         </div>
-        <span className="shrink-0 forge-mono text-[11px] text-[var(--color-text-muted)]">
-          {branchLabel(branch)}
+
+        <Dropdown
+          label={branchLabel(branch)}
+          className="shrink-0"
+          items={localBranches.map((b) => ({
+            id: b.name,
+            label: b.isCurrent ? `${b.name} · current` : b.name,
+            disabled: b.isCurrent || busy,
+            onSelect: () => onCheckout(b.name),
+          }))}
+        />
+
+        <span className="shrink-0 forge-mono text-[11px] text-[var(--color-text-subtle)]">
           {branch && !branch.detached
-            ? ` · ${branch.ahead}↑ ${branch.behind}↓`
+            ? `${branch.ahead}↑ ${branch.behind}↓`
             : null}
         </span>
-        <div className="flex shrink-0 items-center gap-1">
+
+        <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1">
           <Button size="sm" variant="ghost" onClick={onRefresh} loading={busy}>
             Refresh
           </Button>
@@ -75,20 +92,26 @@ export function RepositoryContextBar({
           <Button size="sm" variant="ghost" onClick={onPush} disabled={busy}>
             Push
           </Button>
+          {needsUpstream ? (
+            <Button size="sm" variant="secondary" onClick={onPublish} disabled={busy}>
+              Publish
+            </Button>
+          ) : null}
         </div>
       </div>
-      <div className="flex items-center gap-3 border-t border-[var(--color-border)] px-3 py-1.5">
+
+      <div className="flex flex-wrap items-center gap-3 px-3 pb-2">
         <Tabs
           items={MODE_TABS}
           value={mode}
           onChange={(id) => onModeChange(id as RepositoryWorkspaceMode)}
         />
+        {error ? (
+          <p className="min-w-0 flex-1 truncate text-xs text-[var(--color-danger)]" role="alert">
+            {error}
+          </p>
+        ) : null}
       </div>
-      {error ? (
-        <p className="border-t border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-danger)]" role="alert">
-          {error}
-        </p>
-      ) : null}
     </header>
   );
 }

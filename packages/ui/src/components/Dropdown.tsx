@@ -66,6 +66,7 @@ export function Dropdown({ label, items, className, trigger }: DropdownProps) {
           aria-haspopup="menu"
           aria-expanded={open}
           aria-controls={menuId}
+          className={cn(className?.includes("w-full") && "w-full")}
           onClick={() => setOpen((value) => !value)}
         >
           {label}
@@ -75,7 +76,10 @@ export function Dropdown({ label, items, className, trigger }: DropdownProps) {
         <ul
           id={menuId}
           role="menu"
-          className="absolute right-0 z-[var(--z-dropdown)] mt-1 min-w-[12rem] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] py-1 shadow-[var(--shadow-md)]"
+          className={cn(
+            "absolute z-[var(--z-dropdown)] mt-1 min-w-[12rem] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] py-1 shadow-[var(--shadow-md)]",
+            className?.includes("w-full") ? "left-0" : "right-0",
+          )}
         >
           {items.map((item) => (
             <li key={item.id} role="none">

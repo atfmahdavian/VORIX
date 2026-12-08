@@ -5,6 +5,7 @@ pub mod diagnostics;
 pub mod diff_service;
 pub mod discovery;
 pub mod git_progress;
+pub mod group_service;
 pub mod history_service;
 pub mod identity_service;
 pub mod remote_service;

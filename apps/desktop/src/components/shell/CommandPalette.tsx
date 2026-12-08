@@ -38,12 +38,16 @@ export function CommandPalette() {
         hint: "Navigation",
         run: () => setView("dashboard"),
       },
-      {
-        id: "working-copy",
-        label: "Open Working Copy",
-        hint: "Navigation",
-        run: () => setView("repository"),
-      },
+      ...(activeRepositoryId
+        ? [
+            {
+              id: "working-copy",
+              label: "Open Working Copy",
+              hint: "Navigation",
+              run: () => setView("repository"),
+            },
+          ]
+        : []),
       {
         id: "settings",
         label: "Open Settings",
@@ -62,46 +66,46 @@ export function CommandPalette() {
         hint: "Search",
         run: () => setSearchOpen(true),
       },
-      {
-        id: "mode-changes",
-        label: "Mode: Changes",
-        hint: "Working copy",
-        run: () => {
-          if (!activeRepositoryId) return;
-          setRepositoryMode("changes");
-          setView("repository");
-        },
-      },
-      {
-        id: "mode-history",
-        label: "Mode: History",
-        hint: "Working copy",
-        run: () => {
-          if (!activeRepositoryId) return;
-          setRepositoryMode("history");
-          setView("repository");
-        },
-      },
-      {
-        id: "mode-branches",
-        label: "Mode: Branches",
-        hint: "Working copy",
-        run: () => {
-          if (!activeRepositoryId) return;
-          setRepositoryMode("branches");
-          setView("repository");
-        },
-      },
-      {
-        id: "mode-remotes",
-        label: "Mode: Remotes",
-        hint: "Working copy",
-        run: () => {
-          if (!activeRepositoryId) return;
-          setRepositoryMode("remotes");
-          setView("repository");
-        },
-      },
+      ...(activeRepositoryId
+        ? [
+            {
+              id: "mode-changes",
+              label: "Mode: Changes",
+              hint: "Working copy",
+              run: () => {
+                setRepositoryMode("changes");
+                setView("repository");
+              },
+            },
+            {
+              id: "mode-history",
+              label: "Mode: History",
+              hint: "Working copy",
+              run: () => {
+                setRepositoryMode("history");
+                setView("repository");
+              },
+            },
+            {
+              id: "mode-branches",
+              label: "Mode: Branches",
+              hint: "Working copy",
+              run: () => {
+                setRepositoryMode("branches");
+                setView("repository");
+              },
+            },
+            {
+              id: "mode-remotes",
+              label: "Mode: Remotes",
+              hint: "Working copy",
+              run: () => {
+                setRepositoryMode("remotes");
+                setView("repository");
+              },
+            },
+          ]
+        : []),
     ],
     [
       activeRepositoryId,

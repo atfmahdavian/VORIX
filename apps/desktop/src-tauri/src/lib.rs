@@ -21,6 +21,10 @@ use crate::commands::{
     diff::diff_repository_path,
     discovery::{cancel_discovery, discover_repositories},
     git::detect_git,
+    group::{
+        assign_repository_group, create_repository_group, delete_repository_group,
+        list_repository_groups, move_repository_group, rename_repository_group,
+    },
     history::{list_commit_files, list_repository_commits},
     identity::{get_repository_identity, set_repository_identity},
     remote::{
@@ -85,6 +89,12 @@ pub fn run() {
             get_diagnostics,
             list_workspaces,
             create_workspace,
+            list_repository_groups,
+            create_repository_group,
+            rename_repository_group,
+            move_repository_group,
+            delete_repository_group,
+            assign_repository_group,
             select_directory,
             list_repositories,
             register_repository,

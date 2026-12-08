@@ -124,6 +124,45 @@ impl BranchService {
             });
         }
 
+        // Remote-tracking refs (e.g. origin/feature) use --track so Git creates a
+        // local branch with upstream. If that local branch already exists, switch to it.
+        if branch.contains('/') {
+            let tracked = runner
+                .run_checked(GitCommandSpec {
+                    args: vec!["switch".into(), "--track".into(), branch.to_string()],
+                    cwd: Some(repo_path.to_path_buf()),
+                    timeout: default_timeout(),
+                    cancel: cancel.clone(),
+                    on_stderr_progress: progress.clone(),
+                })
+                .await;
+            match tracked {
+                Ok(_) => return Ok(()),
+                Err(AppError::GitExecutionFailed { details })
+                    if details.to_ascii_lowercase().contains("already exists") =>
+                {
+                    let local = branch
+                        .split_once('/')
+                        .map(|(_, rest)| rest)
+                        .unwrap_or(branch);
+                    if local.is_empty() {
+                        return Err(AppError::GitExecutionFailed { details });
+                    }
+                    runner
+                        .run_checked(GitCommandSpec {
+                            args: vec!["switch".into(), "--".into(), local.to_string()],
+                            cwd: Some(repo_path.to_path_buf()),
+                            timeout: default_timeout(),
+                            cancel,
+                            on_stderr_progress: progress,
+                        })
+                        .await?;
+                    return Ok(());
+                }
+                Err(err) => return Err(err),
+            }
+        }
+
         runner
             .run_checked(GitCommandSpec {
                 args: vec!["switch".into(), "--".into(), branch.to_string()],

@@ -1,5 +1,6 @@
+import { useState } from "react";
 import type { StatusEntry } from "@gitmanager/shared-types";
-import { Button } from "@gitmanager/ui";
+import { Button, Dialog } from "@gitmanager/ui";
 import type { GroupedStatusEntries } from "@/lib/repository-status";
 
 export interface FileChangeListProps {
@@ -40,9 +41,25 @@ export function FileChangeList({
   onRequestDiscardAll,
   busy,
 }: FileChangeListProps) {
+  const [resolvePath, setResolvePath] = useState<string | null>(null);
+  const visible = BUCKET_META.filter(({ key }) => grouped[key].length > 0);
+  const total =
+    grouped.staged.length +
+    grouped.unstaged.length +
+    grouped.untracked.length +
+    grouped.conflicted.length;
+
+  if (total === 0) {
+    return (
+      <div className="flex min-h-0 flex-1 items-center px-3">
+        <p className="text-sm text-[var(--color-text-muted)]">Working tree clean</p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col forge-scroll overflow-auto">
-      {BUCKET_META.map(({ key, label, emptyLabel }) => (
+      {visible.map(({ key, label, emptyLabel }) => (
         <ChangeSection
           key={key}
           bucket={key}
@@ -57,9 +74,35 @@ export function FileChangeList({
           onUnstageAll={onUnstageAll}
           onDiscardPaths={onDiscardPaths}
           onRequestDiscardAll={onRequestDiscardAll}
+          onRequestResolve={setResolvePath}
           busy={busy}
         />
       ))}
+      <Dialog
+        open={resolvePath !== null}
+        title="Stage conflict resolution?"
+        description={
+          resolvePath
+            ? `Stage the current contents of ${resolvePath}. Git will treat that file as resolved. This does not choose ours or theirs for you.`
+            : undefined
+        }
+        onClose={() => setResolvePath(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setResolvePath(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (resolvePath) onStage([resolvePath]);
+                setResolvePath(null);
+              }}
+            >
+              Stage resolved file
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }
@@ -77,6 +120,7 @@ function ChangeSection({
   onUnstageAll,
   onDiscardPaths,
   onRequestDiscardAll,
+  onRequestResolve,
   busy,
 }: {
   bucket: Bucket;
@@ -91,6 +135,7 @@ function ChangeSection({
   onUnstageAll: FileChangeListProps["onUnstageAll"];
   onDiscardPaths: FileChangeListProps["onDiscardPaths"];
   onRequestDiscardAll: FileChangeListProps["onRequestDiscardAll"];
+  onRequestResolve: (path: string) => void;
   busy?: boolean;
 }) {
   return (
@@ -128,6 +173,7 @@ function ChangeSection({
               onStage={() => onStage([entry.path])}
               onUnstage={() => onUnstage([entry.path])}
               onDiscard={() => onDiscardPaths([entry.path])}
+              onResolve={() => onRequestResolve(entry.path)}
               busy={busy}
             />
           ))}
@@ -198,6 +244,40 @@ function SectionBulkActions({
   return null;
 }
 
+function StatusMark({ xy }: { xy: string }) {
+  const code = xy.trim().replace(".", "") || xy.trim() || "M";
+  const letter = code.slice(-1);
+  const tone =
+    letter === "A" || letter === "?"
+      ? "text-[var(--color-success)]"
+      : letter === "D"
+        ? "text-[var(--color-danger)]"
+        : letter === "U"
+          ? "text-[var(--color-danger)]"
+          : "text-[var(--color-warning)]";
+  const label =
+    letter === "A"
+      ? "added"
+      : letter === "?"
+        ? "untracked"
+        : letter === "D"
+          ? "deleted"
+          : letter === "U"
+            ? "conflict"
+            : letter === "R"
+              ? "renamed"
+              : "modified";
+  return (
+    <span
+      className={`w-4 shrink-0 text-center forge-mono text-[10px] font-medium ${tone}`}
+      title={label}
+      aria-label={label}
+    >
+      {letter}
+    </span>
+  );
+}
+
 function FileRow({
   entry,
   bucket,
@@ -206,6 +286,7 @@ function FileRow({
   onStage,
   onUnstage,
   onDiscard,
+  onResolve,
   busy,
 }: {
   entry: StatusEntry;
@@ -215,6 +296,7 @@ function FileRow({
   onStage: () => void;
   onUnstage: () => void;
   onDiscard: () => void;
+  onResolve: () => void;
   busy?: boolean;
 }) {
   return (
@@ -223,13 +305,15 @@ function FileRow({
         type="button"
         className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm transition-colors ${
           active
-            ? "bg-[var(--color-accent-muted)] text-[var(--color-accent)]"
+            ? "bg-[var(--color-selection)]"
             : "hover:bg-[var(--color-bg-subtle)]"
         }`}
         onClick={onSelect}
       >
-        <span className="forge-mono text-[10px] text-[var(--color-text-subtle)]">{entry.xy}</span>
-        <span className="min-w-0 flex-1 truncate forge-mono text-[11px]">{entry.path}</span>
+        <StatusMark xy={entry.xy} />
+        <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--color-text)]">
+          {entry.path}
+        </span>
       </button>
       <div className="flex shrink-0 items-center gap-0.5 pr-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
         {bucket === "staged" ? (
@@ -245,6 +329,11 @@ function FileRow({
         {bucket === "unstaged" ? (
           <Button size="sm" variant="ghost" disabled={busy} onClick={onDiscard}>
             Discard
+          </Button>
+        ) : null}
+        {bucket === "conflicted" ? (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={onResolve}>
+            Stage resolved
           </Button>
         ) : null}
       </div>

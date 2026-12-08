@@ -14,7 +14,7 @@ const variantClass: Record<ButtonVariant, string> = {
   primary:
     "bg-[var(--color-accent)] text-[var(--color-accent-contrast)] hover:bg-[var(--color-accent-hover)]",
   secondary:
-    "bg-[var(--color-bg-subtle)] text-[var(--color-text)] border border-[var(--color-border)] hover:bg-[var(--color-bg-muted)]",
+    "bg-[var(--color-bg-elevated)] text-[var(--color-text)] border border-[var(--color-border-strong)] shadow-[var(--shadow-sm)] hover:bg-[var(--color-bg-subtle)]",
   ghost:
     "bg-transparent text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]",
   danger:

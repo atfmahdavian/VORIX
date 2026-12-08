@@ -23,10 +23,8 @@ export function StatusBar() {
             ? "Git…"
             : gitQuery.data?.installed
               ? (gitQuery.data.version ?? "Git")
-              : "Git missing"}
+              : "Git not found"}
         </span>
-        <span aria-hidden>·</span>
-        <span>{theme}</span>
         {activeRepositoryId && branch ? (
           <>
             <span aria-hidden>·</span>
@@ -39,14 +37,14 @@ export function StatusBar() {
                     clean ? "text-[var(--color-success)]" : "text-[var(--color-warning)]"
                   }
                 >
-                  {clean ? "clean" : "dirty"}
+                  {clean ? "clean" : "changes"}
                 </span>
               </>
             ) : null}
           </>
         ) : null}
       </div>
-      <span className="shrink-0">local SQLite</span>
+      <span className="shrink-0">{theme}</span>
     </footer>
   );
 }

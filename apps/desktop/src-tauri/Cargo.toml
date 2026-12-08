@@ -1,7 +1,7 @@
 [package]
 name = "gitmanager-desktop"
 version = "0.1.0"
-description = "Forge — premium Git management desktop application"
+description = "GitManager — Git management desktop application"
 authors = ["gitmanager"]
 edition = "2021"
 rust-version = "1.77"

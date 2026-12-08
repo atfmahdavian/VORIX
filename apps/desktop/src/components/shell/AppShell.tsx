@@ -4,7 +4,7 @@ import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
 import { CommandPalette } from "./CommandPalette";
 import { GlobalSearch } from "./GlobalSearch";
-import { NotificationsCenter } from "./NotificationsCenter";
+import { ActionFeedback } from "./ActionFeedback";
 import { AddRepositoryHost } from "@/components/repository/AddRepositoryHost";
 
 export interface AppShellProps {
@@ -17,12 +17,14 @@ export function AppShell({ children }: AppShellProps) {
       <TitleBar />
       <div className="flex min-h-0 flex-1">
         <Sidebar />
-        <main className="relative min-w-0 flex-1 overflow-hidden">{children}</main>
+        <main className="relative min-w-0 flex-1 overflow-hidden">
+          {children}
+          <ActionFeedback />
+        </main>
       </div>
       <StatusBar />
       <CommandPalette />
       <GlobalSearch />
-      <NotificationsCenter />
       <AddRepositoryHost />
     </div>
   );

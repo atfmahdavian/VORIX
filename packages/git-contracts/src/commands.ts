@@ -21,6 +21,7 @@ import type {
   RecentRepository,
   RegisterRepositoryInput,
   Repository,
+  RepositoryGroup,
   RepositoryStatus,
   UpdateSettingsInput,
   Workspace,
@@ -35,6 +36,12 @@ export const COMMANDS = {
   createWorkspace: "create_workspace",
   selectDirectory: "select_directory",
   listRepositories: "list_repositories",
+  listRepositoryGroups: "list_repository_groups",
+  createRepositoryGroup: "create_repository_group",
+  renameRepositoryGroup: "rename_repository_group",
+  moveRepositoryGroup: "move_repository_group",
+  deleteRepositoryGroup: "delete_repository_group",
+  assignRepositoryGroup: "assign_repository_group",
   registerRepository: "register_repository",
   listRecentRepositories: "list_recent_repositories",
   listFavoriteRepositories: "list_favorite_repositories",
@@ -93,6 +100,30 @@ export interface CommandMap {
   list_repositories: {
     args: { workspaceId?: string | null };
     result: Repository[];
+  };
+  list_repository_groups: {
+    args: { workspaceId: string };
+    result: RepositoryGroup[];
+  };
+  create_repository_group: {
+    args: { workspaceId: string; name: string; parentGroupId?: string | null };
+    result: RepositoryGroup;
+  };
+  rename_repository_group: {
+    args: { groupId: string; name: string };
+    result: RepositoryGroup;
+  };
+  move_repository_group: {
+    args: { groupId: string; parentGroupId?: string | null };
+    result: RepositoryGroup;
+  };
+  delete_repository_group: {
+    args: { groupId: string };
+    result: void;
+  };
+  assign_repository_group: {
+    args: { repositoryId: string; groupId?: string | null };
+    result: void;
   };
   register_repository: {
     args: { input: RegisterRepositoryInput };
@@ -241,6 +272,7 @@ export interface CommandMap {
       repositoryId: string;
       remote: string;
       branch: string;
+      setUpstream?: boolean;
       operationId?: string;
     };
     result: void;

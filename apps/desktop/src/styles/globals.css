@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@gitmanager/design-tokens/css";
+@source "../../../../packages/ui/src";
 
 @theme {
   --font-sans: var(--font-sans);
@@ -44,7 +45,8 @@ select {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-accent) 28%, transparent);
+  background: var(--color-selection);
+  color: var(--color-text);
 }
 
 .forge-scroll {
@@ -66,4 +68,17 @@ select {
 .forge-mono {
   font-family: var(--font-mono);
   font-variant-ligatures: none;
+}
+
+.forge-tree,
+.forge-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forge-tree ul {
+  margin-left: 0.62rem;
+  padding-left: 0.55rem;
+  border-left: 1px solid color-mix(in srgb, var(--color-border-strong) 55%, transparent);
 }

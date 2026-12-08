@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { EVENTS } from "@gitmanager/git-contracts";
-import type { DiscoveryProgressEvent } from "@gitmanager/shared-types";
+import type { DiscoveredRepository, DiscoveryProgressEvent } from "@gitmanager/shared-types";
 import { Button, Dialog, Input } from "@gitmanager/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
+import { queryKeys } from "@/hooks/queries";
 import { InvokeError, isTauriRuntime } from "@/lib/invoke";
 import { nativeApi } from "@/services/native";
+import { useFeedbackStore } from "@/stores/feedback-store";
 
 export interface DiscoverRepositoryDialogProps {
   open: boolean;
@@ -19,6 +22,8 @@ export function DiscoverRepositoryDialog({
   onClose,
   onComplete,
 }: DiscoverRepositoryDialogProps) {
+  const queryClient = useQueryClient();
+  const showFeedback = useFeedbackStore((s) => s.show);
   const [rootPath, setRootPath] = useState("");
   const [maxDepth, setMaxDepth] = useState("6");
   const [autoRegister, setAutoRegister] = useState(true);
@@ -26,6 +31,8 @@ export function DiscoverRepositoryDialog({
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<DiscoveryProgressEvent | null>(null);
   const [operationId, setOperationId] = useState<string | null>(null);
+  const [discovered, setDiscovered] = useState<DiscoveredRepository[]>([]);
+  const [registeringPath, setRegisteringPath] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !isTauriRuntime()) return;
@@ -39,6 +46,14 @@ export function DiscoverRepositoryDialog({
     return () => unlisten?.();
   }, [open]);
 
+  useEffect(() => {
+    if (!open) {
+      setDiscovered([]);
+      setError(null);
+      setProgress(null);
+    }
+  }, [open]);
+
   const pickRoot = async () => {
     const path = await nativeApi.selectDirectory();
     if (path) setRootPath(path);
@@ -49,15 +64,28 @@ export function DiscoverRepositoryDialog({
     setBusy(true);
     setError(null);
     setProgress(null);
+    setDiscovered([]);
     try {
-      await nativeApi.discoverRepositories({
+      const result = await nativeApi.discoverRepositories({
         workspaceId,
         rootPath: rootPath.trim(),
         maxDepth: Number.parseInt(maxDepth, 10) || 6,
         autoRegister,
       });
-      onComplete();
-      onClose();
+      if (autoRegister) {
+        showFeedback(
+          "success",
+          "Discovery complete",
+          `${result.registeredIds.length} repositor${result.registeredIds.length === 1 ? "y" : "ies"} registered`,
+        );
+        onComplete();
+        onClose();
+        return;
+      }
+      setDiscovered(result.discovered);
+      if (result.discovered.length === 0) {
+        showFeedback("info", "No repositories found");
+      }
     } catch (err) {
       setError(
         err instanceof InvokeError
@@ -66,6 +94,29 @@ export function DiscoverRepositoryDialog({
       );
     } finally {
       setBusy(false);
+    }
+  };
+
+  const registerDiscovered = async (path: string) => {
+    if (!workspaceId) return;
+    setRegisteringPath(path);
+    setError(null);
+    try {
+      await nativeApi.registerRepository({ path, workspaceId });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.repositories(workspaceId),
+      });
+      setDiscovered((prev) => prev.filter((entry) => entry.path !== path));
+      showFeedback("success", "Repository registered");
+      onComplete();
+    } catch (err) {
+      setError(
+        err instanceof InvokeError
+          ? (err.appError.details ?? err.message)
+          : "Registration failed.",
+      );
+    } finally {
+      setRegisteringPath(null);
     }
   };
 
@@ -124,10 +175,34 @@ export function DiscoverRepositoryDialog({
           Automatically register discovered repositories
         </label>
         {progress ? (
-          <p className="font-mono text-xs text-[var(--color-text-subtle)]">
+          <p className="forge-mono text-xs text-[var(--color-text-subtle)]">
             Scanned {progress.scanned} dirs · found {progress.found}
             {progress.currentPath ? ` · ${progress.currentPath}` : ""}
           </p>
+        ) : null}
+        {discovered.length > 0 ? (
+          <ul className="max-h-48 divide-y divide-[var(--color-border)] overflow-auto rounded-[var(--radius-md)] border border-[var(--color-border)] forge-scroll">
+            {discovered.map((entry) => (
+              <li
+                key={entry.path}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="truncate forge-mono text-[11px]">{entry.path}</p>
+                  <p className="text-[11px] text-[var(--color-text-subtle)]">
+                    {entry.isBare ? "bare" : "worktree"}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  loading={registeringPath === entry.path}
+                  onClick={() => void registerDiscovered(entry.path)}
+                >
+                  Register
+                </Button>
+              </li>
+            ))}
+          </ul>
         ) : null}
         {error ? (
           <p className="text-sm text-[var(--color-danger)]" role="alert">

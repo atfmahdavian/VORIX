@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, EmptyState, LoadingState, Table } from "@gitmanager/ui";
+import { Button, EmptyState, LoadingState } from "@gitmanager/ui";
 import type { Repository } from "@gitmanager/shared-types";
 import {
   queryKeys,
@@ -11,6 +11,38 @@ import {
 } from "@/hooks/queries";
 import { nativeApi } from "@/services/native";
 import { useUiStore } from "@/stores/ui-store";
+
+function FavoriteToggle({
+  repositoryId,
+  favorited,
+  onToggled,
+}: {
+  repositoryId: string;
+  favorited: boolean;
+  onToggled: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      loading={busy}
+      aria-pressed={favorited}
+      title={favorited ? "Remove from favorites" : "Add to favorites"}
+      onClick={(event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        setBusy(true);
+        void nativeApi
+          .toggleFavoriteRepository(repositoryId)
+          .then(() => onToggled())
+          .finally(() => setBusy(false));
+      }}
+    >
+      {favorited ? "★" : "☆"}
+    </Button>
+  );
+}
 
 export function DashboardScreen() {
   const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
@@ -24,6 +56,14 @@ export function DashboardScreen() {
   const recentQuery = useRecentRepositoriesQuery();
   const favoritesQuery = useFavoriteRepositoriesQuery();
   const queryClient = useQueryClient();
+
+  const favoriteIds = useMemo(
+    () => new Set((favoritesQuery.data ?? []).map((entry) => entry.repositoryId)),
+    [favoritesQuery.data],
+  );
+
+  const invalidateFavorites = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.favorites });
 
   const activeWorkspace = useMemo(
     () => workspacesQuery.data?.find((w) => w.id === workspaceId) ?? null,
@@ -77,7 +117,7 @@ export function DashboardScreen() {
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-4">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-5">
         {repositoriesQuery.isLoading ? (
           <LoadingState label="Loading repositories…" />
         ) : !repositoriesQuery.data?.length ? (
@@ -88,53 +128,10 @@ export function DashboardScreen() {
               <Button onClick={() => openAddRepository("register")}>Add Repository</Button>
             }
           />
-        ) : (
-          <section>
-            <h2 className="mb-2 text-xs font-medium text-[var(--color-text-subtle)]">
-              All repositories
-            </h2>
-            <Table
-              rows={repositoriesQuery.data}
-              rowKey={(row) => row.id}
-              empty={<EmptyState compact title="No repositories" />}
-              columns={[
-                {
-                  id: "name",
-                  header: "Name",
-                  cell: (row) => (
-                    <button
-                      type="button"
-                      className="text-left text-sm font-medium text-[var(--color-accent)] hover:underline"
-                      onClick={() => void openRepositoryRow(row)}
-                    >
-                      {row.name}
-                    </button>
-                  ),
-                },
-                {
-                  id: "path",
-                  header: "Path",
-                  cell: (row) => (
-                    <span className="forge-mono text-[11px] text-[var(--color-text-muted)]">
-                      {row.path}
-                    </span>
-                  ),
-                },
-                {
-                  id: "bare",
-                  header: "Kind",
-                  cell: (row) => (
-                    <span className="text-xs text-[var(--color-text-subtle)]">
-                      {row.isBare ? "bare" : "worktree"}
-                    </span>
-                  ),
-                },
-              ]}
-            />
-          </section>
-        )}
+        ) : null}
 
-        <div className="grid gap-6 md:grid-cols-2">
+        {repositoriesQuery.data?.length ? (
+        <div className="grid gap-8 md:grid-cols-2">
           <section>
             <h2 className="mb-2 text-xs font-medium text-[var(--color-text-subtle)]">
               Recent
@@ -142,15 +139,22 @@ export function DashboardScreen() {
             {(recentQuery.data ?? []).length === 0 ? (
               <EmptyState compact title="No recent repositories" />
             ) : (
-              <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
+              <ul className="divide-y divide-[var(--color-border)]">
                 {(recentQuery.data ?? []).map((entry) => {
                   const repo = entry.repository;
                   if (!repo) return null;
                   return (
-                    <li key={entry.repositoryId}>
+                    <li key={entry.repositoryId} className="flex items-stretch">
+                      <div className="flex items-center pl-1">
+                        <FavoriteToggle
+                          repositoryId={entry.repositoryId}
+                          favorited={favoriteIds.has(entry.repositoryId)}
+                          onToggled={invalidateFavorites}
+                        />
+                      </div>
                       <button
                         type="button"
-                        className="flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-[var(--color-bg-subtle)]"
+                        className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-2 text-left hover:bg-[var(--color-bg-subtle)]"
                         onClick={() => void openRepositoryRow(repo)}
                       >
                         <span className="text-sm">{repo.name}</span>
@@ -171,15 +175,22 @@ export function DashboardScreen() {
             {(favoritesQuery.data ?? []).length === 0 ? (
               <EmptyState compact title="No favorites yet" />
             ) : (
-              <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
+              <ul className="divide-y divide-[var(--color-border)]">
                 {(favoritesQuery.data ?? []).map((entry) => {
                   const repo = entry.repository;
                   if (!repo) return null;
                   return (
-                    <li key={entry.repositoryId}>
+                    <li key={entry.repositoryId} className="flex items-stretch">
+                      <div className="flex items-center pl-1">
+                        <FavoriteToggle
+                          repositoryId={entry.repositoryId}
+                          favorited
+                          onToggled={invalidateFavorites}
+                        />
+                      </div>
                       <button
                         type="button"
-                        className="flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-[var(--color-bg-subtle)]"
+                        className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-2 text-left hover:bg-[var(--color-bg-subtle)]"
                         onClick={() => void openRepositoryRow(repo)}
                       >
                         <span className="text-sm">{repo.name}</span>
@@ -194,6 +205,7 @@ export function DashboardScreen() {
             )}
           </section>
         </div>
+        ) : null}
       </div>
     </div>
   );

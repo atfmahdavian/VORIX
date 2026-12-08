@@ -26,6 +26,7 @@ export interface ChangesWorkspaceProps {
   onAmend: (value: boolean) => void;
   commitDisabled: boolean;
   commitHint?: string;
+  stagedCount: number;
   onCommit: () => void;
   onStage: (paths: string[]) => void;
   onStageAll: () => void;
@@ -54,6 +55,7 @@ export function ChangesWorkspace({
   onAmend,
   commitDisabled,
   commitHint,
+  stagedCount,
   onCommit,
   onStage,
   onStageAll,
@@ -75,7 +77,7 @@ export function ChangesWorkspace({
   }
 
   return (
-    <section className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,16rem)]">
+    <section className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)_minmax(16rem,20rem)]">
       <WorkspacePane className="min-h-48 lg:min-h-0">
         <FileChangeList
           grouped={grouped}
@@ -106,7 +108,7 @@ export function ChangesWorkspace({
             variant={sideBySide ? "secondary" : "ghost"}
             onClick={() => onSideBySideChange(!sideBySide)}
           >
-            Side by side
+            Split adds/deletes
           </Button>
         </div>
         <div className="min-h-0 flex-1">
@@ -121,14 +123,23 @@ export function ChangesWorkspace({
 
       <WorkspacePane className="min-h-48 lg:min-h-0" last>
         <div className="flex h-full flex-col p-3">
-          <p className="text-xs text-[var(--color-text-subtle)]">
-            Staging is explicit — commit never auto-stages.
-          </p>
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-xs font-medium text-[var(--color-text)]">Commit</p>
+            <p className="text-[11px] text-[var(--color-text-subtle)]">
+              {stagedCount} staged
+            </p>
+          </div>
           <textarea
-            className="mt-2 min-h-[7rem] flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] p-2 text-sm"
+            className="mt-2 min-h-[7rem] flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] p-2.5 text-sm leading-5 text-[var(--color-text)] placeholder:text-[var(--color-text-subtle)] focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]"
             value={commitMessage}
             onChange={(e) => onCommitMessage(e.target.value)}
             placeholder="Commit message"
+            onKeyDown={(event) => {
+              if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !commitDisabled) {
+                event.preventDefault();
+                onCommit();
+              }
+            }}
           />
           <label className="mt-2 flex items-center gap-2 text-sm text-[var(--color-text-muted)]">
             <input
@@ -140,7 +151,11 @@ export function ChangesWorkspace({
           </label>
           {commitHint ? (
             <p className="mt-1 text-xs text-[var(--color-danger)]">{commitHint}</p>
-          ) : null}
+          ) : (
+            <p className="mt-2 text-[11px] text-[var(--color-text-subtle)]">
+              Only staged files are committed. ⌘Enter
+            </p>
+          )}
           <Button
             className="mt-3"
             onClick={onCommit}
