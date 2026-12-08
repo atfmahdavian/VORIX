@@ -12,7 +12,7 @@ describe("explainGitFailure", () => {
     const message = explainGitFailure(
       "Author identity unknown\n\n*** Please tell me who you are.",
     );
-    expect(message).toContain("Git identity");
+    expect(message).toContain("Commit identity");
   });
 
   it("explains a missing upstream", () => {

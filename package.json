@@ -1,8 +1,8 @@
 {
-  "name": "gitmanager",
+  "name": "helix",
   "private": true,
   "version": "0.1.0",
-  "description": "Premium cross-platform Git management workspace (internal identifier: gitmanager)",
+  "description": "Helix — premium cross-platform Git workspace (internal packages: @gitmanager/*)",
   "packageManager": "pnpm@12.26.0",
   "scripts": {
     "dev": "pnpm --filter @gitmanager/desktop tauri dev",

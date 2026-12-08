@@ -1,10 +1,12 @@
 /**
- * Product branding. User-facing name is Helix.
- * Internal package ids stay gitmanager.
+ * Product branding. User-facing name and repository name: Helix.
+ * Internal package ids stay @gitmanager/* for stability.
  */
 export const branding = {
   /** Internal package / monorepo identifier — do not change casually. */
   internalId: "gitmanager",
+  /** Public GitHub repository name. */
+  repositoryName: "Helix",
   /** Bundle / Tauri identifier. */
   appIdentifier: "app.gitmanager.desktop",
   /** User-facing product name. */

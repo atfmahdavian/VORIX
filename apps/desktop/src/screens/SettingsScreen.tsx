@@ -335,6 +335,10 @@ export function SettingsScreen() {
               <dd className="font-medium text-[var(--color-text)]">{branding.displayName}</dd>
             </div>
             <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
+              <dt className="w-20 shrink-0 text-[var(--color-text-subtle)]">Repo</dt>
+              <dd className="font-medium text-[var(--color-text)]">{branding.repositoryName}</dd>
+            </div>
+            <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
               <dt className="w-20 shrink-0 text-[var(--color-text-subtle)]">Id</dt>
               <dd className="min-w-0 truncate forge-mono text-[var(--color-text-muted)]">
                 {branding.appIdentifier}

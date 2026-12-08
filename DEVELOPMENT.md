@@ -1,5 +1,7 @@
 # Development
 
+New to the repo? Start with **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** (full day-one guide), then use this file for scripts and environment details.
+
 ## Prerequisites
 
 - macOS, Linux, or Windows with Tauri 2 system dependencies

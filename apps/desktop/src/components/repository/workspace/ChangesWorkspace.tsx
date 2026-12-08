@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { FileDiff } from "@gitmanager/shared-types";
-import { Button, Dialog, LoadingState, Tabs } from "@gitmanager/ui";
+import { Button, Dialog, LoadingState, Tabs, cn } from "@gitmanager/ui";
 import { DiffViewer } from "@/components/repository/DiffViewer";
 import { FileChangeList } from "@/components/repository/FileChangeList";
+import { generateCommitMessage } from "@/lib/generate-commit-message";
 import type { GroupedStatusEntries } from "@/lib/repository-status";
 
 export interface ChangesWorkspaceProps {
@@ -67,6 +68,31 @@ export function ChangesWorkspace({
 }: ChangesWorkspaceProps) {
   const [confirmDiscardAll, setConfirmDiscardAll] = useState(false);
   const [discardPaths, setDiscardPaths] = useState<string[] | null>(null);
+  const [generateHint, setGenerateHint] = useState<string | null>(null);
+
+  const subjectLine = commitMessage.split("\n")[0] ?? "";
+  const subjectLen = subjectLine.trimEnd().length;
+  const changedCount =
+    grouped.staged.length +
+    grouped.unstaged.length +
+    grouped.untracked.length +
+    grouped.conflicted.length;
+
+  const preview = useMemo(() => generateCommitMessage(grouped), [grouped]);
+
+  const handleGenerate = () => {
+    const generated = generateCommitMessage(grouped);
+    if (!generated) {
+      setGenerateHint("No changes to read. Stage or edit files first.");
+      return;
+    }
+    onCommitMessage(generated.full);
+    setGenerateHint(
+      generated.source === "staged"
+        ? `Generated from ${generated.files.length} staged file${generated.files.length === 1 ? "" : "s"}.`
+        : `Nothing staged — generated from ${generated.files.length} working-tree change${generated.files.length === 1 ? "" : "s"}. Stage before committing.`,
+    );
+  };
 
   if (loading) {
     return (
@@ -77,7 +103,7 @@ export function ChangesWorkspace({
   }
 
   return (
-    <section className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)_minmax(16rem,20rem)]">
+    <section className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)_minmax(17rem,22rem)]">
       <WorkspacePane className="min-h-48 lg:min-h-0">
         <FileChangeList
           grouped={grouped}
@@ -122,48 +148,150 @@ export function ChangesWorkspace({
       </WorkspacePane>
 
       <WorkspacePane className="min-h-48 lg:min-h-0" last>
-        <div className="flex h-full flex-col p-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-xs font-medium text-[var(--color-text)]">Commit</p>
-            <p className="text-[11px] text-[var(--color-text-subtle)]">
-              {stagedCount} staged
-            </p>
+        <div className="relative flex h-full flex-col overflow-hidden">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--color-accent)_12%,transparent),transparent_70%)]" />
+
+          <div className="relative flex items-start justify-between gap-3 border-b border-[var(--color-border)] px-3 py-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-accent)]">
+                Compose
+              </p>
+              <h2 className="mt-0.5 text-sm font-semibold tracking-tight text-[var(--color-text)]">
+                Commit
+              </h2>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--color-text-subtle)]">
+                Write a message, or generate one from the Changes column.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <span className="rounded-full bg-[var(--color-accent-muted)] px-2 py-0.5 text-[10px] font-medium text-[var(--color-accent)]">
+                {stagedCount} staged
+              </span>
+              <span className="text-[10px] text-[var(--color-text-subtle)]">
+                {changedCount} changed
+              </span>
+            </div>
           </div>
-          <textarea
-            className="mt-2 min-h-[7rem] flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] p-2.5 text-sm leading-5 text-[var(--color-text)] placeholder:text-[var(--color-text-subtle)] focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]"
-            value={commitMessage}
-            onChange={(e) => onCommitMessage(e.target.value)}
-            placeholder="Commit message"
-            onKeyDown={(event) => {
-              if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !commitDisabled) {
-                event.preventDefault();
-                onCommit();
-              }
-            }}
-          />
-          <label className="mt-2 flex items-center gap-2 text-sm text-[var(--color-text-muted)]">
-            <input
-              type="checkbox"
-              checked={amend}
-              onChange={(e) => onAmend(e.target.checked)}
-            />
-            Amend last commit
-          </label>
-          {commitHint ? (
-            <p className="mt-1 text-xs text-[var(--color-danger)]">{commitHint}</p>
-          ) : (
-            <p className="mt-2 text-[11px] text-[var(--color-text-subtle)]">
-              Only staged files are committed. ⌘Enter
-            </p>
-          )}
-          <Button
-            className="mt-3"
-            onClick={onCommit}
-            disabled={commitDisabled}
-            loading={busy}
-          >
-            Commit
-          </Button>
+
+          <div className="relative flex min-h-0 flex-1 flex-col gap-3 p-3">
+            {preview && preview.files.length > 0 ? (
+              <div className="flex flex-wrap gap-1">
+                {preview.files.slice(0, 4).map((file) => (
+                  <span
+                    key={file.path}
+                    className="max-w-[9.5rem] truncate rounded-[var(--radius-sm)] bg-[var(--color-bg-muted)] px-1.5 py-0.5 forge-mono text-[9px] text-[var(--color-text-subtle)]"
+                    title={file.path}
+                  >
+                    {file.action[0]}/{file.path.split(/[/\\]/).at(-1)}
+                  </span>
+                ))}
+                {preview.files.length > 4 ? (
+                  <span className="rounded-[var(--radius-sm)] bg-[var(--color-bg-muted)] px-1.5 py-0.5 text-[9px] text-[var(--color-text-subtle)]">
+                    +{preview.files.length - 4}
+                  </span>
+                ) : null}
+              </div>
+            ) : (
+              <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] px-2.5 py-2 text-[11px] text-[var(--color-text-subtle)]">
+                Stage files in Changes to preview what this commit will include.
+              </p>
+            )}
+
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="helix-commit-message"
+                  className="text-[11px] font-medium text-[var(--color-text-muted)]"
+                >
+                  Message
+                </label>
+                <span
+                  className={cn(
+                    "forge-mono text-[10px]",
+                    subjectLen > 72
+                      ? "text-[var(--color-warning)]"
+                      : "text-[var(--color-text-subtle)]",
+                  )}
+                >
+                  {subjectLen}/72
+                </span>
+              </div>
+              <textarea
+                id="helix-commit-message"
+                className="min-h-[8.5rem] flex-1 resize-none rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg)]/90 p-3 text-sm leading-5 text-[var(--color-text)] shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-bg-elevated)_80%,transparent)] placeholder:text-[var(--color-text-subtle)] focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]"
+                value={commitMessage}
+                onChange={(e) => {
+                  setGenerateHint(null);
+                  onCommitMessage(e.target.value);
+                }}
+                placeholder={"feat: summarize the change\n\n- optional details"}
+                onKeyDown={(event) => {
+                  if (
+                    (event.metaKey || event.ctrlKey) &&
+                    event.key === "Enter" &&
+                    !commitDisabled
+                  ) {
+                    event.preventDefault();
+                    onCommit();
+                  }
+                }}
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy || changedCount === 0}
+                onClick={handleGenerate}
+              >
+                Generate from changes
+              </Button>
+              {commitMessage.trim() ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setGenerateHint(null);
+                    onCommitMessage("");
+                  }}
+                >
+                  Clear
+                </Button>
+              ) : null}
+            </div>
+
+            <label className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
+              <input
+                type="checkbox"
+                checked={amend}
+                onChange={(e) => onAmend(e.target.checked)}
+              />
+              Amend last commit
+            </label>
+
+            {commitHint ? (
+              <p className="text-xs text-[var(--color-danger)]">{commitHint}</p>
+            ) : generateHint ? (
+              <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+                {generateHint}
+              </p>
+            ) : (
+              <p className="text-[11px] text-[var(--color-text-subtle)]">
+                Only staged files are committed · ⌘Enter to commit
+              </p>
+            )}
+
+            <Button
+              className="mt-auto"
+              onClick={onCommit}
+              disabled={commitDisabled}
+              loading={busy}
+            >
+              Commit {stagedCount > 0 ? `${stagedCount} file${stagedCount === 1 ? "" : "s"}` : ""}
+            </Button>
+          </div>
         </div>
       </WorkspacePane>
 

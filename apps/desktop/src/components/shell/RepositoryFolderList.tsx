@@ -434,13 +434,13 @@ export function RepositoryFolderList({
           <div
             {...{ [DROP_ATTR]: group.id }}
             className={cn(
-              "group flex h-8 items-center gap-0.5 rounded-[var(--radius-sm)] pr-0.5",
-              highlighted && "bg-[var(--color-selection)] ring-1 ring-[var(--color-accent)]",
+              "gm-tree-folder group flex min-h-8 items-center gap-0.5 rounded-[var(--radius-md)] py-0.5 pr-0.5 pl-0.5",
+              highlighted && "gm-tree-drop",
               draggingId === group.id && "opacity-40",
             )}
           >
             <span
-              className="flex size-5 shrink-0 cursor-grab items-center justify-center text-[10px] text-[var(--color-text-subtle)] active:cursor-grabbing"
+              className="flex size-5 shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-sm)] text-[10px] text-[var(--color-text-subtle)] opacity-60 transition-opacity hover:bg-[var(--color-bg-muted)] hover:opacity-100 active:cursor-grabbing"
               title="Drag folder"
               onPointerDown={(event) =>
                 beginPointerDrag(event, {
@@ -450,22 +450,23 @@ export function RepositoryFolderList({
                 })
               }
             >
-              ⠿
+              <GripIcon />
             </span>
             <button
               type="button"
-              className="flex size-5 shrink-0 items-center justify-center text-[10px] text-[var(--color-text-subtle)]"
+              className="gm-tree-chevron flex size-5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-text)]"
+              data-open={!isCollapsed}
               aria-label={isCollapsed ? `Expand ${group.name}` : `Collapse ${group.name}`}
               aria-expanded={!isCollapsed}
               onClick={() =>
                 setCollapsed((current) => ({ ...current, [group.id]: !isCollapsed }))
               }
             >
-              {isCollapsed ? "▸" : "▾"}
+              <ChevronIcon />
             </button>
             <button
               type="button"
-              className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+              className="flex min-w-0 flex-1 items-center gap-2 text-left"
               onClick={() =>
                 setCollapsed((current) => ({ ...current, [group.id]: !isCollapsed }))
               }
@@ -480,13 +481,20 @@ export function RepositoryFolderList({
                 });
               }}
             >
-              <FolderMark open={!isCollapsed} />
-              <span className="truncate text-xs font-medium text-[var(--color-text)]">
+              <span
+                className={cn(
+                  "flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)]",
+                  isCollapsed
+                    ? "bg-[var(--color-bg-muted)] text-[var(--color-text-subtle)]"
+                    : "bg-[var(--color-accent-muted)] text-[var(--color-accent)]",
+                )}
+              >
+                <FolderMark open={!isCollapsed} />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold tracking-tight text-[var(--color-text)]">
                 {group.name}
               </span>
-              <span className="forge-mono text-[10px] text-[var(--color-text-subtle)]">
-                {count}
-              </span>
+              <span className="gm-tree-badge">{count}</span>
             </button>
             <Dropdown
               label="⋯"
@@ -558,10 +566,15 @@ export function RepositoryFolderList({
 
   return (
     <div className="relative">
-      <div className="mb-1 flex items-center justify-between gap-1 px-2">
-        <p className="text-[10px] font-medium text-[var(--color-text-subtle)]">
-          Local folders
-        </p>
+      <div className="mb-2 flex items-center justify-between gap-1 px-1.5">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+            Local folders
+          </p>
+          <p className="mt-0.5 text-[10px] text-[var(--color-text-subtle)]">
+            Drag repos into folders
+          </p>
+        </div>
         <Button
           size="sm"
           variant="ghost"
@@ -576,7 +589,7 @@ export function RepositoryFolderList({
       </div>
 
       {hasRepos ? (
-        <div className="mb-2 space-y-1.5 px-1.5">
+        <div className="mb-2 space-y-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/70 px-1.5 py-1.5">
           <div className="flex flex-wrap gap-1">
             <Button
               size="sm"
@@ -632,21 +645,22 @@ export function RepositoryFolderList({
                 Select all
               </button>
             )}
-            <span>· drag repos onto folders</span>
           </div>
         </div>
       ) : null}
 
       {repositories.length === 0 && groups.length === 0 ? (
-        <p className="px-2 py-2 text-xs leading-5 text-[var(--color-text-subtle)]">
-          Create a local folder, then drag any repository into it. Folders are only inside
-          Helix — they are not Git remotes.
-        </p>
+        <div className="mx-1 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg-subtle)]/50 px-3 py-3">
+          <p className="text-xs leading-5 text-[var(--color-text-subtle)]">
+            Create a local folder, then drag any repository into it. Folders are only inside
+            Helix — they are not Git remotes.
+          </p>
+        </div>
       ) : (
         <ul
           className={cn(
-            "forge-tree min-h-12 rounded-[var(--radius-sm)] p-0.5",
-            dropTarget === "root" && "bg-[var(--color-selection)] ring-1 ring-[var(--color-accent)]",
+            "forge-tree min-h-12 rounded-[var(--radius-md)] p-1",
+            dropTarget === "root" && "gm-tree-drop",
           )}
           {...{ [DROP_ATTR]: "root" }}
         >
@@ -657,10 +671,13 @@ export function RepositoryFolderList({
 
       {pointerDrag?.active ? (
         <div
-          className="pointer-events-none fixed z-[var(--z-toast)] max-w-[12rem] truncate rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text)] shadow-[var(--shadow-md)]"
+          className="pointer-events-none fixed z-[var(--z-toast)] flex max-w-[14rem] items-center gap-2 truncate rounded-[var(--radius-md)] border border-[var(--color-accent)] bg-[var(--color-bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text)] shadow-[var(--shadow-md)]"
           style={{ left: pointerDrag.x + 12, top: pointerDrag.y + 12 }}
         >
-          {pointerDrag.item.label}
+          <span className="flex size-5 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-accent-muted)] text-[var(--color-accent)]">
+            {pointerDrag.item.kind === "group" ? <FolderMark open /> : <RepoGlyph />}
+          </span>
+          <span className="truncate">{pointerDrag.item.label}</span>
         </div>
       ) : null}
 
@@ -767,22 +784,58 @@ export function RepositoryFolderList({
   );
 }
 
-function FolderMark({ open }: { open: boolean }) {
+function FolderMark({ open = false }: { open?: boolean }) {
   return (
-    <svg
-      width="14"
-      height="12"
-      viewBox="0 0 14 12"
-      aria-hidden
-      className={open ? "text-[var(--color-accent)]" : "text-[var(--color-text-subtle)]"}
-    >
+    <svg width="13" height="11" viewBox="0 0 14 12" aria-hidden fill="currentColor">
       <path
-        fill="currentColor"
         d={
           open
             ? "M1 2.2A1.2 1.2 0 0 1 2.2 1h3l1.2 1.3H12a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2.2Z"
             : "M1 2.2A1.2 1.2 0 0 1 2.2 1h3l1.2 1.3H12a1 1 0 0 1 1 1V4H1V2.2Zm0 2.8h12v5a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V5Z"
         }
+      />
+    </svg>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden fill="currentColor">
+      <path d="M3.2 1.6 6.8 5 3.2 8.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function GripIcon() {
+  return (
+    <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden fill="currentColor">
+      <circle cx="3" cy="2" r="1" />
+      <circle cx="7" cy="2" r="1" />
+      <circle cx="3" cy="6" r="1" />
+      <circle cx="7" cy="6" r="1" />
+      <circle cx="3" cy="10" r="1" />
+      <circle cx="7" cy="10" r="1" />
+    </svg>
+  );
+}
+
+function RepoGlyph() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden fill="none">
+      <rect
+        x="1.5"
+        y="1.5"
+        width="9"
+        height="9"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.2"
+      />
+      <path
+        d="M4 4.2h4M4 6h2.8M4 7.8h3.4"
+        stroke="currentColor"
+        strokeWidth="1.1"
+        strokeLinecap="round"
       />
     </svg>
   );
@@ -816,7 +869,7 @@ function RepoRow({
       <div
         title={`${repo.path} — drag to move between local folders`}
         className={cn(
-          "flex w-full items-center gap-1 rounded-[var(--radius-sm)] py-1 pl-1 pr-6 text-left transition-colors",
+          "gm-tree-repo flex w-full items-center gap-1 rounded-[var(--radius-md)] py-1.5 pl-1 pr-7 text-left",
           active
             ? "bg-[var(--color-selection)] shadow-[inset_2px_0_0_var(--color-accent)]"
             : selected
@@ -825,12 +878,12 @@ function RepoRow({
         )}
       >
         <span
-          className="flex size-5 shrink-0 cursor-grab items-center justify-center text-[10px] text-[var(--color-text-subtle)] active:cursor-grabbing"
+          className="flex size-5 shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-subtle)] opacity-55 transition-opacity hover:bg-[var(--color-bg-muted)] hover:opacity-100 active:cursor-grabbing"
           aria-label={`Drag ${repo.name}`}
           title="Drag onto a folder"
           onPointerDown={onPointerDragStart}
         >
-          ⠿
+          <GripIcon />
         </span>
         <input
           type="checkbox"
@@ -846,30 +899,48 @@ function RepoRow({
           onClick={onOpen}
           onPointerDown={onPointerDragStart}
         >
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-2">
             <span
               className={cn(
-                "size-1.5 shrink-0 rounded-full",
-                status?.dirty
-                  ? "bg-[var(--color-warning)]"
-                  : "bg-[var(--color-border-strong)]",
+                "relative flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)]",
+                active
+                  ? "bg-[var(--color-accent-muted)] text-[var(--color-accent)]"
+                  : "bg-[var(--color-bg-muted)] text-[var(--color-text-subtle)]",
               )}
-              aria-hidden
-            />
-            <span className="truncate text-xs text-[var(--color-text)]">{repo.name}</span>
-          </span>
-          {status?.branch ? (
-            <span className="mt-0.5 block truncate pl-3 forge-mono text-[10px] text-[var(--color-text-subtle)]">
-              {status.branch}
-              {status.ahead > 0 || status.behind > 0
-                ? `  ${status.ahead}↑ ${status.behind}↓`
-                : ""}
-              {status.dirty ? "  · changes" : ""}
+            >
+              <RepoGlyph />
+              <span
+                className={cn(
+                  "absolute -right-0.5 -top-0.5 size-1.5 rounded-full ring-2 ring-[var(--color-bg-elevated)]",
+                  status?.dirty
+                    ? "bg-[var(--color-warning)]"
+                    : active
+                      ? "bg-[var(--color-success)]"
+                      : "bg-[var(--color-border-strong)]",
+                )}
+                aria-hidden
+              />
             </span>
-          ) : null}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-medium text-[var(--color-text)]">
+                {repo.name}
+              </span>
+              {status?.branch ? (
+                <span className="gm-tree-branch max-w-full truncate">
+                  <span className="truncate">{status.branch}</span>
+                  {status.ahead > 0 || status.behind > 0 ? (
+                    <span>
+                      {status.ahead}↑ {status.behind}↓
+                    </span>
+                  ) : null}
+                  {status.dirty ? <span>· dirty</span> : null}
+                </span>
+              ) : null}
+            </span>
+          </span>
         </button>
       </div>
-      <div className="absolute right-1 top-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+      <div className="absolute right-1 top-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
         <Dropdown
           label="⋯"
           items={[
