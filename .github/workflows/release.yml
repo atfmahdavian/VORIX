@@ -26,12 +26,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
+          # Prefer macos-14 (Apple Silicon). Dual macos-latest jobs often stay queued
+          # forever on free hosted runners ("job was not acquired").
+          - platform: macos-14
             args: --target aarch64-apple-darwin
             rust_targets: aarch64-apple-darwin
-          - platform: macos-latest
-            args: --target x86_64-apple-darwin
-            rust_targets: x86_64-apple-darwin
           - platform: ubuntu-22.04
             args: ""
             rust_targets: ""
