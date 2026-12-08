@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Builds
+dist/
+build/
+*.tsbuildinfo
+apps/desktop/src-tauri/target/
+/target/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Test / coverage
+coverage/
+playwright-report/
+test-results/
+.nyc_output/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Tauri / generated
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/WixTools/
+
+# Misc
+.turbo/
+*.local
+tmp-audit/
+test-results/
+playwright-report/

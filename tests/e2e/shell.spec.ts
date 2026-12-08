@@ -1,0 +1,17 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("desktop shell foundation", () => {
+  test("renders branded welcome shell", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText("Forge").first()).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Git workspace built for scale/i }),
+    ).toBeVisible();
+  });
+
+  test("opens command palette from title bar", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open command palette" }).click();
+    await expect(page.getByRole("dialog", { name: /Command palette/i })).toBeVisible();
+  });
+});

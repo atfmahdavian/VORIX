@@ -1,0 +1,25 @@
+{
+  "name": "gitmanager",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Premium cross-platform Git management workspace (internal identifier: gitmanager)",
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "dev": "pnpm --filter @gitmanager/desktop tauri dev",
+    "build": "pnpm --filter @gitmanager/desktop build",
+    "build:tauri": "pnpm --filter @gitmanager/desktop tauri build",
+    "lint": "pnpm -r --if-present lint",
+    "format": "pnpm -r --if-present format && cargo fmt",
+    "format:check": "pnpm -r --if-present format:check && cargo fmt -- --check",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test && cargo test --workspace",
+    "test:unit": "pnpm -r --if-present test:unit && cargo test --workspace",
+    "test:e2e": "pnpm --filter @gitmanager/desktop test:e2e",
+    "check:rust": "cargo check --workspace && cargo clippy --workspace --all-targets -- -D warnings",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:unit && pnpm build && pnpm check:rust"
+  },
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  }
+}

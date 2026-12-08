@@ -1,0 +1,72 @@
+import { useEffect } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AppShell } from "@/components/shell/AppShell";
+import { useSettingsQuery } from "@/hooks/queries";
+import { applyTheme, resolveTheme } from "@/lib/theme";
+import { DashboardScreen } from "@/screens/DashboardScreen";
+import { SettingsScreen } from "@/screens/SettingsScreen";
+import { WelcomeScreen } from "@/screens/WelcomeScreen";
+import { useUiStore } from "@/stores/ui-store";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 15_000,
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+function ThemeSync() {
+  const settingsQuery = useSettingsQuery();
+
+  useEffect(() => {
+    const preference = settingsQuery.data?.theme ?? "system";
+    applyTheme(resolveTheme(preference));
+
+    if (preference !== "system" || typeof window === "undefined") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyTheme(resolveTheme("system"));
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [settingsQuery.data?.theme]);
+
+  return null;
+}
+
+function BootRouter() {
+  const settingsQuery = useSettingsQuery();
+  const currentView = useUiStore((s) => s.currentView);
+  const setView = useUiStore((s) => s.setView);
+  const setActiveWorkspaceId = useUiStore((s) => s.setActiveWorkspaceId);
+
+  useEffect(() => {
+    if (!settingsQuery.data) return;
+    if (settingsQuery.data.defaultWorkspaceId) {
+      setActiveWorkspaceId(settingsQuery.data.defaultWorkspaceId);
+    }
+    if (!settingsQuery.data.onboardingCompleted) {
+      setView("welcome");
+    } else if (currentView === "welcome") {
+      setView("dashboard");
+    }
+    // Intentionally run when settings first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsQuery.data?.onboardingCompleted, settingsQuery.data?.defaultWorkspaceId]);
+
+  if (currentView === "settings") return <SettingsScreen />;
+  if (currentView === "dashboard") return <DashboardScreen />;
+  return <WelcomeScreen />;
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeSync />
+      <AppShell>
+        <BootRouter />
+      </AppShell>
+    </QueryClientProvider>
+  );
+}
