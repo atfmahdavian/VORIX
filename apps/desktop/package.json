@@ -5,8 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:web": "VITE_RUNTIME=web vite",
     "build": "tsc --noEmit && vite build",
+    "build:web": "VITE_RUNTIME=web tsc --noEmit && VITE_RUNTIME=web vite build",
     "preview": "vite preview",
+    "preview:web": "VITE_RUNTIME=web vite preview",
     "tauri": "tauri",
     "typecheck": "tsc --noEmit --pretty false",
     "lint": "eslint src --ext .ts,.tsx",

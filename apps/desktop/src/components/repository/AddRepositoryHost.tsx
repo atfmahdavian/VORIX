@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Dialog } from "@gitmanager/ui";
 import { CloneRepositoryDialog } from "@/components/repository/CloneRepositoryDialog";
@@ -8,7 +9,6 @@ import { InvokeError } from "@/lib/invoke";
 import { nativeApi } from "@/services/native";
 import { useFeedbackStore } from "@/stores/feedback-store";
 import { useUiStore } from "@/stores/ui-store";
-import { useState } from "react";
 
 export function AddRepositoryHost() {
   const open = useUiStore((s) => s.addRepositoryOpen);
@@ -17,12 +17,14 @@ export function AddRepositoryHost() {
   const openAddRepository = useUiStore((s) => s.openAddRepository);
   const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
   const openRepository = useUiStore((s) => s.openRepository);
+  const setView = useUiStore((s) => s.setView);
   const workspacesQuery = useWorkspacesQuery();
   const workspaceId = activeWorkspaceId ?? workspacesQuery.data?.[0]?.id ?? null;
   const queryClient = useQueryClient();
   const showFeedback = useFeedbackStore((s) => s.show);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const registerStarted = useRef(false);
 
   const invalidate = async () => {
     await Promise.all([
@@ -37,8 +39,7 @@ export function AddRepositoryHost() {
     const repo =
       repos.find((entry) => entry.path === path) ??
       repos.find(
-        (entry) =>
-          entry.path.replace(/\/$/, "") === path.replace(/\/$/, ""),
+        (entry) => entry.path.replace(/\/$/, "") === path.replace(/\/$/, ""),
       ) ??
       null;
     close();
@@ -54,30 +55,57 @@ export function AddRepositoryHost() {
 
   const registerExisting = async () => {
     if (!workspaceId) {
-      setError("Create a workspace before registering repositories.");
+      showFeedback(
+        "error",
+        "Create a workspace first",
+        "Choose a folder on the welcome screen, then open a repository.",
+      );
+      close();
+      setView("welcome");
+      registerStarted.current = false;
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const path = await nativeApi.selectDirectory();
-      if (!path) return;
+      const path = await nativeApi.selectDirectory("Select a Git repository folder");
+      if (!path) {
+        close();
+        return;
+      }
       const repo = await nativeApi.registerRepository({ path, workspaceId });
       await nativeApi.markRepositoryOpened(repo.id);
       await invalidate();
       close();
       openRepository(repo.id);
-      showFeedback("success", "Repository registered");
+      showFeedback("success", "Repository opened");
     } catch (err) {
-      setError(
+      const details =
         err instanceof InvokeError
           ? (err.appError.details ?? err.message)
-          : "Failed to register repository.",
-      );
+          : "Failed to open repository.";
+      setError(details);
+      showFeedback("error", "Could not open repository", details);
     } finally {
       setBusy(false);
+      registerStarted.current = false;
     }
   };
+
+  useEffect(() => {
+    if (!open) {
+      registerStarted.current = false;
+      setError(null);
+      setBusy(false);
+      return;
+    }
+    if (action !== "register") return;
+    if (registerStarted.current) return;
+    registerStarted.current = true;
+    void registerExisting();
+    // Intentionally run once per open/register; registerExisting closes over latest workspaceId.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, action, workspaceId]);
 
   if (!open) return null;
 
@@ -120,24 +148,50 @@ export function AddRepositoryHost() {
     );
   }
 
+  if (!error && busy) {
+    return (
+      <Dialog
+        open
+        title="Open repository"
+        description="Select a folder in the system dialog…"
+        onClose={close}
+      >
+        <p className="text-xs text-[var(--color-text-subtle)]">
+          Waiting for folder selection…
+        </p>
+      </Dialog>
+    );
+  }
+
+  if (!error) return null;
+
   return (
     <Dialog
       open
-      title="Add repository"
-      description="Open an existing local repository, or choose another method."
+      title="Could not open repository"
+      description="Pick another folder, or try a different add method."
       onClose={close}
       footer={
         <>
           <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
-          <Button loading={busy} disabled={!workspaceId} onClick={() => void registerExisting()}>
-            Choose directory
+          <Button
+            loading={busy}
+            onClick={() => {
+              registerStarted.current = true;
+              void registerExisting();
+            }}
+          >
+            Choose folder
           </Button>
         </>
       }
     >
       <div className="space-y-2">
+        <p className="text-xs text-[var(--color-danger)]" role="alert">
+          {error}
+        </p>
         <Button
           className="w-full justify-start"
           variant="secondary"
@@ -159,16 +213,6 @@ export function AddRepositoryHost() {
         >
           Discover repositories
         </Button>
-        {error ? (
-          <p className="text-xs text-[var(--color-danger)]" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {!workspaceId ? (
-          <p className="text-xs text-[var(--color-warning)]">
-            Create a workspace first from the welcome flow.
-          </p>
-        ) : null}
       </div>
     </Dialog>
   );

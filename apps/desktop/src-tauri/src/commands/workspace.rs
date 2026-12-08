@@ -20,11 +20,18 @@ pub async fn create_workspace(
 }
 
 #[tauri::command]
-pub async fn select_directory(app: tauri::AppHandle) -> Result<Option<String>, AppError> {
+pub async fn select_directory(
+    app: tauri::AppHandle,
+    title: Option<String>,
+) -> Result<Option<String>, AppError> {
+    let title = title
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "Select folder".into());
     let path = app
         .dialog()
         .file()
-        .set_title("Select workspace directory")
+        .set_title(title)
         .blocking_pick_folder();
 
     Ok(path.map(|p| match p {

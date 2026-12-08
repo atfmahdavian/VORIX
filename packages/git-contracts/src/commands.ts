@@ -96,7 +96,10 @@ export interface CommandMap {
   get_diagnostics: { args: void; result: AppDiagnostics };
   list_workspaces: { args: void; result: Workspace[] };
   create_workspace: { args: { input: CreateWorkspaceInput }; result: Workspace };
-  select_directory: { args: void; result: string | null };
+  select_directory: {
+    args: { title?: string | null };
+    result: string | null;
+  };
   list_repositories: {
     args: { workspaceId?: string | null };
     result: Repository[];

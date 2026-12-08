@@ -82,3 +82,192 @@ select {
   padding-left: 0.55rem;
   border-left: 1px solid color-mix(in srgb, var(--color-border-strong) 55%, transparent);
 }
+
+/* —— Settings / preference surface motion —— */
+@keyframes gm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gm-orb-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -22px, 0) scale(1.06);
+  }
+}
+
+@keyframes gm-orb-drift-alt {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-24px, 16px, 0) scale(1.08);
+  }
+}
+
+@keyframes gm-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes gm-sheen {
+  0% {
+    transform: translateX(-120%) skewX(-16deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-16deg);
+  }
+}
+
+@keyframes gm-preview-shine {
+  0% {
+    transform: translateX(-140%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.gm-rise {
+  animation: gm-rise 520ms var(--motion-ease) both;
+  animation-delay: var(--gm-rise-delay, 0ms);
+}
+
+.gm-pulse-dot {
+  animation: gm-pulse-dot 1.8s var(--motion-ease) infinite;
+}
+
+.gm-settings-atmosphere {
+  background:
+    radial-gradient(
+      ellipse 70% 50% at 12% 0%,
+      color-mix(in srgb, var(--color-accent) 16%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse 55% 45% at 92% 18%,
+      color-mix(in srgb, var(--color-accent) 10%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-bg-subtle) 70%, transparent),
+      transparent 42%
+    );
+}
+
+.gm-settings-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(40px);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.gm-settings-orb-a {
+  top: 8%;
+  right: 12%;
+  width: 220px;
+  height: 220px;
+  background: color-mix(in srgb, var(--color-accent) 28%, transparent);
+  animation: gm-orb-drift 12s ease-in-out infinite;
+}
+
+.gm-settings-orb-b {
+  top: 42%;
+  left: -4%;
+  width: 260px;
+  height: 260px;
+  background: color-mix(in srgb, var(--color-info) 18%, transparent);
+  animation: gm-orb-drift-alt 16s ease-in-out infinite;
+}
+
+.gm-settings-grid {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-border) 65%, transparent) 1px, transparent 1px),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color-border) 65%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 70% 55% at 50% 0%, black, transparent 75%);
+}
+
+.gm-settings-card-sheen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    color-mix(in srgb, var(--color-accent) 10%, transparent) 50%,
+    transparent 65%
+  );
+  animation: gm-sheen 2.8s var(--motion-ease) infinite;
+  animation-play-state: paused;
+}
+
+.gm-settings-card:hover .gm-settings-card-sheen::before {
+  animation-play-state: running;
+}
+
+.gm-theme-preview-system {
+  background:
+    linear-gradient(135deg, #f3f5f9 50%, #0b0d10 50%);
+}
+
+.gm-theme-preview-light {
+  background:
+    linear-gradient(160deg, #ffffff 0%, #eef2ff 55%, #f3f5f9 100%);
+}
+
+.gm-theme-preview-dark {
+  background:
+    linear-gradient(160deg, #0b0d10 0%, #151922 55%, #1a2233 100%);
+}
+
+.gm-theme-preview-shine {
+  height: 100%;
+  width: 40%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, white 35%, transparent),
+    transparent
+  );
+  animation: gm-preview-shine 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gm-rise,
+  .gm-pulse-dot,
+  .gm-settings-orb-a,
+  .gm-settings-orb-b,
+  .gm-theme-preview-shine,
+  .gm-settings-card-sheen::before {
+    animation: none !important;
+  }
+
+  .gm-rise {
+    opacity: 1;
+    transform: none;
+  }
+}

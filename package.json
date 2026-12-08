@@ -6,7 +6,11 @@
   "packageManager": "pnpm@12.26.0",
   "scripts": {
     "dev": "pnpm --filter @gitmanager/desktop tauri dev",
+    "web": "bash scripts/web.sh",
+    "web:api": "pnpm --filter @gitmanager/web-api dev",
+    "web:ui": "pnpm --filter @gitmanager/desktop dev:web",
     "build": "pnpm --filter @gitmanager/desktop build",
+    "build:web": "pnpm --filter @gitmanager/desktop build:web",
     "build:tauri": "pnpm --filter @gitmanager/desktop tauri build",
     "lint": "pnpm -r --if-present lint",
     "format": "pnpm -r --if-present format && cargo fmt",

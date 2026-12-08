@@ -5,6 +5,7 @@ import path from "node:path";
 import process from "node:process";
 
 const host = process.env.TAURI_DEV_HOST;
+const isWeb = process.env.VITE_RUNTIME === "web";
 
 export default defineConfig(() => ({
   plugins: [react(), tailwindcss()],
@@ -14,6 +15,9 @@ export default defineConfig(() => ({
     },
   },
   clearScreen: false,
+  define: {
+    "import.meta.env.VITE_RUNTIME": JSON.stringify(process.env.VITE_RUNTIME ?? ""),
+  },
   server: {
     port: 1420,
     strictPort: true,
@@ -28,6 +32,28 @@ export default defineConfig(() => ({
     watch: {
       ignored: ["**/src-tauri/**"],
     },
+    proxy: isWeb
+      ? {
+          "/api": {
+            target: "http://127.0.0.1:1422",
+            changeOrigin: true,
+            rewrite: (p) => p.replace(/^\/api/, ""),
+          },
+        }
+      : undefined,
+  },
+  preview: {
+    port: 1420,
+    strictPort: true,
+    proxy: isWeb
+      ? {
+          "/api": {
+            target: "http://127.0.0.1:1422",
+            changeOrigin: true,
+            rewrite: (p) => p.replace(/^\/api/, ""),
+          },
+        }
+      : undefined,
   },
   test: {
     environment: "jsdom",

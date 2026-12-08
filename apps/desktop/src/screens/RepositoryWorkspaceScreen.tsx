@@ -16,13 +16,14 @@ import {
   useRepositoryBranchesQuery,
   useRepositoryDiffQuery,
   useRepositoryHistoryQuery,
+  useRepositoryIdentityQuery,
   useRepositoryRemotesQuery,
   useRepositoryStatusQuery,
   useWorkspacesQuery,
 } from "@/hooks/queries";
 import { explainGitFailure } from "@/lib/git-error";
 import { groupStatusEntries, validateCommitMessage } from "@/lib/repository-status";
-import { InvokeError } from "@/lib/invoke";
+import { InvokeError, isNativeBackendAvailable } from "@/lib/invoke";
 import { nativeApi } from "@/services/native";
 import { useFeedbackStore } from "@/stores/feedback-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -61,6 +62,7 @@ export function RepositoryWorkspaceScreen() {
   const statusQuery = useRepositoryStatusQuery(repositoryId);
   const branchesQuery = useRepositoryBranchesQuery(repositoryId);
   const remotesQuery = useRepositoryRemotesQuery(repositoryId);
+  const identityQuery = useRepositoryIdentityQuery(repositoryId);
   const historyQuery = useRepositoryHistoryQuery(repositoryId, historySearch);
   const commitFilesQuery = useCommitFilesQuery(repositoryId, selectedCommit);
 
@@ -186,11 +188,11 @@ export function RepositoryWorkspaceScreen() {
     );
   }
 
-  if (!isTauriAvailable()) {
+  if (!isNativeBackendAvailable()) {
     return (
       <RepositoryEmptyState
-        title="Desktop runtime required"
-        description="Repository operations run through Tauri commands. Open the GitManager desktop app to work with a real repository."
+        title="Backend required"
+        description="Open the desktop app (`pnpm dev`) or the web runtime (`pnpm web`) to work with real repositories."
         action={
           <Button variant="secondary" onClick={() => setView("dashboard")}>
             Back to dashboard
@@ -372,6 +374,8 @@ export function RepositoryWorkspaceScreen() {
           }}
           hasMore={Boolean(historyNextCursor)}
           loadingMore={historyLoadingMore}
+          identity={identityQuery.data ?? null}
+          identityLoading={identityQuery.isLoading}
         />
       ) : null}
 
@@ -465,10 +469,6 @@ export function RepositoryWorkspaceScreen() {
       ) : null}
     </div>
   );
-}
-
-function isTauriAvailable() {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
 function RepositoryEmptyState({

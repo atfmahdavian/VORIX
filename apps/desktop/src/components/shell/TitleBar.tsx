@@ -2,7 +2,6 @@ import { useUiStore } from "@/stores/ui-store";
 
 export function TitleBar() {
   const setCommandPaletteOpen = useUiStore((s) => s.setCommandPaletteOpen);
-  const setView = useUiStore((s) => s.setView);
 
   return (
     <header
@@ -19,16 +18,7 @@ export function TitleBar() {
         <span>Search or run a command</span>
         <span className="forge-mono text-[10px]">⌘K</span>
       </button>
-      <div className="flex min-w-0 flex-1 justify-end" data-tauri-drag-region>
-        <button
-          type="button"
-          aria-label="Open settings"
-          className="rounded-[var(--radius-sm)] px-2 py-1 text-xs text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]"
-          onClick={() => setView("settings")}
-        >
-          Settings
-        </button>
-      </div>
+      <div className="min-w-0 flex-1" data-tauri-drag-region />
     </header>
   );
 }

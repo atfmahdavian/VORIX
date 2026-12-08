@@ -1,5 +1,5 @@
 /**
- * Product branding. User-facing name is GitManager.
+ * Product branding. User-facing name is Helix.
  * Internal package ids stay gitmanager.
  */
 export const branding = {
@@ -8,12 +8,14 @@ export const branding = {
   /** Bundle / Tauri identifier. */
   appIdentifier: "app.gitmanager.desktop",
   /** User-facing product name. */
-  displayName: "GitManager",
+  displayName: "Helix",
   /** Short tagline shown on welcome / empty states. */
-  tagline: "Local Git workspaces for serious repository work.",
+  tagline: "The quiet shape of your Git history.",
   /** One-line product description. */
   description:
-    "Manage local repositories with precise Git operations, professional diffs, and a quiet desktop workspace.",
+    "A refined workspace for local repositories — precise operations, clear diffs, and an uncluttered desktop.",
+  /** Designer credit shown in the app footer. */
+  designer: "atfmahdavian",
 } as const;
 
 export type Branding = typeof branding;

@@ -1,5 +1,5 @@
 /**
- * GitManager visual language: cool neutral surfaces,
+ * Helix visual language: cool neutral surfaces,
  * clear blue reserved for focus and primary actions.
  */
 export const colors = {

@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { branding } from "@gitmanager/design-tokens";
-import { Button, LoadingState } from "@gitmanager/ui";
+import { Button, LoadingState, cn } from "@gitmanager/ui";
 import {
   queryKeys,
   useGitQuery,
   useSettingsQuery,
   useWorkspacesQuery,
 } from "@/hooks/queries";
-import { InvokeError } from "@/lib/invoke";
+import { InvokeError, isWebApiRuntime } from "@/lib/invoke";
 import { nativeApi } from "@/services/native";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -29,7 +29,7 @@ export function WelcomeScreen() {
     setError(null);
     setBusy(true);
     try {
-      const path = await nativeApi.selectDirectory();
+      const path = await nativeApi.selectDirectory("Select a workspace folder");
       if (path) setSelectedPath(path);
     } catch (err) {
       setError(
@@ -85,64 +85,186 @@ export function WelcomeScreen() {
   };
 
   const hasWorkspace = (workspacesQuery.data?.length ?? 0) > 0;
+  const gitReady = Boolean(gitQuery.data?.installed);
 
   return (
-    <div className="flex h-full items-center justify-center overflow-auto px-8 py-10">
-      <div className="w-full max-w-md">
-        <p className="text-lg font-semibold tracking-tight text-[var(--color-text)]">
-          {branding.displayName}
-        </p>
-        <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-text-muted)]">
-          {branding.tagline}
-        </p>
+    <div className="relative flex h-full overflow-auto forge-scroll">
+      <div
+        className="pointer-events-none absolute inset-0"
+        aria-hidden
+        style={{
+          background:
+            "radial-gradient(ellipse 80% 55% at 15% 10%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 55%), radial-gradient(ellipse 60% 40% at 90% 85%, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 50%)",
+        }}
+      />
 
-        <div className="mt-8">
-          {gitQuery.isLoading ? (
-            <LoadingState label="Detecting Git…" />
-          ) : gitQuery.data?.installed ? (
-            <p className="forge-mono text-xs text-[var(--color-text-subtle)]">
-              {gitQuery.data.version}
+      <div className="relative mx-auto flex w-full max-w-2xl flex-col justify-center gap-8 px-8 py-12">
+        <header className="space-y-4">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-[var(--radius-lg)] bg-[var(--color-accent)] text-sm font-semibold text-[var(--color-accent-contrast)] shadow-[var(--shadow-sm)]">
+              H
+            </span>
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text)]">
+                {branding.displayName}
+              </h1>
+              <p className="text-sm text-[var(--color-text-muted)]">{branding.tagline}</p>
+              {isWebApiRuntime() ? (
+                <p className="mt-1.5 text-[11px] text-[var(--color-accent)]">
+                  Web edition — runs in the browser with a local Git API (no desktop install).
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </header>
+
+        <section className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] shadow-[var(--shadow-md)]">
+          <div className="border-b border-[var(--color-border)] px-5 py-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+              Set up workspace
             </p>
-          ) : (
-            <p className="text-xs text-[var(--color-danger)]">
-              Git not found. Install Git or set a path in Settings.
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-text-muted)]">
+              Pick a root folder on disk. You will add repositories into it next.
             </p>
-          )}
-        </div>
+          </div>
 
-        <p className="mt-6 text-sm leading-relaxed text-[var(--color-text-muted)]">
-          Choose a folder for this workspace, then add the repositories you work in.
-        </p>
-        {selectedPath ? (
-          <p className="mt-3 truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
-            {selectedPath}
-          </p>
-        ) : null}
-        {error ? (
-          <p className="mt-3 text-xs text-[var(--color-danger)]" role="alert">
-            {error}
-          </p>
-        ) : null}
+          <div className="space-y-5 px-5 py-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill
+                tone={
+                  gitQuery.isLoading ? "neutral" : gitReady ? "success" : "danger"
+                }
+              >
+                {gitQuery.isLoading
+                  ? "Detecting Git…"
+                  : gitReady
+                    ? gitQuery.data?.version ?? "Git ready"
+                    : "Git not found"}
+              </StatusPill>
+              {!gitQuery.isLoading && !gitReady ? (
+                <button
+                  type="button"
+                  className="text-[11px] font-medium text-[var(--color-accent)] hover:underline"
+                  onClick={() => setView("settings")}
+                >
+                  Set Git path in Settings
+                </button>
+              ) : null}
+            </div>
 
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Button loading={busy} onClick={() => void selectDirectory()}>
-            Choose folder
-          </Button>
-          <Button
-            variant="secondary"
-            loading={busy}
-            disabled={!selectedPath}
-            onClick={() => void createWorkspace()}
-          >
-            Create workspace
-          </Button>
-          {hasWorkspace || settingsQuery.data?.onboardingCompleted ? (
-            <Button variant="ghost" loading={busy} onClick={() => void continueToDashboard()}>
-              Continue
-            </Button>
-          ) : null}
-        </div>
+            {gitQuery.isLoading ? <LoadingState label="Checking Git installation…" /> : null}
+
+            <div className="space-y-2">
+              <p className="text-[11px] font-medium text-[var(--color-text-subtle)]">
+                Workspace folder
+              </p>
+              {selectedPath ? (
+                <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-3 py-2.5">
+                  <p className="min-w-0 flex-1 truncate forge-mono text-[11px] text-[var(--color-text)]">
+                    {selectedPath}
+                  </p>
+                  <button
+                    type="button"
+                    className="shrink-0 text-[11px] font-medium text-[var(--color-accent)] hover:underline"
+                    onClick={() => void selectDirectory()}
+                  >
+                    Change
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg)]/50 px-3 py-4">
+                  <p className="text-xs text-[var(--color-text-subtle)]">
+                    No folder selected yet.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {error ? (
+              <p className="text-xs text-[var(--color-danger)]" role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {!selectedPath ? (
+                <Button loading={busy} onClick={() => void selectDirectory()}>
+                  Choose folder
+                </Button>
+              ) : (
+                <>
+                  <Button loading={busy} onClick={() => void createWorkspace()}>
+                    Create workspace
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    loading={busy}
+                    onClick={() => void selectDirectory()}
+                  >
+                    Choose different folder
+                  </Button>
+                </>
+              )}
+              {hasWorkspace || settingsQuery.data?.onboardingCompleted ? (
+                <Button
+                  variant="ghost"
+                  loading={busy}
+                  onClick={() => void continueToDashboard()}
+                >
+                  Skip to home
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </section>
+
+        <ol className="grid gap-3 sm:grid-cols-3">
+          <StepCard step="1" title="Workspace" body="Choose a root folder on your machine." />
+          <StepCard step="2" title="Repositories" body="Open, clone, or discover local Git repos." />
+          <StepCard step="3" title="Work" body="Review changes, commit, fetch, pull, and push." />
+        </ol>
       </div>
     </div>
+  );
+}
+
+function StatusPill({
+  tone,
+  children,
+}: {
+  tone: "neutral" | "success" | "danger";
+  children: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium",
+        tone === "success" &&
+          "bg-[var(--color-success-muted)] text-[var(--color-success)]",
+        tone === "danger" && "bg-[var(--color-danger-muted)] text-[var(--color-danger)]",
+        tone === "neutral" &&
+          "bg-[var(--color-bg-subtle)] text-[var(--color-text-subtle)]",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+function StepCard({
+  step,
+  title,
+  body,
+}: {
+  step: string;
+  title: string;
+  body: string;
+}) {
+  return (
+    <li className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/80 px-4 py-3">
+      <p className="forge-mono text-[10px] text-[var(--color-accent)]">{step}</p>
+      <p className="mt-1 text-xs font-semibold text-[var(--color-text)]">{title}</p>
+      <p className="mt-1 text-[11px] leading-relaxed text-[var(--color-text-subtle)]">{body}</p>
+    </li>
   );
 }

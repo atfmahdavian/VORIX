@@ -1,6 +1,8 @@
+import { branding } from "@gitmanager/design-tokens";
 import { useGitQuery, useRepositoryStatusQuery, useSettingsQuery } from "@/hooks/queries";
 import { isWorkingTreeClean } from "@/lib/repository-status";
 import { resolveTheme } from "@/lib/theme";
+import { nativeApi } from "@/services/native";
 import { useUiStore } from "@/stores/ui-store";
 
 export function StatusBar() {
@@ -9,6 +11,7 @@ export function StatusBar() {
   const activeRepositoryId = useUiStore((s) => s.activeRepositoryId);
   const statusQuery = useRepositoryStatusQuery(activeRepositoryId);
   const theme = settingsQuery.data ? resolveTheme(settingsQuery.data.theme) : "dark";
+  const runtime = nativeApi.runtime();
 
   const branch =
     statusQuery.data?.branch.head ??
@@ -18,6 +21,10 @@ export function StatusBar() {
   return (
     <footer className="flex h-[var(--statusbar-height)] shrink-0 items-center justify-between border-t border-[var(--color-border)] bg-[var(--color-statusbar)] px-3 forge-mono text-[11px] text-[var(--color-text-subtle)]">
       <div className="flex min-w-0 items-center gap-2.5 truncate">
+        <span>
+          {runtime === "web" ? "Web" : runtime === "tauri" ? "Desktop" : "Preview"}
+        </span>
+        <span aria-hidden>·</span>
         <span>
           {gitQuery.isLoading
             ? "Git…"
@@ -44,7 +51,11 @@ export function StatusBar() {
           </>
         ) : null}
       </div>
-      <span className="shrink-0">{theme}</span>
+      <div className="flex shrink-0 items-center gap-2.5">
+        <span>{theme}</span>
+        <span aria-hidden>·</span>
+        <span title="Designer">Designed by {branding.designer}</span>
+      </div>
     </footer>
   );
 }

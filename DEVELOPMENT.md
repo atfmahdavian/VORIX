@@ -31,13 +31,27 @@ pnpm --filter @gitmanager/desktop tauri dev
 
 | Script | Purpose |
 |--------|---------|
-| `pnpm dev` | Tauri desktop development |
+| `pnpm dev` | Tauri desktop development (installable app) |
+| `pnpm web` | **Web edition** — browser UI + local Git API (no `.app` install) |
+| `pnpm web:api` | Only the local web API on `http://127.0.0.1:1422` |
+| `pnpm web:ui` | Only the Vite UI with `VITE_RUNTIME=web` |
 | `pnpm build` | Production frontend build |
+| `pnpm build:web` | Production web frontend build |
 | `pnpm typecheck` | TypeScript across packages |
 | `pnpm lint` | ESLint where configured |
 | `pnpm test:unit` | Vitest + Rust unit/integration tests |
 | `pnpm check:rust` | `cargo check` + `clippy -D warnings` |
 | `pnpm check` | Format check + lint + types + unit tests + frontend build + Rust |
+
+### Web edition
+
+```bash
+pnpm install
+pnpm web
+# open http://127.0.0.1:1420
+```
+
+The web UI talks to `apps/web-api`, which runs Git on your machine and stores catalog data in `~/.gitmanager-web/store.json`. Folder pickers use the OS dialog from the API process. This is not a public multi-tenant SaaS; it is a browser front-end for local Git.
 
 ## Project layout
 

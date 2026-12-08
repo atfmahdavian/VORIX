@@ -9,7 +9,12 @@ import type {
   Repository,
   UpdateSettingsInput,
 } from "@gitmanager/shared-types";
-import { invokeCommand, isTauriRuntime } from "@/lib/invoke";
+import {
+  invokeCommand,
+  isNativeBackendAvailable,
+  isTauriRuntime,
+  isWebApiRuntime,
+} from "@/lib/invoke";
 
 const memory: { settings: ApplicationSettings } = {
   settings: {
@@ -21,25 +26,33 @@ const memory: { settings: ApplicationSettings } = {
   },
 };
 
-/** Browser/dev fallback when not running inside Tauri. */
+/** Browser/dev fallback when neither Tauri nor web-api is available. */
 async function browserFallback<T>(factory: () => T | Promise<T>): Promise<T> {
   return factory();
 }
 
-function requireTauri(action: string): never {
-  throw new Error(`${action} requires the desktop runtime.`);
+function requireBackend(action: string): never {
+  throw new Error(
+    `${action} requires the desktop app or web runtime (\`pnpm web\`).`,
+  );
 }
 
 export const nativeApi = {
+  runtime(): "tauri" | "web" | "preview" {
+    if (isTauriRuntime()) return "tauri";
+    if (isWebApiRuntime()) return "web";
+    return "preview";
+  },
+
   async getSettings() {
-    if (!isTauriRuntime()) {
+    if (!isNativeBackendAvailable()) {
       return browserFallback(() => structuredClone(memory.settings));
     }
     return invokeCommand(COMMANDS.getSettings);
   },
 
   async updateSettings(patch: UpdateSettingsInput) {
-    if (!isTauriRuntime()) {
+    if (!isNativeBackendAvailable()) {
       memory.settings = { ...memory.settings, ...patch };
       return structuredClone(memory.settings);
     }
@@ -47,7 +60,7 @@ export const nativeApi = {
   },
 
   async completeOnboarding() {
-    if (!isTauriRuntime()) {
+    if (!isNativeBackendAvailable()) {
       memory.settings.onboardingCompleted = true;
       return structuredClone(memory.settings);
     }
@@ -55,21 +68,21 @@ export const nativeApi = {
   },
 
   async detectGit() {
-    if (!isTauriRuntime()) {
+    if (!isNativeBackendAvailable()) {
       return {
         installed: false,
         version: null,
         executablePath: null,
-        error: "Git detection requires the desktop runtime.",
+        error: "Git detection requires the desktop app or `pnpm web`.",
       };
     }
     return invokeCommand(COMMANDS.detectGit);
   },
 
   async getDiagnostics() {
-    if (!isTauriRuntime()) {
+    if (!isNativeBackendAvailable()) {
       return {
-        appVersion: "0.1.0-web",
+        appVersion: "0.1.0-preview",
         platform: navigator.platform,
         arch: "unknown",
         git: await this.detectGit(),
@@ -80,27 +93,27 @@ export const nativeApi = {
   },
 
   async listWorkspaces() {
-    if (!isTauriRuntime()) return [];
+    if (!isNativeBackendAvailable()) return [];
     return invokeCommand(COMMANDS.listWorkspaces);
   },
 
   async createWorkspace(input: CreateWorkspaceInput) {
-    if (!isTauriRuntime()) requireTauri("Creating a workspace");
+    if (!isNativeBackendAvailable()) requireBackend("Creating a workspace");
     return invokeCommand(COMMANDS.createWorkspace, { input });
   },
 
-  async selectDirectory() {
-    if (!isTauriRuntime()) return null;
-    return invokeCommand(COMMANDS.selectDirectory);
+  async selectDirectory(title?: string) {
+    if (!isNativeBackendAvailable()) return null;
+    return invokeCommand(COMMANDS.selectDirectory, { title: title ?? null });
   },
 
   async listRepositories(workspaceId?: string | null) {
-    if (!isTauriRuntime()) return [];
+    if (!isNativeBackendAvailable()) return [];
     return invokeCommand(COMMANDS.listRepositories, { workspaceId });
   },
 
   async listRepositoryGroups(workspaceId: string) {
-    if (!isTauriRuntime()) return [];
+    if (!isNativeBackendAvailable()) return [];
     return invokeCommand(COMMANDS.listRepositoryGroups, { workspaceId });
   },
 
@@ -109,7 +122,7 @@ export const nativeApi = {
     name: string,
     parentGroupId?: string | null,
   ) {
-    if (!isTauriRuntime()) requireTauri("Creating a folder");
+    if (!isNativeBackendAvailable()) requireBackend("Creating a folder");
     return invokeCommand(COMMANDS.createRepositoryGroup, {
       workspaceId,
       name,
@@ -118,12 +131,12 @@ export const nativeApi = {
   },
 
   async renameRepositoryGroup(groupId: string, name: string) {
-    if (!isTauriRuntime()) requireTauri("Renaming a folder");
+    if (!isNativeBackendAvailable()) requireBackend("Renaming a folder");
     return invokeCommand(COMMANDS.renameRepositoryGroup, { groupId, name });
   },
 
   async moveRepositoryGroup(groupId: string, parentGroupId?: string | null) {
-    if (!isTauriRuntime()) requireTauri("Moving a folder");
+    if (!isNativeBackendAvailable()) requireBackend("Moving a folder");
     return invokeCommand(COMMANDS.moveRepositoryGroup, {
       groupId,
       parentGroupId: parentGroupId ?? null,
@@ -131,12 +144,12 @@ export const nativeApi = {
   },
 
   async deleteRepositoryGroup(groupId: string) {
-    if (!isTauriRuntime()) requireTauri("Deleting a folder");
+    if (!isNativeBackendAvailable()) requireBackend("Deleting a folder");
     return invokeCommand(COMMANDS.deleteRepositoryGroup, { groupId });
   },
 
   async assignRepositoryGroup(repositoryId: string, groupId?: string | null) {
-    if (!isTauriRuntime()) requireTauri("Moving a repository");
+    if (!isNativeBackendAvailable()) requireBackend("Moving a repository");
     return invokeCommand(COMMANDS.assignRepositoryGroup, {
       repositoryId,
       groupId: groupId ?? null,
@@ -144,37 +157,37 @@ export const nativeApi = {
   },
 
   async registerRepository(input: RegisterRepositoryInput) {
-    if (!isTauriRuntime()) requireTauri("Registering a repository");
+    if (!isNativeBackendAvailable()) requireBackend("Registering a repository");
     return invokeCommand(COMMANDS.registerRepository, { input });
   },
 
   async listRecentRepositories(limit = 10) {
-    if (!isTauriRuntime()) return [];
+    if (!isNativeBackendAvailable()) return [];
     return invokeCommand(COMMANDS.listRecentRepositories, { limit });
   },
 
   async listFavoriteRepositories() {
-    if (!isTauriRuntime()) return [];
+    if (!isNativeBackendAvailable()) return [];
     return invokeCommand(COMMANDS.listFavoriteRepositories);
   },
 
   async toggleFavoriteRepository(repositoryId: string) {
-    if (!isTauriRuntime()) return false;
+    if (!isNativeBackendAvailable()) return false;
     return invokeCommand(COMMANDS.toggleFavoriteRepository, { repositoryId });
   },
 
   async markRepositoryOpened(repositoryId: string) {
-    if (!isTauriRuntime()) return;
+    if (!isNativeBackendAvailable()) return;
     return invokeCommand(COMMANDS.markRepositoryOpened, { repositoryId });
   },
 
   async unregisterRepository(repositoryId: string) {
-    if (!isTauriRuntime()) requireTauri("Unregistering a repository");
+    if (!isNativeBackendAvailable()) requireBackend("Unregistering a repository");
     return invokeCommand(COMMANDS.unregisterRepository, { repositoryId });
   },
 
   async refreshRepositoryMetadata(repositoryId: string) {
-    if (!isTauriRuntime()) requireTauri("Refreshing repository metadata");
+    if (!isNativeBackendAvailable()) requireBackend("Refreshing repository metadata");
     return invokeCommand(COMMANDS.refreshRepositoryMetadata, { repositoryId });
   },
 
@@ -184,22 +197,22 @@ export const nativeApi = {
     maxDepth?: number;
     autoRegister?: boolean;
   }) {
-    if (!isTauriRuntime()) requireTauri("Discovering repositories");
+    if (!isNativeBackendAvailable()) requireBackend("Discovering repositories");
     return invokeCommand(COMMANDS.discoverRepositories, args);
   },
 
   async cancelDiscovery(operationId: string) {
-    if (!isTauriRuntime()) return;
+    if (!isNativeBackendAvailable()) return;
     return invokeCommand(COMMANDS.cancelDiscovery, { operationId });
   },
 
   async getRepositoryStatus(repositoryId: string, operationId?: string) {
-    if (!isTauriRuntime()) requireTauri("Reading repository status");
+    if (!isNativeBackendAvailable()) requireBackend("Reading repository status");
     return invokeCommand(COMMANDS.getRepositoryStatus, { repositoryId, operationId });
   },
 
   async stageRepositoryPaths(repositoryId: string, paths: string[], operationId?: string) {
-    if (!isTauriRuntime()) requireTauri("Staging files");
+    if (!isNativeBackendAvailable()) requireBackend("Staging files");
     return invokeCommand(COMMANDS.stageRepositoryPaths, {
       repositoryId,
       paths,
@@ -208,12 +221,12 @@ export const nativeApi = {
   },
 
   async stageAllRepositoryPaths(repositoryId: string, operationId?: string) {
-    if (!isTauriRuntime()) requireTauri("Staging files");
+    if (!isNativeBackendAvailable()) requireBackend("Staging files");
     return invokeCommand(COMMANDS.stageAllRepositoryPaths, { repositoryId, operationId });
   },
 
   async unstageRepositoryPaths(repositoryId: string, paths: string[], operationId?: string) {
-    if (!isTauriRuntime()) requireTauri("Unstaging files");
+    if (!isNativeBackendAvailable()) requireBackend("Unstaging files");
     return invokeCommand(COMMANDS.unstageRepositoryPaths, {
       repositoryId,
       paths,
@@ -222,12 +235,12 @@ export const nativeApi = {
   },
 
   async unstageAllRepositoryPaths(repositoryId: string, operationId?: string) {
-    if (!isTauriRuntime()) requireTauri("Unstaging files");
+    if (!isNativeBackendAvailable()) requireBackend("Unstaging files");
     return invokeCommand(COMMANDS.unstageAllRepositoryPaths, { repositoryId, operationId });
   },
 
   async discardRepositoryPaths(repositoryId: string, paths: string[], operationId?: string) {
-    if (!isTauriRuntime()) requireTauri("Discarding changes");
+    if (!isNativeBackendAvailable()) requireBackend("Discarding changes");
     return invokeCommand(COMMANDS.discardRepositoryPaths, {
       repositoryId,
       paths,
@@ -236,7 +249,7 @@ export const nativeApi = {
   },
 
   async discardAllUnstagedChanges(repositoryId: string, operationId?: string) {
-    if (!isTauriRuntime()) requireTauri("Discarding changes");
+    if (!isNativeBackendAvailable()) requireBackend("Discarding changes");
     return invokeCommand(COMMANDS.discardAllUnstagedChanges, {
       repositoryId,
       operationId,
@@ -249,7 +262,7 @@ export const nativeApi = {
     amend?: boolean,
     operationId?: string,
   ) {
-    if (!isTauriRuntime()) requireTauri("Committing");
+    if (!isNativeBackendAvailable()) requireBackend("Committing");
     return invokeCommand(COMMANDS.commitRepository, {
       repositoryId,
       message,
@@ -259,7 +272,7 @@ export const nativeApi = {
   },
 
   async listRepositoryBranches(repositoryId: string) {
-    if (!isTauriRuntime()) return [];
+    if (!isNativeBackendAvailable()) return [];
     return invokeCommand(COMMANDS.listRepositoryBranches, { repositoryId });
   },
 
@@ -269,7 +282,7 @@ export const nativeApi = {
     checkout?: boolean,
     operationId?: string,
   ) {
-    if (!isTauriRuntime()) requireTauri("Creating branch");
+    if (!isNativeBackendAvailable()) requireBackend("Creating branch");
     return invokeCommand(COMMANDS.createRepositoryBranch, {
       repositoryId,
       name,
@@ -283,7 +296,7 @@ export const nativeApi = {
     name: string,
     operationId?: string,
   ) {
-    if (!isTauriRuntime()) requireTauri("Checking out branch");
+    if (!isNativeBackendAvailable()) requireBackend("Checking out branch");
     return invokeCommand(COMMANDS.checkoutRepositoryBranch, {
       repositoryId,
       name,
@@ -297,7 +310,7 @@ export const nativeApi = {
     newName: string,
     operationId?: string,
   ) {
-    if (!isTauriRuntime()) requireTauri("Renaming branch");
+    if (!isNativeBackendAvailable()) requireBackend("Renaming branch");
     return invokeCommand(COMMANDS.renameRepositoryBranch, {
       repositoryId,
       oldName,
@@ -312,7 +325,7 @@ export const nativeApi = {
     force?: boolean,
     operationId?: string,
   ) {
-    if (!isTauriRuntime()) requireTauri("Deleting branch");
+    if (!isNativeBackendAvailable()) requireBackend("Deleting branch");
     return invokeCommand(COMMANDS.deleteRepositoryBranch, {
       repositoryId,
       name,
@@ -322,7 +335,7 @@ export const nativeApi = {
   },
 
   async listRepositoryRemotes(repositoryId: string) {
-    if (!isTauriRuntime()) return [];
+    if (!isNativeBackendAvailable()) return [];
     return invokeCommand(COMMANDS.listRepositoryRemotes, { repositoryId });
   },
 
@@ -332,7 +345,7 @@ export const nativeApi = {
     url: string,
     operationId?: string,
   ) {
-    if (!isTauriRuntime()) requireTauri("Adding remote");
+    if (!isNativeBackendAvailable()) requireBackend("Adding remote");
     return invokeCommand(COMMANDS.addRepositoryRemote, {
       repositoryId,
       name,
@@ -347,7 +360,7 @@ export const nativeApi = {
     url: string,
     operationId?: string,
   ) {
-    if (!isTauriRuntime()) requireTauri("Updating remote");
+    if (!isNativeBackendAvailable()) requireBackend("Updating remote");
     return invokeCommand(COMMANDS.setRepositoryRemoteUrl, {
       repositoryId,
       name,
@@ -357,12 +370,12 @@ export const nativeApi = {
   },
 
   async removeRepositoryRemote(repositoryId: string, name: string, operationId?: string) {
-    if (!isTauriRuntime()) requireTauri("Removing remote");
+    if (!isNativeBackendAvailable()) requireBackend("Removing remote");
     return invokeCommand(COMMANDS.removeRepositoryRemote, { repositoryId, name, operationId });
   },
 
   async fetchRepository(repositoryId: string, remote?: string | null, operationId?: string) {
-    if (!isTauriRuntime()) requireTauri("Fetching");
+    if (!isNativeBackendAvailable()) requireBackend("Fetching");
     return invokeCommand(COMMANDS.fetchRepository, { repositoryId, remote, operationId });
   },
 
@@ -372,7 +385,7 @@ export const nativeApi = {
     branch?: string | null,
     operationId?: string,
   ) {
-    if (!isTauriRuntime()) requireTauri("Pulling");
+    if (!isNativeBackendAvailable()) requireBackend("Pulling");
     return invokeCommand(COMMANDS.pullRepository, {
       repositoryId,
       remote,
@@ -388,7 +401,7 @@ export const nativeApi = {
     setUpstream?: boolean,
     operationId?: string,
   ) {
-    if (!isTauriRuntime()) requireTauri("Pushing");
+    if (!isNativeBackendAvailable()) requireBackend("Pushing");
     return invokeCommand(COMMANDS.pushRepository, {
       repositoryId,
       remote,
@@ -398,11 +411,8 @@ export const nativeApi = {
     });
   },
 
-  async listRepositoryCommits(
-    repositoryId: string,
-    query?: HistoryQuery,
-  ) {
-    if (!isTauriRuntime()) requireTauri("Loading history");
+  async listRepositoryCommits(repositoryId: string, query?: HistoryQuery) {
+    if (!isNativeBackendAvailable()) requireBackend("Loading history");
     return invokeCommand(COMMANDS.listRepositoryCommits, {
       repositoryId,
       ...query,
@@ -410,7 +420,7 @@ export const nativeApi = {
   },
 
   async listCommitFiles(repositoryId: string, commitHash: string) {
-    if (!isTauriRuntime()) requireTauri("Loading commit files");
+    if (!isNativeBackendAvailable()) requireBackend("Loading commit files");
     return invokeCommand(COMMANDS.listCommitFiles, { repositoryId, commitHash });
   },
 
@@ -419,7 +429,7 @@ export const nativeApi = {
     query: DiffQuery,
     operationId?: string,
   ) {
-    if (!isTauriRuntime()) requireTauri("Loading diff");
+    if (!isNativeBackendAvailable()) requireBackend("Loading diff");
     return invokeCommand(COMMANDS.diffRepositoryPath, {
       repositoryId,
       ...query,
@@ -434,17 +444,17 @@ export const nativeApi = {
     register?: boolean;
     operationId?: string;
   }) {
-    if (!isTauriRuntime()) requireTauri("Initializing repository");
+    if (!isNativeBackendAvailable()) requireBackend("Initializing repository");
     return invokeCommand(COMMANDS.initRepository, args);
   },
 
   async cloneRepository(input: CloneRepositoryInput) {
-    if (!isTauriRuntime()) requireTauri("Cloning repository");
+    if (!isNativeBackendAvailable()) requireBackend("Cloning repository");
     return invokeCommand(COMMANDS.cloneRepository, { input });
   },
 
   async getRepositoryIdentity(repositoryId: string) {
-    if (!isTauriRuntime()) requireTauri("Reading Git identity");
+    if (!isNativeBackendAvailable()) requireBackend("Reading Git identity");
     return invokeCommand(COMMANDS.getRepositoryIdentity, { repositoryId });
   },
 
@@ -452,11 +462,10 @@ export const nativeApi = {
     repositoryId: string,
     input: { name?: string | null; email?: string | null; global: boolean },
   ) {
-    if (!isTauriRuntime()) requireTauri("Updating Git identity");
+    if (!isNativeBackendAvailable()) requireBackend("Updating Git identity");
     return invokeCommand(COMMANDS.setRepositoryIdentity, { repositoryId, input });
   },
 
-  /** Resolve repository record from list cache helper (desktop only). */
   async findRepositoryById(
     repositoryId: string,
     workspaceId?: string | null,

@@ -31,10 +31,10 @@ function gitFailureHint(text: string): string | null {
     text.includes("unable to auto-detect email") ||
     (text.includes("user.email") && text.includes("user.name"))
   ) {
-    return "Set a name and email in Settings under Git identity, then retry the commit.";
+    return "Set a name and email in Settings → Commit identity, then retry the commit.";
   }
   if (text.includes("non-fast-forward") || text.includes("rejected")) {
-    return "The remote has commits you do not have. Fetch and pull before pushing. GitManager does not force-push.";
+    return "The remote has commits you do not have. Fetch and pull before pushing. Helix does not force-push.";
   }
   return null;
 }

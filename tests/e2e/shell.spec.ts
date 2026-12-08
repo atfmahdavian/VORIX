@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.describe("desktop shell foundation", () => {
   test("renders branded welcome shell", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("GitManager").first()).toBeVisible();
+    await expect(page.getByText("Helix").first()).toBeVisible();
     await expect(
       page.getByText(/Local Git workspaces for serious repository work/i),
     ).toBeVisible();

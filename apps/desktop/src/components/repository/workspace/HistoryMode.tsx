@@ -1,6 +1,10 @@
-import type { FileDiff } from "@gitmanager/shared-types";
+import type { FileDiff, GitIdentity } from "@gitmanager/shared-types";
 import { Button, EmptyState, Input, LoadingState } from "@gitmanager/ui";
 import { DiffViewer } from "@/components/repository/DiffViewer";
+import {
+  GitProfileAvatar,
+  GitProfileCard,
+} from "@/components/repository/GitProfileCard";
 import { nativeApi } from "@/services/native";
 
 type CommitRow = Awaited<
@@ -22,6 +26,8 @@ export interface HistoryModeProps {
   onLoadMore: () => void;
   hasMore: boolean;
   loadingMore?: boolean;
+  identity?: GitIdentity | null;
+  identityLoading?: boolean;
 }
 
 function formatCommitDate(value: string): string {
@@ -50,11 +56,18 @@ export function HistoryMode({
   onLoadMore,
   hasMore,
   loadingMore = false,
+  identity = null,
+  identityLoading = false,
 }: HistoryModeProps) {
   return (
     <section className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
       <div className="forge-pane flex min-h-48 flex-col overflow-hidden lg:min-h-0">
-        <div className="shrink-0 border-b border-[var(--color-border)] p-2">
+        <div className="shrink-0 space-y-2 border-b border-[var(--color-border)] p-2">
+          <GitProfileCard
+            identity={identity}
+            loading={identityLoading}
+            compact
+          />
           <Input
             placeholder="Search commits…"
             value={search}
@@ -90,19 +103,28 @@ export function HistoryMode({
                     }`}
                     onClick={() => onSelectCommit(commit.hash)}
                   >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className="min-w-0 truncate text-[13px] font-medium text-[var(--color-text)]">
-                        {commit.subject}
-                      </p>
-                      <span className="shrink-0 forge-mono text-[10px] text-[var(--color-text-subtle)]">
-                        {commit.shortHash}
-                      </span>
+                    <div className="flex items-start gap-2">
+                      <GitProfileAvatar
+                        name={commit.authorName}
+                        email={commit.authorEmail}
+                        size="sm"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="min-w-0 truncate text-[13px] font-medium text-[var(--color-text)]">
+                            {commit.subject}
+                          </p>
+                          <span className="shrink-0 forge-mono text-[10px] text-[var(--color-text-subtle)]">
+                            {commit.shortHash}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-[var(--color-text-muted)]">
+                          {commit.authorName}
+                          <span className="text-[var(--color-text-subtle)]"> · </span>
+                          {formatCommitDate(commit.authoredAt)}
+                        </p>
+                      </div>
                     </div>
-                    <p className="mt-0.5 truncate text-[11px] text-[var(--color-text-muted)]">
-                      {commit.authorName}
-                      <span className="text-[var(--color-text-subtle)]"> · </span>
-                      {formatCommitDate(commit.authoredAt)}
-                    </p>
                   </button>
                 </li>
               );

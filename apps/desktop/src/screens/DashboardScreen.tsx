@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, EmptyState, LoadingState } from "@gitmanager/ui";
+import { branding } from "@gitmanager/design-tokens";
+import { Button, EmptyState, LoadingState, cn } from "@gitmanager/ui";
 import type { Repository } from "@gitmanager/shared-types";
 import {
   queryKeys,
@@ -23,12 +24,17 @@ function FavoriteToggle({
 }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Button
-      size="sm"
-      variant="ghost"
-      loading={busy}
+    <button
+      type="button"
+      className={cn(
+        "flex size-7 items-center justify-center rounded-[var(--radius-sm)] text-sm transition-colors",
+        favorited
+          ? "text-[var(--color-warning)]"
+          : "text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]",
+      )}
       aria-pressed={favorited}
       title={favorited ? "Remove from favorites" : "Add to favorites"}
+      disabled={busy}
       onClick={(event) => {
         event.stopPropagation();
         event.preventDefault();
@@ -40,7 +46,41 @@ function FavoriteToggle({
       }}
     >
       {favorited ? "★" : "☆"}
-    </Button>
+    </button>
+  );
+}
+
+function RepoListItem({
+  repo,
+  favorited,
+  onOpen,
+  onToggleFavorite,
+}: {
+  repo: Repository;
+  favorited: boolean;
+  onOpen: () => void;
+  onToggleFavorite: () => void;
+}) {
+  return (
+    <li className="group flex items-stretch rounded-[var(--radius-md)] transition-colors hover:bg-[var(--color-bg-subtle)]">
+      <FavoriteToggle
+        repositoryId={repo.id}
+        favorited={favorited}
+        onToggled={onToggleFavorite}
+      />
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-2.5 text-left"
+        onClick={onOpen}
+      >
+        <span className="truncate text-sm font-medium text-[var(--color-text)]">
+          {repo.name}
+        </span>
+        <span className="truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
+          {repo.path}
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -86,127 +126,158 @@ export function DashboardScreen() {
 
   if (!workspacesQuery.data || workspacesQuery.data.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center px-6">
-        <EmptyState
-          title="No workspace yet"
-          description="Create a workspace to start registering local repositories."
-          action={<Button onClick={() => setView("welcome")}>Set up workspace</Button>}
-        />
+      <div className="flex h-full items-center justify-center px-8">
+        <div className="w-full max-w-md">
+          <p className="text-lg font-semibold tracking-tight text-[var(--color-text)]">
+            {branding.displayName}
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">
+            Create a workspace to organize the repositories you work in every day.
+          </p>
+          <Button className="mt-5" onClick={() => setView("welcome")}>
+            Set up workspace
+          </Button>
+        </div>
       </div>
     );
   }
 
+  const repos = repositoriesQuery.data ?? [];
+  const recent = (recentQuery.data ?? [])
+    .map((entry) => entry.repository)
+    .filter((repo): repo is Repository => Boolean(repo));
+  const favorites = (favoritesQuery.data ?? [])
+    .map((entry) => entry.repository)
+    .filter((repo): repo is Repository => Boolean(repo));
+
   return (
     <div className="flex h-full flex-col overflow-auto forge-scroll">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
-        <div className="min-w-0">
-          <h1 className="truncate text-sm font-semibold text-[var(--color-text)]">
-            {activeWorkspace?.name ?? "Repositories"}
-          </h1>
-          <p className="truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
-            {activeWorkspace?.rootPath}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Button size="sm" variant="secondary" onClick={() => setView("welcome")}>
-            Add workspace
-          </Button>
-          <Button size="sm" onClick={() => openAddRepository("register")}>
-            Add Repository
-          </Button>
+      <header className="shrink-0 border-b border-[var(--color-border)] px-6 py-4">
+        <div className="mx-auto flex w-full max-w-4xl flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+              Workspace
+            </p>
+            <h1 className="mt-1 truncate text-lg font-semibold tracking-tight text-[var(--color-text)]">
+              {activeWorkspace?.name ?? "Home"}
+            </h1>
+            {activeWorkspace?.rootPath ? (
+              <p className="mt-1 truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
+                {activeWorkspace.rootPath}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setView("welcome")}>
+              New workspace
+            </Button>
+            <Button size="sm" onClick={() => openAddRepository("register")}>
+              Add repository
+            </Button>
+          </div>
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-5">
+      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-6">
         {repositoriesQuery.isLoading ? (
           <LoadingState label="Loading repositories…" />
-        ) : !repositoriesQuery.data?.length ? (
-          <EmptyState
-            title="No repositories in this workspace"
-            description="Open an existing Git repository, clone one, initialize a new one, or discover nearby repos."
-            action={
-              <Button onClick={() => openAddRepository("register")}>Add Repository</Button>
-            }
-          />
-        ) : null}
+        ) : repos.length === 0 ? (
+          <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-6 py-8 shadow-[var(--shadow-sm)]">
+            <p className="text-base font-semibold text-[var(--color-text)]">
+              Add your first repository
+            </p>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-[var(--color-text-muted)]">
+              Bring in a local Git project, clone from a remote, initialize a new one, or
+              scan a folder for nearby repositories.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button onClick={() => openAddRepository("register")}>Open existing</Button>
+              <Button variant="secondary" onClick={() => openAddRepository("clone")}>
+                Clone
+              </Button>
+              <Button variant="secondary" onClick={() => openAddRepository("init")}>
+                Initialize
+              </Button>
+              <Button variant="ghost" onClick={() => openAddRepository("discover")}>
+                Discover
+              </Button>
+            </div>
+          </section>
+        ) : (
+          <>
+            <section className="grid gap-3 sm:grid-cols-3">
+              <StatCard label="Repositories" value={String(repos.length)} />
+              <StatCard label="Recent" value={String(recent.length)} />
+              <StatCard label="Favorites" value={String(favorites.length)} />
+            </section>
 
-        {repositoriesQuery.data?.length ? (
-        <div className="grid gap-8 md:grid-cols-2">
-          <section>
-            <h2 className="mb-2 text-xs font-medium text-[var(--color-text-subtle)]">
-              Recent
-            </h2>
-            {(recentQuery.data ?? []).length === 0 ? (
-              <EmptyState compact title="No recent repositories" />
-            ) : (
-              <ul className="divide-y divide-[var(--color-border)]">
-                {(recentQuery.data ?? []).map((entry) => {
-                  const repo = entry.repository;
-                  if (!repo) return null;
-                  return (
-                    <li key={entry.repositoryId} className="flex items-stretch">
-                      <div className="flex items-center pl-1">
-                        <FavoriteToggle
-                          repositoryId={entry.repositoryId}
-                          favorited={favoriteIds.has(entry.repositoryId)}
-                          onToggled={invalidateFavorites}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-2 text-left hover:bg-[var(--color-bg-subtle)]"
-                        onClick={() => void openRepositoryRow(repo)}
-                      >
-                        <span className="text-sm">{repo.name}</span>
-                        <span className="truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
-                          {repo.path}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-          <section>
-            <h2 className="mb-2 text-xs font-medium text-[var(--color-text-subtle)]">
-              Favorites
-            </h2>
-            {(favoritesQuery.data ?? []).length === 0 ? (
-              <EmptyState compact title="No favorites yet" />
-            ) : (
-              <ul className="divide-y divide-[var(--color-border)]">
-                {(favoritesQuery.data ?? []).map((entry) => {
-                  const repo = entry.repository;
-                  if (!repo) return null;
-                  return (
-                    <li key={entry.repositoryId} className="flex items-stretch">
-                      <div className="flex items-center pl-1">
-                        <FavoriteToggle
-                          repositoryId={entry.repositoryId}
-                          favorited
-                          onToggled={invalidateFavorites}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-2 text-left hover:bg-[var(--color-bg-subtle)]"
-                        onClick={() => void openRepositoryRow(repo)}
-                      >
-                        <span className="text-sm">{repo.name}</span>
-                        <span className="truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
-                          {repo.path}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        </div>
-        ) : null}
+            <div className="grid gap-8 lg:grid-cols-2">
+              <section>
+                <div className="mb-3 flex items-baseline justify-between gap-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+                    Recent
+                  </h2>
+                </div>
+                {recent.length === 0 ? (
+                  <EmptyState compact title="No recent repositories" />
+                ) : (
+                  <ul className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-1.5 shadow-[var(--shadow-sm)]">
+                    {recent.map((repo) => (
+                      <RepoListItem
+                        key={repo.id}
+                        repo={repo}
+                        favorited={favoriteIds.has(repo.id)}
+                        onOpen={() => void openRepositoryRow(repo)}
+                        onToggleFavorite={invalidateFavorites}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section>
+                <div className="mb-3 flex items-baseline justify-between gap-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+                    Favorites
+                  </h2>
+                </div>
+                {favorites.length === 0 ? (
+                  <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] px-4 py-6">
+                    <p className="text-xs text-[var(--color-text-subtle)]">
+                      Star repositories from Recent to pin them here.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-1.5 shadow-[var(--shadow-sm)]">
+                    {favorites.map((repo) => (
+                      <RepoListItem
+                        key={repo.id}
+                        repo={repo}
+                        favorited
+                        onOpen={() => void openRepositoryRow(repo)}
+                        onToggleFavorite={invalidateFavorites}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+          </>
+        )}
       </div>
+    </div>
+  );
+}
+
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-4 py-3 shadow-[var(--shadow-sm)]">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+        {label}
+      </p>
+      <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--color-text)]">
+        {value}
+      </p>
     </div>
   );
 }
