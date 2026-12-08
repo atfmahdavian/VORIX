@@ -1,18 +1,21 @@
 import { useEffect, useState } from "react";
 import { Button, Input, LoadingState, Tabs } from "@gitmanager/ui";
 import type { ThemePreference } from "@gitmanager/shared-types";
+import { branding } from "@gitmanager/design-tokens";
 import {
   useDiagnosticsQuery,
   useGitQuery,
   useSettingsQuery,
   useUpdateSettingsMutation,
 } from "@/hooks/queries";
+import { useUiStore } from "@/stores/ui-store";
 
 export function SettingsScreen() {
   const settingsQuery = useSettingsQuery();
   const gitQuery = useGitQuery();
   const diagnosticsQuery = useDiagnosticsQuery(true);
   const updateSettings = useUpdateSettingsMutation();
+  const setView = useUiStore((s) => s.setView);
 
   const [theme, setTheme] = useState<ThemePreference>("system");
   const [gitPath, setGitPath] = useState("");
@@ -39,30 +42,26 @@ export function SettingsScreen() {
     });
     await gitQuery.refetch();
     await diagnosticsQuery.refetch();
-    setSavedMessage("Preferences saved.");
+    setSavedMessage("Saved.");
   };
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8 px-8 py-8">
-      <header className="animate-in-slide">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text-subtle)]">
-          Settings
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-          Preferences & diagnostics
-        </h1>
-        <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-          Theme, Git executable configuration, and local environment details. Credentials
-          are never stored in plain text.
-        </p>
+    <div className="flex h-full flex-col overflow-auto forge-scroll">
+      <header className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-3">
+        <div>
+          <h1 className="text-sm font-semibold">Settings</h1>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Appearance, Git executable, and local diagnostics.
+          </p>
+        </div>
+        <Button size="sm" variant="secondary" onClick={() => setView("dashboard")}>
+          Home
+        </Button>
       </header>
 
-      <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-5 animate-in-fade">
-        <h2 className="text-sm font-semibold">Theme</h2>
-        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-          Choose light, dark, or follow the operating system.
-        </p>
-        <div className="mt-4">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-4">
+        <section className="space-y-3">
+          <h2 className="text-xs font-medium text-[var(--color-text-subtle)]">Appearance</h2>
           <Tabs
             value={theme}
             onChange={(id) => setTheme(id as ThemePreference)}
@@ -72,78 +71,48 @@ export function SettingsScreen() {
               { id: "dark", label: "Dark" },
             ]}
           />
-        </div>
-      </section>
+        </section>
 
-      <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-5">
-        <h2 className="text-sm font-semibold">Git executable</h2>
-        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-          Leave empty to resolve `git` from PATH. Provide an absolute path to override.
-        </p>
-        <div className="mt-4 space-y-3">
+        <section className="space-y-3">
+          <h2 className="text-xs font-medium text-[var(--color-text-subtle)]">
+            Git executable
+          </h2>
           <Input
-            label="Executable path"
-            placeholder="/usr/bin/git"
+            label="Path override"
+            placeholder="Leave empty to use PATH"
             value={gitPath}
             onChange={(event) => setGitPath(event.target.value)}
+            hint="Credentials stay in the OS Git credential helper / SSH agent."
           />
-          {gitQuery.isFetching ? (
-            <LoadingState label="Re-detecting Git…" />
-          ) : gitQuery.data?.installed ? (
-            <div className="rounded-[var(--radius-md)] bg-[var(--color-success-muted)] px-3 py-2 text-sm text-[var(--color-success)]">
-              Detected: {gitQuery.data.version} at{" "}
-              <span className="font-mono text-xs">{gitQuery.data.executablePath}</span>
-            </div>
+          {gitQuery.data?.installed ? (
+            <p className="forge-mono text-[11px] text-[var(--color-success)]">
+              {gitQuery.data.version} · {gitQuery.data.executablePath}
+            </p>
           ) : (
-            <div className="rounded-[var(--radius-md)] bg-[var(--color-danger-muted)] px-3 py-2 text-sm text-[var(--color-danger)]">
-              Git not found. Install Git or set a valid executable path.
-              {gitQuery.data?.error ? (
-                <span className="mt-1 block font-mono text-xs opacity-80">
-                  {gitQuery.data.error}
-                </span>
-              ) : null}
-            </div>
+            <p className="text-xs text-[var(--color-danger)]">Git not detected.</p>
           )}
-        </div>
-      </section>
+        </section>
 
-      <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-5">
-        <h2 className="text-sm font-semibold">Diagnostics</h2>
-        {diagnosticsQuery.isLoading ? (
-          <LoadingState className="mt-3" />
-        ) : diagnosticsQuery.data ? (
-          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-[var(--color-text-subtle)]">App version</dt>
-              <dd className="font-mono text-xs">{diagnosticsQuery.data.appVersion}</dd>
-            </div>
-            <div>
-              <dt className="text-[var(--color-text-subtle)]">Platform</dt>
-              <dd className="font-mono text-xs">
-                {diagnosticsQuery.data.platform}/{diagnosticsQuery.data.arch}
-              </dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-[var(--color-text-subtle)]">Database path</dt>
-              <dd className="break-all font-mono text-xs">
-                {diagnosticsQuery.data.databasePath}
-              </dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="mt-3 text-sm text-[var(--color-text-muted)]">
-            Diagnostics unavailable.
+        <section className="space-y-2">
+          <h2 className="text-xs font-medium text-[var(--color-text-subtle)]">About</h2>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            {branding.displayName} · {branding.appIdentifier}
           </p>
-        )}
-      </section>
+          {diagnosticsQuery.data ? (
+            <pre className="overflow-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] p-3 forge-mono text-[11px] text-[var(--color-text-muted)]">
+              {JSON.stringify(diagnosticsQuery.data, null, 2)}
+            </pre>
+          ) : null}
+        </section>
 
-      <div className="flex items-center gap-3">
-        <Button onClick={() => void save()} loading={updateSettings.isPending}>
-          Save preferences
-        </Button>
-        {savedMessage ? (
-          <span className="text-sm text-[var(--color-success)]">{savedMessage}</span>
-        ) : null}
+        <div className="flex items-center gap-2">
+          <Button onClick={() => void save()} loading={updateSettings.isPending}>
+            Save
+          </Button>
+          {savedMessage ? (
+            <span className="text-xs text-[var(--color-success)]">{savedMessage}</span>
+          ) : null}
+        </div>
       </div>
     </div>
   );

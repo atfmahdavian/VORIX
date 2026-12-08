@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { branding } from "@gitmanager/design-tokens";
-import { Button, EmptyState, LoadingState } from "@gitmanager/ui";
+import { Button, LoadingState } from "@gitmanager/ui";
 import {
   queryKeys,
   useGitQuery,
@@ -18,6 +18,7 @@ export function WelcomeScreen() {
   const workspacesQuery = useWorkspacesQuery();
   const setView = useUiStore((s) => s.setView);
   const setActiveWorkspaceId = useUiStore((s) => s.setActiveWorkspaceId);
+  const openAddRepository = useUiStore((s) => s.openAddRepository);
   const queryClient = useQueryClient();
 
   const [busy, setBusy] = useState(false);
@@ -57,6 +58,7 @@ export function WelcomeScreen() {
       await queryClient.invalidateQueries({ queryKey: queryKeys.settings });
       setActiveWorkspaceId(workspace.id);
       setView("dashboard");
+      openAddRepository("register");
     } catch (err) {
       setError(
         err instanceof InvokeError
@@ -82,97 +84,74 @@ export function WelcomeScreen() {
     }
   };
 
+  const hasWorkspace = (workspacesQuery.data?.length ?? 0) > 0;
+
   return (
-    <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center gap-8 px-8 py-12">
-      <div className="animate-in-slide">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-accent)]">
+    <div className="mx-auto flex min-h-full max-w-lg flex-col justify-center gap-6 px-6 py-10">
+      <div>
+        <p className="text-sm font-semibold text-[var(--color-text)]">
           {branding.displayName}
         </p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight text-[var(--color-text)]">
-          A Git workspace built for scale
-        </h1>
-        <p className="mt-3 max-w-2xl text-base leading-relaxed text-[var(--color-text-muted)]">
-          {branding.description} This first phase establishes the desktop shell, local
-          persistence, and safe Git detection — without fake data.
-        </p>
+        <p className="mt-2 text-sm text-[var(--color-text-muted)]">{branding.tagline}</p>
       </div>
 
-      <section className="grid gap-4 animate-in-fade md:grid-cols-2">
-        <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-5">
-          <h2 className="text-sm font-semibold text-[var(--color-text)]">
-            Git detection
-          </h2>
-          {gitQuery.isLoading ? (
-            <LoadingState className="mt-4" label="Detecting Git…" />
-          ) : gitQuery.data?.installed ? (
-            <div className="mt-3 space-y-1 text-sm text-[var(--color-text-muted)]">
-              <p className="text-[var(--color-success)]">Git is installed.</p>
-              <p className="font-mono text-xs">{gitQuery.data.version}</p>
-              <p className="font-mono text-xs break-all">
-                {gitQuery.data.executablePath}
-              </p>
-            </div>
-          ) : (
-            <EmptyState
-              className="mt-3"
-              title="Git not installed"
-              description="Install Git and ensure it is on your PATH, or set a custom executable path in Settings."
-            />
-          )}
-        </div>
-
-        <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-5">
-          <h2 className="text-sm font-semibold text-[var(--color-text)]">
-            Add a workspace directory
-          </h2>
-          <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-            Choose a local folder that will own repository groups. You can add or clone
-            repositories into it afterward.
+      <section className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4">
+        <h2 className="text-xs font-medium text-[var(--color-text-subtle)]">Git</h2>
+        {gitQuery.isLoading ? (
+          <LoadingState label="Detecting Git…" />
+        ) : gitQuery.data?.installed ? (
+          <p className="forge-mono text-xs text-[var(--color-success)]">
+            {gitQuery.data.version} · {gitQuery.data.executablePath}
           </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={selectDirectory} loading={busy} variant="secondary">
-              Select directory
-            </Button>
-            <Button
-              onClick={createWorkspace}
-              disabled={!selectedPath || busy}
-              loading={busy && Boolean(selectedPath)}
-            >
-              Create workspace
-            </Button>
-          </div>
-          {selectedPath ? (
-            <p className="mt-3 break-all font-mono text-xs text-[var(--color-text-subtle)]">
-              {selectedPath}
-            </p>
-          ) : null}
-        </div>
+        ) : (
+          <p className="text-xs text-[var(--color-danger)]">
+            Git not found. Install Git or set a path in Settings.
+          </p>
+        )}
       </section>
 
-      <section className="rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-bg-subtle)]/50 p-5">
-        <h2 className="text-sm font-semibold">How repositories get in</h2>
-        <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-[var(--color-text-muted)]">
-          <li>Select an existing local Git repository from the dashboard.</li>
-          <li>Clone from a remote (Phase 2) into the workspace directory.</li>
-          <li>Discover repositories under a workspace root (Phase 2).</li>
-        </ul>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {(settingsQuery.data?.onboardingCompleted ||
-            (workspacesQuery.data && workspacesQuery.data.length > 0)) && (
-            <Button variant="secondary" onClick={continueToDashboard} loading={busy}>
-              Continue to dashboard
-            </Button>
-          )}
-          <Button variant="ghost" onClick={() => setView("settings")}>
-            Open settings
+      <section className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4">
+        <h2 className="text-xs font-medium text-[var(--color-text-subtle)]">
+          Workspace
+        </h2>
+        <p className="text-xs text-[var(--color-text-muted)]">
+          Choose a root folder for this workspace, then add repositories.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" loading={busy} onClick={() => void selectDirectory()}>
+            Choose folder
+          </Button>
+          <Button
+            loading={busy}
+            disabled={!selectedPath}
+            onClick={() => void createWorkspace()}
+          >
+            Create workspace
           </Button>
         </div>
-        {error ? (
-          <p className="mt-3 text-sm text-[var(--color-danger)]" role="alert">
-            {error}
+        {selectedPath ? (
+          <p className="truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
+            {selectedPath}
           </p>
         ) : null}
       </section>
+
+      {error ? (
+        <p className="text-xs text-[var(--color-danger)]" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2">
+        {hasWorkspace || settingsQuery.data?.onboardingCompleted ? (
+          <Button variant="secondary" loading={busy} onClick={() => void continueToDashboard()}>
+            Continue to home
+          </Button>
+        ) : null}
+        <Button variant="ghost" onClick={() => setView("settings")}>
+          Settings
+        </Button>
+      </div>
     </div>
   );
 }

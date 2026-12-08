@@ -1,20 +1,18 @@
+import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { branding } from "@gitmanager/design-tokens";
-import { Button, LoadingState, cn } from "@gitmanager/ui";
+import { Button, Dropdown, EmptyState, Input, LoadingState, cn } from "@gitmanager/ui";
 import {
-  useFavoriteRepositoriesQuery,
+  queryKeys,
+  useRepositoriesQuery,
   useRepositoryStatusQuery,
-  useUpdateSettingsMutation,
   useSettingsQuery,
+  useUpdateSettingsMutation,
   useWorkspacesQuery,
 } from "@/hooks/queries";
+import { isWorkingTreeClean } from "@/lib/repository-status";
+import { nativeApi } from "@/services/native";
 import { useUiStore, type AppView } from "@/stores/ui-store";
-
-const navItems: { id: AppView; label: string }[] = [
-  { id: "dashboard", label: "Dashboard" },
-  { id: "repository", label: "Repository" },
-  { id: "welcome", label: "Onboarding" },
-  { id: "settings", label: "Settings" },
-];
 
 export function Sidebar() {
   const currentView = useUiStore((s) => s.currentView);
@@ -23,14 +21,41 @@ export function Sidebar() {
   const activeRepositoryId = useUiStore((s) => s.activeRepositoryId);
   const setActiveWorkspaceId = useUiStore((s) => s.setActiveWorkspaceId);
   const openRepository = useUiStore((s) => s.openRepository);
+  const openAddRepository = useUiStore((s) => s.openAddRepository);
 
   const settingsQuery = useSettingsQuery();
   const workspacesQuery = useWorkspacesQuery();
-  const favoritesQuery = useFavoriteRepositoriesQuery();
+  const workspaceId = activeWorkspaceId ?? workspacesQuery.data?.[0]?.id ?? null;
+  const repositoriesQuery = useRepositoriesQuery(workspaceId);
   const statusQuery = useRepositoryStatusQuery(activeRepositoryId);
   const updateSettings = useUpdateSettingsMutation();
+  const queryClient = useQueryClient();
 
+  const [filter, setFilter] = useState("");
+  const [unregisterId, setUnregisterId] = useState<string | null>(null);
   const collapsed = settingsQuery.data?.sidebarCollapsed ?? false;
+
+  const repositories = useMemo(() => {
+    const list = repositoriesQuery.data ?? [];
+    const q = filter.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (repo) =>
+        repo.name.toLowerCase().includes(q) || repo.path.toLowerCase().includes(q),
+    );
+  }, [repositoriesQuery.data, filter]);
+
+  const unregister = async (repositoryId: string) => {
+    await nativeApi.unregisterRepository(repositoryId);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.repositories(workspaceId) });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.recent });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.favorites });
+    if (activeRepositoryId === repositoryId) {
+      useUiStore.getState().setActiveRepositoryId(null);
+      setView("dashboard");
+    }
+    setUnregisterId(null);
+  };
 
   return (
     <aside
@@ -39,18 +64,21 @@ export function Sidebar() {
         collapsed ? "w-[var(--sidebar-collapsed-width)]" : "w-[var(--sidebar-width)]",
       )}
     >
-      <div className="flex items-center justify-between border-b border-[var(--color-border)] px-3 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] px-2.5 py-2">
         {!collapsed ? (
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-              Workspace
+          <div className="min-w-0">
+            <p className="truncate text-xs font-medium text-[var(--color-text)]">
+              {workspacesQuery.data?.find((w) => w.id === workspaceId)?.name ??
+                branding.displayName}
             </p>
-            <p className="mt-0.5 text-sm font-medium text-[var(--color-text)]">
-              {branding.displayName}
+            <p className="truncate text-[10px] text-[var(--color-text-subtle)]">
+              Workspace
             </p>
           </div>
         ) : (
-          <span className="mx-auto font-mono text-xs text-[var(--color-accent)]">Fg</span>
+          <span className="mx-auto font-mono text-[10px] text-[var(--color-accent)]">
+            Fg
+          </span>
         )}
         <Button
           variant="ghost"
@@ -62,8 +90,61 @@ export function Sidebar() {
         </Button>
       </div>
 
-      <nav className="flex flex-col gap-1 p-2" aria-label="Primary">
-        {navItems.map((item) => {
+      {!collapsed ? (
+        <div className="space-y-2 border-b border-[var(--color-border)] p-2.5">
+          <div className="flex gap-1.5">
+            <Button
+              className="flex-1"
+              size="sm"
+              variant="secondary"
+              onClick={() => openAddRepository("register")}
+            >
+              Add Repository
+            </Button>
+            <Dropdown
+              label="More"
+              items={[
+                {
+                  id: "register",
+                  label: "Open existing",
+                  onSelect: () => openAddRepository("register"),
+                },
+                {
+                  id: "clone",
+                  label: "Clone",
+                  onSelect: () => openAddRepository("clone"),
+                },
+                {
+                  id: "init",
+                  label: "Initialize",
+                  onSelect: () => openAddRepository("init"),
+                },
+                {
+                  id: "discover",
+                  label: "Discover",
+                  onSelect: () => openAddRepository("discover"),
+                },
+              ]}
+            />
+          </div>
+          <Input
+            aria-label="Filter repositories"
+            placeholder="Filter repositories…"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            className="h-8"
+          />
+        </div>
+      ) : null}
+
+      <nav className="flex flex-col gap-0.5 p-1.5" aria-label="Primary">
+        {(
+          [
+            { id: "dashboard" as AppView, label: "Home" },
+            { id: "repository" as AppView, label: "Working copy" },
+            { id: "settings" as AppView, label: "Settings" },
+          ] as const
+        ).map((item) => {
           const disabled = item.id === "repository" && !activeRepositoryId;
           return (
             <button
@@ -71,12 +152,12 @@ export function Sidebar() {
               type="button"
               disabled={disabled}
               className={cn(
-                "rounded-[var(--radius-md)] px-3 py-2 text-left text-sm transition-colors",
+                "rounded-[var(--radius-sm)] px-2.5 py-1.5 text-left text-xs transition-colors",
                 currentView === item.id
                   ? "bg-[var(--color-accent-muted)] text-[var(--color-accent)]"
                   : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]",
-                collapsed && "px-2 text-center",
-                disabled && "cursor-not-allowed opacity-50 hover:bg-transparent",
+                collapsed && "px-1 text-center",
+                disabled && "cursor-not-allowed opacity-40 hover:bg-transparent",
               )}
               onClick={() => {
                 if (disabled) return;
@@ -90,92 +171,143 @@ export function Sidebar() {
       </nav>
 
       {!collapsed ? (
-        <div className="min-h-0 flex-1 overflow-auto px-3 pb-3">
-          <section className="mt-3">
-            <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-              Workspaces
-            </h2>
-            {workspacesQuery.isLoading ? (
-              <LoadingState label="Loading workspaces…" />
-            ) : workspacesQuery.data && workspacesQuery.data.length > 0 ? (
-              <ul className="space-y-1">
-                {workspacesQuery.data.map((workspace) => {
-                  const active = workspace.id === activeWorkspaceId;
-                  return (
-                    <li key={workspace.id}>
-                      <button
-                        type="button"
-                        className={cn(
-                          "w-full rounded-[var(--radius-md)] px-2.5 py-2 text-left text-sm transition-colors",
-                          active
-                            ? "bg-[var(--color-bg-elevated)] text-[var(--color-text)] shadow-[var(--shadow-sm)]"
-                            : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)]",
-                        )}
-                        onClick={() => {
-                          setActiveWorkspaceId(workspace.id);
-                          setView("dashboard");
-                        }}
-                      >
-                        <span className="block truncate font-medium">
-                          {workspace.name}
-                        </span>
-                        <span className="mt-0.5 block truncate font-mono text-[11px] text-[var(--color-text-subtle)]">
-                          {workspace.rootPath}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="text-xs text-[var(--color-text-subtle)]">
-                No workspaces yet. Start from Onboarding.
+        <div className="min-h-0 flex-1 overflow-auto forge-scroll px-1.5 pb-2">
+          {workspacesQuery.data && workspacesQuery.data.length > 1 ? (
+            <section className="mb-2 mt-1">
+              <p className="px-2 pb-1 text-[10px] font-medium text-[var(--color-text-subtle)]">
+                Workspaces
               </p>
-            )}
-          </section>
-
-          {activeRepositoryId ? (
-            <section className="mt-5">
-              <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-                Active repository
-              </h2>
-              <button
-                type="button"
-                className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-2.5 py-2 text-left text-sm hover:bg-[var(--color-bg-subtle)]"
-                onClick={() => setView("repository")}
-              >
-                <span className="block truncate font-medium font-mono text-xs">
-                  {statusQuery.data?.branch.head ??
-                    (statusQuery.data?.branch.detached ? "(detached)" : activeRepositoryId)}
-                </span>
-              </button>
-            </section>
-          ) : null}
-
-          <section className="mt-5">
-            <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-              Favorites
-            </h2>
-            {favoritesQuery.data && favoritesQuery.data.length > 0 ? (
-              <ul className="space-y-1">
-                {favoritesQuery.data.map((favorite) => (
-                  <li key={favorite.repositoryId}>
+              <ul className="space-y-0.5">
+                {workspacesQuery.data.map((workspace) => (
+                  <li key={workspace.id}>
                     <button
                       type="button"
-                      className="w-full truncate rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)]"
-                      onClick={() => openRepository(favorite.repositoryId)}
+                      className={cn(
+                        "w-full truncate rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs",
+                        workspace.id === workspaceId
+                          ? "bg-[var(--color-bg-elevated)] text-[var(--color-text)]"
+                          : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)]",
+                      )}
+                      onClick={() => {
+                        setActiveWorkspaceId(workspace.id);
+                        setView("dashboard");
+                      }}
                     >
-                      {favorite.repository?.name ?? favorite.repositoryId}
+                      {workspace.name}
                     </button>
                   </li>
                 ))}
               </ul>
+            </section>
+          ) : null}
+
+          <section className="mt-1">
+            <p className="px-2 pb-1 text-[10px] font-medium text-[var(--color-text-subtle)]">
+              Repositories
+            </p>
+            {repositoriesQuery.isLoading ? (
+              <LoadingState label="Loading…" />
+            ) : repositories.length === 0 ? (
+              <EmptyState
+                compact
+                title={filter ? "No matches" : "No repositories"}
+                description={
+                  filter
+                    ? "Try a different filter."
+                    : "Use Add Repository to open, clone, init, or discover."
+                }
+              />
             ) : (
-              <p className="text-xs text-[var(--color-text-subtle)]">
-                Star repositories from the dashboard.
-              </p>
+              <ul className="space-y-0.5">
+                {repositories.map((repo) => {
+                  const active = repo.id === activeRepositoryId;
+                  const status =
+                    active && statusQuery.data
+                      ? {
+                          branch: statusQuery.data.branch.head,
+                          dirty: !isWorkingTreeClean(statusQuery.data),
+                          ahead: statusQuery.data.branch.ahead,
+                          behind: statusQuery.data.branch.behind,
+                        }
+                      : null;
+                  return (
+                    <li key={repo.id} className="group relative">
+                      <button
+                        type="button"
+                        className={cn(
+                          "w-full rounded-[var(--radius-sm)] px-2 py-1.5 text-left transition-colors",
+                          active
+                            ? "bg-[var(--color-bg-elevated)]"
+                            : "hover:bg-[var(--color-bg-subtle)]",
+                        )}
+                        onClick={() => {
+                          void nativeApi.markRepositoryOpened(repo.id);
+                          openRepository(repo.id);
+                        }}
+                      >
+                        <span className="block truncate text-xs font-medium text-[var(--color-text)]">
+                          {repo.name}
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-1.5 truncate forge-mono text-[10px] text-[var(--color-text-subtle)]">
+                          {status?.branch ? (
+                            <span>{status.branch}</span>
+                          ) : (
+                            <span className="truncate">{repo.path}</span>
+                          )}
+                          {status?.dirty ? (
+                            <span className="text-[var(--color-warning)]">●</span>
+                          ) : null}
+                          {status && (status.ahead > 0 || status.behind > 0) ? (
+                            <span>
+                              {status.ahead}↑ {status.behind}↓
+                            </span>
+                          ) : null}
+                        </span>
+                      </button>
+                      <div className="absolute right-1 top-1 opacity-0 group-hover:opacity-100">
+                        <Dropdown
+                          label="⋯"
+                          items={[
+                            {
+                              id: "open",
+                              label: "Open",
+                              onSelect: () => openRepository(repo.id),
+                            },
+                            {
+                              id: "unregister",
+                              label: "Remove from Forge",
+                              danger: true,
+                              onSelect: () => setUnregisterId(repo.id),
+                            },
+                          ]}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </section>
+        </div>
+      ) : null}
+
+      {unregisterId ? (
+        <div className="border-t border-[var(--color-border)] p-2.5">
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Remove from Forge only. Files on disk are not deleted.
+          </p>
+          <div className="mt-2 flex gap-1.5">
+            <Button size="sm" variant="secondary" onClick={() => setUnregisterId(null)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => void unregister(unregisterId)}
+            >
+              Remove
+            </Button>
+          </div>
         </div>
       ) : null}
     </aside>

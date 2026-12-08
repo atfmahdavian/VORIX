@@ -1,0 +1,129 @@
+import type { FileDiff } from "@gitmanager/shared-types";
+import { Button, EmptyState, Input, LoadingState } from "@gitmanager/ui";
+import { DiffViewer } from "@/components/repository/DiffViewer";
+import { nativeApi } from "@/services/native";
+
+type CommitRow = Awaited<
+  ReturnType<typeof nativeApi.listRepositoryCommits>
+>["commits"][number];
+
+export interface HistoryModeProps {
+  search: string;
+  onSearch: (value: string) => void;
+  loading: boolean;
+  commits: CommitRow[];
+  selectedCommit: string | null;
+  onSelectCommit: (hash: string) => void;
+  selectedPath: string | null;
+  onSelectPath: (path: string) => void;
+  commitFiles: { path: string; status: string }[] | undefined;
+  diff: FileDiff | undefined;
+  diffLoading: boolean;
+  onLoadMore: () => void;
+  hasMore: boolean;
+}
+
+export function HistoryMode({
+  search,
+  onSearch,
+  loading,
+  commits,
+  selectedCommit,
+  onSelectCommit,
+  selectedPath,
+  onSelectPath,
+  commitFiles,
+  diff,
+  diffLoading,
+  onLoadMore,
+  hasMore,
+}: HistoryModeProps) {
+  return (
+    <section className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+      <div className="forge-pane flex min-h-48 flex-col overflow-hidden lg:min-h-0">
+        <div className="shrink-0 border-b border-[var(--color-border)] p-2">
+          <Input
+            placeholder="Search commits…"
+            value={search}
+            onChange={(e) => onSearch(e.target.value)}
+          />
+        </div>
+        {loading ? (
+          <LoadingState className="p-4" label="Loading history…" />
+        ) : (
+          <ul className="forge-scroll min-h-0 flex-1 overflow-auto">
+            {commits.map((commit) => {
+              const active = selectedCommit === commit.hash;
+              return (
+                <li key={commit.hash}>
+                  <button
+                    type="button"
+                    className={`w-full border-b border-[var(--color-border)] px-2 py-2 text-left text-sm transition-colors ${
+                      active
+                        ? "bg-[var(--color-accent-muted)]"
+                        : "hover:bg-[var(--color-bg-subtle)]"
+                    }`}
+                    onClick={() => onSelectCommit(commit.hash)}
+                  >
+                    <p className="forge-mono text-[10px] text-[var(--color-text-subtle)]">
+                      {commit.shortHash}
+                    </p>
+                    <p className="truncate font-medium">{commit.subject}</p>
+                    <p className="text-[11px] text-[var(--color-text-subtle)]">
+                      {commit.authorName} · {commit.authoredAt}
+                    </p>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {hasMore ? (
+          <div className="shrink-0 border-t border-[var(--color-border)] p-2">
+            <Button variant="secondary" size="sm" onClick={() => void onLoadMore()}>
+              Load more
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="forge-pane flex min-h-64 flex-col overflow-hidden border-r-0 lg:min-h-0">
+        {selectedCommit ? (
+          <>
+            <div className="shrink-0 border-b border-[var(--color-border)] px-2 py-1.5 text-xs text-[var(--color-text-muted)]">
+              Files in commit
+            </div>
+            <ul className="forge-scroll max-h-40 shrink-0 overflow-auto border-b border-[var(--color-border)] lg:max-h-48">
+              {(commitFiles ?? []).map((file) => (
+                <li key={file.path}>
+                  <button
+                    type="button"
+                    className={`flex w-full gap-2 px-2 py-1 text-left forge-mono text-[11px] ${
+                      selectedPath === file.path
+                        ? "bg-[var(--color-accent-muted)] text-[var(--color-accent)]"
+                        : "hover:bg-[var(--color-bg-subtle)]"
+                    }`}
+                    onClick={() => onSelectPath(file.path)}
+                  >
+                    <span className="text-[var(--color-text-subtle)]">{file.status}</span>
+                    <span className="min-w-0 truncate">{file.path}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="min-h-0 flex-1">
+              <DiffViewer diff={diff} isLoading={diffLoading} error={null} />
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-6">
+            <EmptyState
+              title="Select a commit"
+              description="Pick a commit to inspect changed files and diffs."
+            />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

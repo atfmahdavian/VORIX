@@ -10,27 +10,38 @@ export interface DiffViewerProps {
 
 export function DiffViewer({ diff, isLoading, error, sideBySide }: DiffViewerProps) {
   if (isLoading) {
-    return <LoadingState label="Loading diff…" />;
+    return (
+      <div className="flex h-full min-h-[12rem] items-center justify-center">
+        <LoadingState label="Loading diff…" />
+      </div>
+    );
   }
   if (error) {
     return (
-      <p className="text-sm text-[var(--color-danger)]" role="alert">
-        {error}
-      </p>
+      <div className="flex h-full min-h-[12rem] items-center px-4">
+        <p className="text-sm text-[var(--color-danger)]" role="alert">
+          {error}
+        </p>
+      </div>
     );
   }
   if (!diff) {
     return (
-      <p className="text-sm text-[var(--color-text-subtle)]">
-        Select a file to preview changes.
-      </p>
+      <div className="flex h-full min-h-[12rem] items-center justify-center px-4">
+        <p className="text-sm text-[var(--color-text-subtle)]">
+          Select a file to preview changes.
+        </p>
+      </div>
     );
   }
   if (diff.isBinary) {
     return (
-      <p className="text-sm text-[var(--color-text-muted)]">
-        Binary file — diff preview is not available for <code>{diff.path}</code>.
-      </p>
+      <div className="flex h-full min-h-[12rem] items-center px-4">
+        <p className="text-sm text-[var(--color-text-muted)]">
+          Binary file — no text diff for{" "}
+          <span className="forge-mono text-xs">{diff.path}</span>.
+        </p>
+      </div>
     );
   }
 
@@ -40,9 +51,9 @@ export function DiffViewer({ diff, isLoading, error, sideBySide }: DiffViewerPro
     const deletions = diff.lines.filter((line) => line.kind === "delete");
     const additions = diff.lines.filter((line) => line.kind === "add");
     return (
-      <div className="flex flex-col gap-3">
-        {header}
-        <div className="grid gap-3 md:grid-cols-2">
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="shrink-0 px-3 py-2">{header}</div>
+        <div className="grid min-h-0 flex-1 grid-cols-2 gap-px overflow-hidden bg-[var(--color-border)]">
           <LineColumn title="Removed" lines={deletions} tone="delete" />
           <LineColumn title="Added" lines={additions} tone="add" />
         </div>
@@ -51,19 +62,19 @@ export function DiffViewer({ diff, isLoading, error, sideBySide }: DiffViewerPro
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {header}
-      <pre className="max-h-[32rem] overflow-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] p-3 font-mono text-[11px] leading-relaxed">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="shrink-0 px-3 py-2">{header}</div>
+      <pre className="forge-scroll min-h-0 flex-1 overflow-auto px-3 pb-3 forge-mono text-[11px] leading-relaxed">
         {diff.lines.map((line, index) => (
           <div
             key={`${line.kind}-${index}`}
             className={
               line.kind === "add"
-                ? "bg-[var(--color-success-muted)]/40"
+                ? "bg-[var(--color-diff-add-bg)]"
                 : line.kind === "delete"
-                  ? "bg-[var(--color-danger-muted)]/50"
+                  ? "bg-[var(--color-diff-del-bg)]"
                   : line.kind === "hunk"
-                    ? "text-[var(--color-accent)]"
+                    ? "text-[var(--color-diff-hunk)]"
                     : undefined
             }
           >
@@ -84,10 +95,12 @@ export function DiffViewer({ diff, isLoading, error, sideBySide }: DiffViewerPro
 function DiffHeader({ diff }: { diff: FileDiff }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-subtle)]">
-      <span className="font-mono">{diff.path}</span>
+      <span className="forge-mono">{diff.path}</span>
       <span>
         +{diff.additions} −{diff.deletions}
-        {diff.isTruncated ? " · truncated" : ""}
+        {diff.isTruncated ? (
+          <span className="text-[var(--color-warning)]"> · diff truncated</span>
+        ) : null}
       </span>
     </div>
   );
@@ -103,15 +116,15 @@ function LineColumn({
   tone: "add" | "delete";
 }) {
   return (
-    <div className="rounded-[var(--radius-md)] border border-[var(--color-border)]">
-      <p className="border-b border-[var(--color-border)] px-3 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">
+    <div className="flex min-h-0 flex-col bg-[var(--color-bg)]">
+      <p className="shrink-0 border-b border-[var(--color-border)] px-2 py-1 text-xs text-[var(--color-text-muted)]">
         {title}
       </p>
       <pre
-        className={`max-h-80 overflow-auto p-3 font-mono text-[11px] ${
+        className={`forge-scroll min-h-0 flex-1 overflow-auto p-2 forge-mono text-[11px] ${
           tone === "add"
-            ? "bg-[var(--color-success-muted)]/30"
-            : "bg-[var(--color-danger-muted)]/40"
+            ? "bg-[var(--color-diff-add-bg)]"
+            : "bg-[var(--color-diff-del-bg)]"
         }`}
       >
         {lines.length === 0 ? (

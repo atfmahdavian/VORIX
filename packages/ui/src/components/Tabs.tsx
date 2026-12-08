@@ -18,7 +18,7 @@ export function Tabs({ items, value, onChange, className }: TabsProps) {
       role="tablist"
       aria-orientation="horizontal"
       className={cn(
-        "inline-flex gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] p-1",
+        "inline-flex items-center gap-0.5 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)] p-0.5",
         className,
       )}
     >
@@ -31,9 +31,9 @@ export function Tabs({ items, value, onChange, className }: TabsProps) {
             role="tab"
             aria-selected={selected}
             className={cn(
-              "rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium transition-colors duration-[var(--motion-fast)]",
+              "rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium transition-colors duration-[var(--motion-fast)]",
               selected
-                ? "bg-[var(--color-bg-elevated)] text-[var(--color-text)] shadow-[var(--shadow-sm)]"
+                ? "bg-[var(--color-bg-elevated)] text-[var(--color-text)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
             )}
             onClick={() => onChange(item.id)}

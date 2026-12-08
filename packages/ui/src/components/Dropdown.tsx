@@ -12,6 +12,7 @@ export interface DropdownItem {
   id: string;
   label: string;
   disabled?: boolean;
+  danger?: boolean;
   onSelect: () => void;
 }
 
@@ -82,7 +83,12 @@ export function Dropdown({ label, items, className, trigger }: DropdownProps) {
                 type="button"
                 role="menuitem"
                 disabled={item.disabled}
-                className="flex w-full px-3 py-2 text-left text-sm text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)] disabled:opacity-40"
+                className={cn(
+                  "flex w-full px-3 py-1.5 text-left text-sm hover:bg-[var(--color-bg-subtle)] disabled:opacity-40",
+                  item.danger
+                    ? "text-[var(--color-danger)]"
+                    : "text-[var(--color-text)]",
+                )}
                 onClick={() => {
                   item.onSelect();
                   setOpen(false);

@@ -1,4 +1,5 @@
 import { useGitQuery, useRepositoryStatusQuery, useSettingsQuery } from "@/hooks/queries";
+import { isWorkingTreeClean } from "@/lib/repository-status";
 import { resolveTheme } from "@/lib/theme";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -12,32 +13,40 @@ export function StatusBar() {
   const branch =
     statusQuery.data?.branch.head ??
     (statusQuery.data?.branch.detached ? "(detached)" : null);
+  const clean = statusQuery.data ? isWorkingTreeClean(statusQuery.data) : null;
 
   return (
-    <footer className="flex h-[var(--statusbar-height)] shrink-0 items-center justify-between border-t border-[var(--color-border)] bg-[var(--color-statusbar)] px-3 font-mono text-[11px] text-[var(--color-text-subtle)]">
-      <div className="flex items-center gap-3">
+    <footer className="flex h-[var(--statusbar-height)] shrink-0 items-center justify-between border-t border-[var(--color-border)] bg-[var(--color-statusbar)] px-3 forge-mono text-[11px] text-[var(--color-text-subtle)]">
+      <div className="flex min-w-0 items-center gap-2.5 truncate">
         <span>
-          Git:{" "}
           {gitQuery.isLoading
-            ? "checking…"
+            ? "Git…"
             : gitQuery.data?.installed
-              ? (gitQuery.data.version ?? "installed")
-              : "not installed"}
+              ? (gitQuery.data.version ?? "Git")
+              : "Git missing"}
         </span>
-        <span className="text-[var(--color-border-strong)]">|</span>
-        <span>Theme: {theme}</span>
-        {activeRepositoryId ? (
+        <span aria-hidden>·</span>
+        <span>{theme}</span>
+        {activeRepositoryId && branch ? (
           <>
-            <span className="text-[var(--color-border-strong)]">|</span>
-            <span>Branch: {branch ?? "…"}</span>
+            <span aria-hidden>·</span>
+            <span className="truncate">{branch}</span>
+            {clean !== null ? (
+              <>
+                <span aria-hidden>·</span>
+                <span
+                  className={
+                    clean ? "text-[var(--color-success)]" : "text-[var(--color-warning)]"
+                  }
+                >
+                  {clean ? "clean" : "dirty"}
+                </span>
+              </>
+            ) : null}
           </>
         ) : null}
       </div>
-      <div className="flex items-center gap-3">
-        <span>SQLite local</span>
-        <span className="text-[var(--color-border-strong)]">|</span>
-        <span>Phase 2</span>
-      </div>
+      <span className="shrink-0">local SQLite</span>
     </footer>
   );
 }

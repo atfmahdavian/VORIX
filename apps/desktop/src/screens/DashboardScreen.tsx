@@ -1,10 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, EmptyState, LoadingState, Table, Tooltip } from "@gitmanager/ui";
+import { Button, EmptyState, LoadingState, Table } from "@gitmanager/ui";
 import type { Repository } from "@gitmanager/shared-types";
-import { CloneRepositoryDialog } from "@/components/repository/CloneRepositoryDialog";
-import { DiscoverRepositoryDialog } from "@/components/repository/DiscoverRepositoryDialog";
-import { InitRepositoryDialog } from "@/components/repository/InitRepositoryDialog";
 import {
   queryKeys,
   useFavoriteRepositoriesQuery,
@@ -12,74 +9,26 @@ import {
   useRepositoriesQuery,
   useWorkspacesQuery,
 } from "@/hooks/queries";
-import { InvokeError } from "@/lib/invoke";
 import { nativeApi } from "@/services/native";
 import { useUiStore } from "@/stores/ui-store";
 
 export function DashboardScreen() {
   const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
-  const setActiveWorkspaceId = useUiStore((s) => s.setActiveWorkspaceId);
   const setView = useUiStore((s) => s.setView);
   const openRepository = useUiStore((s) => s.openRepository);
+  const openAddRepository = useUiStore((s) => s.openAddRepository);
 
   const workspacesQuery = useWorkspacesQuery();
   const workspaceId = activeWorkspaceId ?? workspacesQuery.data?.[0]?.id ?? null;
-
   const repositoriesQuery = useRepositoriesQuery(workspaceId);
   const recentQuery = useRecentRepositoriesQuery();
   const favoritesQuery = useFavoriteRepositoriesQuery();
   const queryClient = useQueryClient();
 
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [discoverOpen, setDiscoverOpen] = useState(false);
-  const [cloneOpen, setCloneOpen] = useState(false);
-  const [initOpen, setInitOpen] = useState(false);
-
   const activeWorkspace = useMemo(
     () => workspacesQuery.data?.find((w) => w.id === workspaceId) ?? null,
     [workspacesQuery.data, workspaceId],
   );
-
-  const invalidateRepos = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.repositories(workspaceId) }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.recent }),
-    ]);
-  };
-
-  const registerRepository = async () => {
-    if (!workspaceId) {
-      setError("Create a workspace before registering repositories.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const path = await nativeApi.selectDirectory();
-      if (!path) return;
-      const repo = await nativeApi.registerRepository({
-        path,
-        workspaceId,
-      });
-      await nativeApi.markRepositoryOpened(repo.id);
-      await invalidateRepos();
-      openRepository(repo.id);
-    } catch (err) {
-      setError(
-        err instanceof InvokeError
-          ? (err.appError.details ?? err.message)
-          : "Failed to register repository.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const toggleFavorite = async (repositoryId: string) => {
-    await nativeApi.toggleFavoriteRepository(repositoryId);
-    await queryClient.invalidateQueries({ queryKey: queryKeys.favorites });
-  };
 
   const openRepositoryRow = async (repository: Repository) => {
     await nativeApi.markRepositoryOpened(repository.id);
@@ -97,221 +46,155 @@ export function DashboardScreen() {
 
   if (!workspacesQuery.data || workspacesQuery.data.length === 0) {
     return (
-      <div className="mx-auto flex min-h-full max-w-2xl items-center px-8 py-12">
+      <div className="flex h-full items-center justify-center px-6">
         <EmptyState
-          title="No workspaces yet"
-          description="Create a workspace from Onboarding to begin registering local repositories."
-          action={<Button onClick={() => setView("welcome")}>Go to onboarding</Button>}
+          title="No workspace yet"
+          description="Create a workspace to start registering local repositories."
+          action={<Button onClick={() => setView("welcome")}>Set up workspace</Button>}
         />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-8 px-8 py-8">
-      <header className="animate-in-slide">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text-subtle)]">
-          Dashboard
-        </p>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight">
-              {activeWorkspace?.name ?? "Repositories"}
-            </h1>
-            <p className="mt-1 font-mono text-xs text-[var(--color-text-subtle)]">
-              {activeWorkspace?.rootPath}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => setView("welcome")}>
-              Add workspace
-            </Button>
-            <Button variant="secondary" onClick={() => setDiscoverOpen(true)}>
-              Discover
-            </Button>
-            <Button variant="secondary" onClick={() => setCloneOpen(true)}>
-              Clone
-            </Button>
-            <Button variant="secondary" onClick={() => setInitOpen(true)}>
-              Initialize
-            </Button>
-            <Button onClick={registerRepository} loading={busy}>
-              Register repository
-            </Button>
-          </div>
-        </div>
-        {workspacesQuery.data.length > 1 ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {workspacesQuery.data.map((workspace) => (
-              <button
-                key={workspace.id}
-                type="button"
-                className={`rounded-[var(--radius-md)] border px-3 py-1.5 text-sm transition-colors ${
-                  workspace.id === workspaceId
-                    ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)] text-[var(--color-accent)]"
-                    : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)]"
-                }`}
-                onClick={() => setActiveWorkspaceId(workspace.id)}
-              >
-                {workspace.name}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {error ? (
-          <p className="mt-3 text-sm text-[var(--color-danger)]" role="alert">
-            {error}
+    <div className="flex h-full flex-col overflow-auto forge-scroll">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-sm font-semibold text-[var(--color-text)]">
+            {activeWorkspace?.name ?? "Repositories"}
+          </h1>
+          <p className="truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
+            {activeWorkspace?.rootPath}
           </p>
-        ) : null}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="sm" variant="secondary" onClick={() => setView("welcome")}>
+            Add workspace
+          </Button>
+          <Button size="sm" onClick={() => openAddRepository("register")}>
+            Add Repository
+          </Button>
+        </div>
       </header>
 
-      <section className="animate-in-fade">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-            Registered repositories
-          </h2>
-          <span className="text-xs text-[var(--color-text-subtle)]">
-            {repositoriesQuery.data?.length ?? 0} total
-          </span>
-        </div>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-4">
         {repositoriesQuery.isLoading ? (
           <LoadingState label="Loading repositories…" />
-        ) : (
-          <Table
-            rows={repositoriesQuery.data ?? []}
-            rowKey={(row) => row.id}
-            onRowClick={(row) => void openRepositoryRow(row)}
-            empty={
-              <EmptyState
-                title="No repositories registered"
-                description="Register, discover, clone, or initialize a repository. Status is always refreshed from the real repository — nothing is fabricated."
-                action={
-                  <Button onClick={registerRepository} loading={busy}>
-                    Register repository
-                  </Button>
-                }
-              />
+        ) : !repositoriesQuery.data?.length ? (
+          <EmptyState
+            title="No repositories in this workspace"
+            description="Open an existing Git repository, clone one, initialize a new one, or discover nearby repos."
+            action={
+              <Button onClick={() => openAddRepository("register")}>Add Repository</Button>
             }
-            columns={[
-              {
-                id: "name",
-                header: "Name",
-                cell: (row) => <span className="font-medium">{row.name}</span>,
-              },
-              {
-                id: "path",
-                header: "Path",
-                className: "font-mono text-xs",
-                cell: (row) => row.path,
-              },
-              {
-                id: "remote",
-                header: "Remote",
-                className: "font-mono text-xs",
-                cell: (row) => row.remoteUrl ?? "—",
-              },
-              {
-                id: "actions",
-                header: "",
-                cell: (row) => (
-                  <Tooltip content="Toggle favorite">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void toggleFavorite(row.id);
-                      }}
-                    >
-                      ★
-                    </Button>
-                  </Tooltip>
-                ),
-              },
-            ]}
           />
+        ) : (
+          <section>
+            <h2 className="mb-2 text-xs font-medium text-[var(--color-text-subtle)]">
+              All repositories
+            </h2>
+            <Table
+              rows={repositoriesQuery.data}
+              rowKey={(row) => row.id}
+              empty={<EmptyState compact title="No repositories" />}
+              columns={[
+                {
+                  id: "name",
+                  header: "Name",
+                  cell: (row) => (
+                    <button
+                      type="button"
+                      className="text-left text-sm font-medium text-[var(--color-accent)] hover:underline"
+                      onClick={() => void openRepositoryRow(row)}
+                    >
+                      {row.name}
+                    </button>
+                  ),
+                },
+                {
+                  id: "path",
+                  header: "Path",
+                  cell: (row) => (
+                    <span className="forge-mono text-[11px] text-[var(--color-text-muted)]">
+                      {row.path}
+                    </span>
+                  ),
+                },
+                {
+                  id: "bare",
+                  header: "Kind",
+                  cell: (row) => (
+                    <span className="text-xs text-[var(--color-text-subtle)]">
+                      {row.isBare ? "bare" : "worktree"}
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </section>
         )}
-      </section>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-            Recent
-          </h2>
-          {recentQuery.data && recentQuery.data.length > 0 ? (
-            <ul className="space-y-2">
-              {recentQuery.data.map((item) => (
-                <li key={item.repositoryId}>
-                  <button
-                    type="button"
-                    className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-2 text-left hover:bg-[var(--color-bg-subtle)]"
-                    onClick={() => {
-                      if (item.repositoryId) openRepository(item.repositoryId);
-                    }}
-                  >
-                    <p className="text-sm font-medium">
-                      {item.repository?.name ?? item.repositoryId}
-                    </p>
-                    <p className="font-mono text-[11px] text-[var(--color-text-subtle)]">
-                      {item.openedAt}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState
-              title="No recent repositories"
-              description="Opening a repository from the table records it here."
-            />
-          )}
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-            Favorites
-          </h2>
-          {favoritesQuery.data && favoritesQuery.data.length > 0 ? (
-            <ul className="space-y-2">
-              {favoritesQuery.data.map((item) => (
-                <li key={item.repositoryId}>
-                  <button
-                    type="button"
-                    className="w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-2 text-left text-sm hover:bg-[var(--color-bg-subtle)]"
-                    onClick={() => openRepository(item.repositoryId)}
-                  >
-                    {item.repository?.name ?? item.repositoryId}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState
-              title="No favorites"
-              description="Use the star action on a repository row to pin it."
-            />
-          )}
-        </section>
+        <div className="grid gap-6 md:grid-cols-2">
+          <section>
+            <h2 className="mb-2 text-xs font-medium text-[var(--color-text-subtle)]">
+              Recent
+            </h2>
+            {(recentQuery.data ?? []).length === 0 ? (
+              <EmptyState compact title="No recent repositories" />
+            ) : (
+              <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
+                {(recentQuery.data ?? []).map((entry) => {
+                  const repo = entry.repository;
+                  if (!repo) return null;
+                  return (
+                    <li key={entry.repositoryId}>
+                      <button
+                        type="button"
+                        className="flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-[var(--color-bg-subtle)]"
+                        onClick={() => void openRepositoryRow(repo)}
+                      >
+                        <span className="text-sm">{repo.name}</span>
+                        <span className="truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
+                          {repo.path}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+          <section>
+            <h2 className="mb-2 text-xs font-medium text-[var(--color-text-subtle)]">
+              Favorites
+            </h2>
+            {(favoritesQuery.data ?? []).length === 0 ? (
+              <EmptyState compact title="No favorites yet" />
+            ) : (
+              <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
+                {(favoritesQuery.data ?? []).map((entry) => {
+                  const repo = entry.repository;
+                  if (!repo) return null;
+                  return (
+                    <li key={entry.repositoryId}>
+                      <button
+                        type="button"
+                        className="flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-[var(--color-bg-subtle)]"
+                        onClick={() => void openRepositoryRow(repo)}
+                      >
+                        <span className="text-sm">{repo.name}</span>
+                        <span className="truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
+                          {repo.path}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
-
-      <DiscoverRepositoryDialog
-        open={discoverOpen}
-        workspaceId={workspaceId}
-        onClose={() => setDiscoverOpen(false)}
-        onComplete={() => void invalidateRepos()}
-      />
-      <CloneRepositoryDialog
-        open={cloneOpen}
-        workspaceId={workspaceId}
-        onClose={() => setCloneOpen(false)}
-        onComplete={() => void invalidateRepos()}
-      />
-      <InitRepositoryDialog
-        open={initOpen}
-        workspaceId={workspaceId}
-        onClose={() => setInitOpen(false)}
-        onComplete={() => void invalidateRepos()}
-      />
     </div>
   );
 }

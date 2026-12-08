@@ -14,6 +14,9 @@ export function CommandPalette() {
   const setOpen = useUiStore((s) => s.setCommandPaletteOpen);
   const setView = useUiStore((s) => s.setView);
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
+  const openAddRepository = useUiStore((s) => s.openAddRepository);
+  const activeRepositoryId = useUiStore((s) => s.activeRepositoryId);
+  const setRepositoryMode = useUiStore((s) => s.setRepositoryMode);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -30,14 +33,14 @@ export function CommandPalette() {
   const actions = useMemo<PaletteAction[]>(
     () => [
       {
-        id: "dashboard",
-        label: "Go to Dashboard",
+        id: "home",
+        label: "Go to Home",
         hint: "Navigation",
         run: () => setView("dashboard"),
       },
       {
-        id: "repository",
-        label: "Go to Repository",
+        id: "working-copy",
+        label: "Open Working Copy",
         hint: "Navigation",
         run: () => setView("repository"),
       },
@@ -48,19 +51,65 @@ export function CommandPalette() {
         run: () => setView("settings"),
       },
       {
-        id: "welcome",
-        label: "Open Onboarding",
-        hint: "Navigation",
-        run: () => setView("welcome"),
+        id: "add",
+        label: "Add Repository",
+        hint: "Repositories",
+        run: () => openAddRepository("register"),
       },
       {
-        id: "search",
-        label: "Open Global Search",
-        hint: "Foundation",
+        id: "find",
+        label: "Find Repositories",
+        hint: "Search",
         run: () => setSearchOpen(true),
       },
+      {
+        id: "mode-changes",
+        label: "Mode: Changes",
+        hint: "Working copy",
+        run: () => {
+          if (!activeRepositoryId) return;
+          setRepositoryMode("changes");
+          setView("repository");
+        },
+      },
+      {
+        id: "mode-history",
+        label: "Mode: History",
+        hint: "Working copy",
+        run: () => {
+          if (!activeRepositoryId) return;
+          setRepositoryMode("history");
+          setView("repository");
+        },
+      },
+      {
+        id: "mode-branches",
+        label: "Mode: Branches",
+        hint: "Working copy",
+        run: () => {
+          if (!activeRepositoryId) return;
+          setRepositoryMode("branches");
+          setView("repository");
+        },
+      },
+      {
+        id: "mode-remotes",
+        label: "Mode: Remotes",
+        hint: "Working copy",
+        run: () => {
+          if (!activeRepositoryId) return;
+          setRepositoryMode("remotes");
+          setView("repository");
+        },
+      },
     ],
-    [setSearchOpen, setView],
+    [
+      activeRepositoryId,
+      openAddRepository,
+      setRepositoryMode,
+      setSearchOpen,
+      setView,
+    ],
   );
 
   const filtered = actions.filter((action) =>
@@ -71,7 +120,7 @@ export function CommandPalette() {
     <Dialog
       open={open}
       title="Command palette"
-      description="Navigate quickly. More commands arrive in later phases."
+      description="Jump to screens and repository modes."
       onClose={() => {
         setOpen(false);
         setQuery("");
@@ -83,7 +132,7 @@ export function CommandPalette() {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      <ul className="mt-3 max-h-64 overflow-auto rounded-[var(--radius-md)] border border-[var(--color-border)]">
+      <ul className="mt-3 max-h-64 overflow-auto rounded-[var(--radius-md)] border border-[var(--color-border)] forge-scroll">
         {filtered.length === 0 ? (
           <li className="px-3 py-3 text-sm text-[var(--color-text-subtle)]">
             No matching commands.
@@ -96,7 +145,7 @@ export function CommandPalette() {
             >
               <button
                 type="button"
-                className="flex w-full items-center justify-between px-3 py-2.5 text-left text-sm hover:bg-[var(--color-bg-subtle)]"
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-[var(--color-bg-subtle)]"
                 onClick={() => {
                   action.run();
                   setOpen(false);
@@ -104,7 +153,7 @@ export function CommandPalette() {
                 }}
               >
                 <span>{action.label}</span>
-                <span className="text-xs text-[var(--color-text-subtle)]">
+                <span className="text-[11px] text-[var(--color-text-subtle)]">
                   {action.hint}
                 </span>
               </button>

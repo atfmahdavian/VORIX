@@ -7,6 +7,7 @@ export interface EmptyStateProps {
   icon?: ReactNode;
   action?: ReactNode;
   className?: string;
+  compact?: boolean;
 }
 
 export function EmptyState({
@@ -15,25 +16,25 @@ export function EmptyState({
   icon,
   action,
   className,
+  compact = false,
 }: EmptyStateProps) {
   return (
     <div
       className={cn(
-        "flex flex-col items-start gap-3 rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-bg-subtle)]/60 px-6 py-8",
+        "flex flex-col items-start gap-2 text-left",
+        compact ? "px-3 py-4" : "px-4 py-6",
         className,
       )}
     >
       {icon ? (
-        <div className="text-[var(--color-accent)]" aria-hidden>
+        <div className="text-[var(--color-text-subtle)]" aria-hidden>
           {icon}
         </div>
       ) : null}
       <div className="max-w-md">
-        <h3 className="text-base font-semibold text-[var(--color-text)]">
-          {title}
-        </h3>
+        <h3 className="text-sm font-medium text-[var(--color-text)]">{title}</h3>
         {description ? (
-          <p className="mt-1 text-sm leading-relaxed text-[var(--color-text-muted)]">
+          <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-muted)]">
             {description}
           </p>
         ) : null}

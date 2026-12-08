@@ -21,13 +21,18 @@ Ship a production-grade foundation for the Forge desktop application: launchable
 
 Core Git management: discovery, clone/init, status, staging/commit, branches, remotes, history, diffs, identity.
 
-## Out of scope (Phase 3+)
+## Phase 3 (implemented)
+
+Professional UI/UX redesign: quiet chrome, searchable repository sidebar, Changes|Diff|Commit workspace, History/Branches/Remotes modes, unified Add Repository, light/dark token refinement. See `PHASE_3_REPORT.md`.
+
+## Out of scope (Phase 4+)
 
 - Interactive commit graph visualization
 - Merge conflict resolution editor
 - Hosted provider OAuth account linking
 - Plugins, AI workflows, team sync
 - Java / Spring Boot cloud service
+- Full commit/file search index
 
 ## Functional acceptance criteria
 

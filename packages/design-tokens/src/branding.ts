@@ -10,10 +10,10 @@ export const branding = {
   /** User-facing product name (placeholder until brand is finalized). */
   displayName: "Forge",
   /** Short tagline shown on welcome / empty states. */
-  tagline: "A premium Git workspace for serious repository work.",
+  tagline: "Local Git workspaces for serious repository work.",
   /** One-line product description. */
   description:
-    "Manage hundreds of repositories across workspaces with advanced Git operations, professional diffs, and extensible automation.",
+    "Manage local repositories with precise Git operations, professional diffs, and a quiet desktop workspace.",
 } as const;
 
 export type Branding = typeof branding;

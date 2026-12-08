@@ -1,18 +1,18 @@
 /**
  * Design tokens for the Forge visual language:
- * graphite surfaces, mint-teal accent, high information density.
+ * quiet graphite surfaces, mint-teal accent, high information density.
  */
 export const colors = {
   light: {
-    bg: "#F4F6F8",
+    bg: "#F7F8FA",
     bgElevated: "#FFFFFF",
-    bgSubtle: "#E8EDF2",
-    bgMuted: "#DDE4EB",
-    border: "#C5D0DB",
-    borderStrong: "#9AABBC",
-    text: "#0D1520",
-    textMuted: "#4A5B6D",
-    textSubtle: "#6B7C8F",
+    bgSubtle: "#EEF1F4",
+    bgMuted: "#E4E9EF",
+    border: "#D8DEE6",
+    borderStrong: "#B4BEC9",
+    text: "#111827",
+    textMuted: "#4B5563",
+    textSubtle: "#6B7280",
     accent: "#0F766E",
     accentHover: "#0D9488",
     accentMuted: "#CCFBF1",
@@ -23,33 +23,43 @@ export const colors = {
     warningMuted: "#FEF3C7",
     success: "#047857",
     successMuted: "#D1FAE5",
+    info: "#0369A1",
+    infoMuted: "#E0F2FE",
     focus: "#0D9488",
-    sidebar: "#EBEEF2",
-    statusbar: "#E2E8EF",
+    sidebar: "#F1F3F6",
+    statusbar: "#ECEFF3",
+    diffAddBg: "#ECFDF5",
+    diffDelBg: "#FEF2F2",
+    diffHunk: "#0F766E",
   },
   dark: {
-    bg: "#0B0F14",
-    bgElevated: "#121821",
-    bgSubtle: "#1A2332",
-    bgMuted: "#243044",
-    border: "#2A384C",
-    borderStrong: "#3D516A",
+    bg: "#0C1017",
+    bgElevated: "#131A24",
+    bgSubtle: "#1A2330",
+    bgMuted: "#243042",
+    border: "#273244",
+    borderStrong: "#3A4D66",
     text: "#E8EEF5",
-    textMuted: "#9AADC2",
-    textSubtle: "#6F849A",
+    textMuted: "#9AA9BC",
+    textSubtle: "#6F8094",
     accent: "#2DD4BF",
     accentHover: "#5EEAD4",
     accentMuted: "#134E4A",
     accentContrast: "#042F2E",
     danger: "#F87171",
-    dangerMuted: "#450A0A",
+    dangerMuted: "#3F1212",
     warning: "#FBBF24",
-    warningMuted: "#451A03",
+    warningMuted: "#3B2208",
     success: "#34D399",
-    successMuted: "#064E3B",
+    successMuted: "#0A3D2E",
+    info: "#38BDF8",
+    infoMuted: "#0C2A3D",
     focus: "#2DD4BF",
     sidebar: "#0E141C",
     statusbar: "#0A0E13",
+    diffAddBg: "#0F2A22",
+    diffDelBg: "#2A1416",
+    diffHunk: "#5EEAD4",
   },
 } as const;
 
@@ -60,12 +70,11 @@ export const typography = {
     xs: "0.75rem",
     sm: "0.8125rem",
     md: "0.875rem",
-    base: "0.9375rem",
-    lg: "1.0625rem",
-    xl: "1.25rem",
-    "2xl": "1.5rem",
-    "3xl": "1.875rem",
-    "4xl": "2.25rem",
+    base: "0.875rem",
+    lg: "1rem",
+    xl: "1.125rem",
+    "2xl": "1.25rem",
+    "3xl": "1.5rem",
   },
   weight: {
     regular: "400",
@@ -76,13 +85,13 @@ export const typography = {
   lineHeight: {
     tight: "1.25",
     snug: "1.375",
-    normal: "1.5",
-    relaxed: "1.625",
+    normal: "1.45",
+    relaxed: "1.6",
   },
   tracking: {
-    tight: "-0.02em",
+    tight: "-0.01em",
     normal: "0",
-    wide: "0.04em",
+    wide: "0.02em",
   },
 } as const;
 
@@ -113,25 +122,28 @@ export const radii = {
 } as const;
 
 export const shadows = {
-  sm: "0 1px 2px rgba(13, 21, 32, 0.06)",
-  md: "0 4px 12px rgba(13, 21, 32, 0.08)",
-  lg: "0 12px 32px rgba(13, 21, 32, 0.12)",
+  sm: "none",
+  md: "0 8px 24px rgba(17, 24, 39, 0.08)",
+  lg: "0 12px 32px rgba(17, 24, 39, 0.12)",
   focus: "0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-focus)",
 } as const;
 
 export const motion = {
-  fast: "120ms",
-  normal: "200ms",
-  slow: "320ms",
+  fast: "100ms",
+  normal: "160ms",
+  slow: "240ms",
   ease: "cubic-bezier(0.2, 0.8, 0.2, 1)",
 } as const;
 
 export const layout = {
-  sidebarWidth: "260px",
-  sidebarCollapsedWidth: "56px",
-  statusbarHeight: "28px",
-  titlebarHeight: "40px",
-  contentMaxWidth: "1200px",
+  sidebarWidth: "248px",
+  sidebarCollapsedWidth: "52px",
+  statusbarHeight: "26px",
+  titlebarHeight: "36px",
+  contextbarHeight: "40px",
+  changesPaneWidth: "280px",
+  commitPaneWidth: "300px",
+  contentMaxWidth: "none",
 } as const;
 
 export const zIndex = {

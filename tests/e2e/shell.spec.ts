@@ -5,7 +5,7 @@ test.describe("desktop shell foundation", () => {
     await page.goto("/");
     await expect(page.getByText("Forge").first()).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: /Git workspace built for scale/i }),
+      page.getByText(/Local Git workspaces for serious repository work/i),
     ).toBeVisible();
   });
 
