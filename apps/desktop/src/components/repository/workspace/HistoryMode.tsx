@@ -6,6 +6,7 @@ import {
   GitProfileAvatar,
   GitProfileCard,
 } from "@/components/repository/GitProfileCard";
+import { formatDualCalendarDate } from "@/lib/commit-date";
 import { nativeApi } from "@/services/native";
 
 type CommitRow = Awaited<
@@ -31,17 +32,6 @@ export interface HistoryModeProps {
   identityLoading?: boolean;
 }
 
-function formatCommitDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
-
 export function HistoryMode({
   search,
   onSearch,
@@ -60,13 +50,19 @@ export function HistoryMode({
   identity = null,
   identityLoading = false,
 }: HistoryModeProps) {
+  const activeCommit =
+    commits.find((commit) => commit.hash === selectedCommit) ?? null;
+  const activeDates = activeCommit
+    ? formatDualCalendarDate(activeCommit.authoredAt)
+    : null;
+
   return (
     <section className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
       <div className="forge-pane flex min-h-48 flex-col overflow-hidden lg:min-h-0">
         <div className="relative shrink-0 space-y-2 overflow-hidden border-b border-[var(--color-border)] p-2">
           <HelixMotionArt
             variant="comet"
-            className="pointer-events-none absolute -right-2 top-0 h-12 w-36 opacity-45"
+            className="pointer-events-none absolute -end-2 top-0 h-12 w-36 opacity-45"
             title="Comet trail — commit history"
           />
           <GitProfileCard
@@ -98,11 +94,12 @@ export function HistoryMode({
           <ul className="forge-scroll min-h-0 flex-1 overflow-auto">
             {commits.map((commit) => {
               const active = selectedCommit === commit.hash;
+              const dates = formatDualCalendarDate(commit.authoredAt);
               return (
                 <li key={commit.hash}>
                   <button
                     type="button"
-                    className={`w-full border-b border-[var(--color-border)] px-3 py-2 text-left transition-colors ${
+                    className={`w-full border-b border-[var(--color-border)] px-3 py-2 text-start transition-colors ${
                       active
                         ? "bg-[var(--color-selection)]"
                         : "hover:bg-[var(--color-bg-subtle)]"
@@ -126,8 +123,16 @@ export function HistoryMode({
                         </div>
                         <p className="mt-0.5 truncate text-[11px] text-[var(--color-text-muted)]">
                           {commit.authorName}
-                          <span className="text-[var(--color-text-subtle)]"> · </span>
-                          {formatCommitDate(commit.authoredAt)}
+                        </p>
+                        <p
+                          className="mt-0.5 truncate text-[10px] text-[var(--color-text-subtle)]"
+                          title={dates.detail}
+                        >
+                          <span className="text-[var(--color-text-muted)]">{dates.gregorian}</span>
+                          <span className="mx-1 opacity-50">·</span>
+                          <span dir="rtl" className="inline-block">
+                            {dates.jalali}
+                          </span>
                         </p>
                       </div>
                     </div>
@@ -152,9 +157,70 @@ export function HistoryMode({
         ) : null}
       </div>
 
-      <div className="forge-pane flex min-h-64 flex-col overflow-hidden border-r-0 lg:min-h-0">
-        {selectedCommit ? (
+      <div className="forge-pane flex min-h-64 flex-col overflow-hidden border-e-0 lg:min-h-0">
+        {selectedCommit && activeCommit && activeDates ? (
           <>
+            <div className="shrink-0 space-y-2 border-b border-[var(--color-border)] px-3 py-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold leading-snug text-[var(--color-text)]">
+                    {activeCommit.subject}
+                  </p>
+                  {activeCommit.body ? (
+                    <p className="mt-1 whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+                      {activeCommit.body}
+                    </p>
+                  ) : null}
+                </div>
+                <span className="shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 forge-mono text-[10px] text-[var(--color-accent)]">
+                  {activeCommit.shortHash}
+                </span>
+              </div>
+
+              <div className="flex items-start gap-2">
+                <GitProfileAvatar
+                  name={activeCommit.authorName}
+                  email={activeCommit.authorEmail}
+                  size="sm"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="truncate text-[11px] text-[var(--color-text)]">
+                    {activeCommit.authorName}
+                    {activeCommit.authorEmail ? (
+                      <span className="text-[var(--color-text-subtle)]">
+                        {" "}
+                        &lt;{activeCommit.authorEmail}&gt;
+                      </span>
+                    ) : null}
+                  </p>
+                  <div className="grid gap-1 text-[10px] leading-relaxed text-[var(--color-text-muted)] sm:grid-cols-2">
+                    <p>
+                      <span className="font-semibold uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
+                        Gregorian
+                      </span>
+                      <span className="mt-0.5 block text-[var(--color-text)]">
+                        {activeDates.gregorian}
+                      </span>
+                    </p>
+                    <p>
+                      <span className="font-semibold uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
+                        شمسی
+                      </span>
+                      <span dir="rtl" className="mt-0.5 block text-[var(--color-text)]">
+                        {activeDates.jalali}
+                      </span>
+                    </p>
+                  </div>
+                  <p
+                    className="truncate text-[10px] text-[var(--color-text-subtle)]"
+                    title={activeDates.detail}
+                  >
+                    {activeDates.detail}
+                  </p>
+                </div>
+              </div>
+            </div>
+
             <div className="shrink-0 border-b border-[var(--color-border)] px-2 py-1.5 text-xs text-[var(--color-text-muted)]">
               Files in commit
             </div>
@@ -163,7 +229,7 @@ export function HistoryMode({
                 <li key={file.path}>
                   <button
                     type="button"
-                    className={`flex w-full gap-2 px-2 py-1 text-left text-[12px] ${
+                    className={`flex w-full gap-2 px-2 py-1 text-start text-[12px] ${
                       selectedPath === file.path
                         ? "bg-[var(--color-selection)] text-[var(--color-text)]"
                         : "hover:bg-[var(--color-bg-subtle)]"

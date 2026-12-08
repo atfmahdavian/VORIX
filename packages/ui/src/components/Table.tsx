@@ -36,7 +36,7 @@ export function Table<T>({
         className,
       )}
     >
-      <table className="w-full border-collapse text-left text-sm">
+      <table className="w-full border-collapse text-start text-sm">
         <thead className="bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)]">
           <tr>
             {columns.map((column) => (

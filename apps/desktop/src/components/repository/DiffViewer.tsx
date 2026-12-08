@@ -118,16 +118,16 @@ function DiffLine({ line }: { line: FileDiff["lines"][number] }) {
 
   return (
     <div className={`grid grid-cols-[2.75rem_2.75rem_1.25rem_minmax(0,1fr)] ${row}`}>
-      <span className="select-none px-1 text-right text-[var(--color-text-subtle)] tabular-nums">
+      <span className="select-none px-1 text-end text-[var(--color-text-subtle)] tabular-nums">
         {line.oldLineNumber ?? ""}
       </span>
-      <span className="select-none px-1 text-right text-[var(--color-text-subtle)] tabular-nums">
+      <span className="select-none px-1 text-end text-[var(--color-text-subtle)] tabular-nums">
         {line.newLineNumber ?? ""}
       </span>
       <span className={`select-none text-center ${mark}`} aria-hidden>
         {marker}
       </span>
-      <span className="whitespace-pre pr-3">{line.text}</span>
+      <span className="whitespace-pre pe-3">{line.text}</span>
     </div>
   );
 }

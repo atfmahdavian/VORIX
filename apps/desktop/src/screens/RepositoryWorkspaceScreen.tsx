@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DiffQuery } from "@gitmanager/shared-types";
 import { Button, EmptyState } from "@gitmanager/ui";
+import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
 import {
   RepositoryContextBar,
   type RepositoryWorkspaceMode,
@@ -217,9 +218,10 @@ export function RepositoryWorkspaceScreen() {
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col"
+      className="relative flex h-full min-h-0 flex-col"
       data-testid="repository-workspace"
     >
+      <CartoonSpiderCorners uid="repo" density="single" />
       <RepositoryContextBar
         name={repository?.name ?? repositoryId}
         path={repository?.path ?? null}

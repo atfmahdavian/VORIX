@@ -368,7 +368,7 @@ function WorkspacePane({
 }) {
   return (
     <div
-      className={`forge-pane flex flex-col overflow-hidden ${last ? "border-r-0" : ""} ${className}`}
+      className={`forge-pane flex flex-col overflow-hidden ${last ? "border-e-0" : ""} ${className}`}
     >
       {children}
     </div>

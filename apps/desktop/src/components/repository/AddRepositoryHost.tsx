@@ -29,6 +29,7 @@ export function AddRepositoryHost() {
   const invalidate = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.repositories(workspaceId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.repositoryGroups(workspaceId) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.recent }),
     ]);
   };
@@ -82,12 +83,15 @@ export function AddRepositoryHost() {
         showFeedback("success", "Repository opened");
         return;
       } catch (registerErr) {
-        // Folder is not a single repo — import every Git repo under it instead.
+        // Folder is not a single repo — import every Git repo under it into one VORIX folder.
+        const folderName =
+          path.replace(/[\\/]+$/, "").split(/[/\\]/).filter(Boolean).at(-1) || "Imported";
         const result = await nativeApi.discoverRepositories({
           workspaceId,
           rootPath: path,
           maxDepth: 8,
           autoRegister: true,
+          createGroupName: folderName,
         });
         await invalidate();
         close();
@@ -104,7 +108,7 @@ export function AddRepositoryHost() {
         showFeedback(
           "success",
           count === 1 ? "1 repository imported" : `${count} repositories imported`,
-          `Imported all Git repos under ${path}`,
+          `Grouped under VORIX folder “${folderName}”`,
         );
         setView("dashboard");
       }

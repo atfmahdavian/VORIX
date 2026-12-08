@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, LoadingState, cn } from "@gitmanager/ui";
 import type { Repository } from "@gitmanager/shared-types";
+import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
 import { HelixMotionArt } from "@/components/art/HelixMotionArt";
 import { ContributorActivityPanel } from "@/components/dashboard/ContributorActivity";
 import { LibraryVisuals } from "@/components/dashboard/LibraryVisuals";
@@ -75,7 +76,7 @@ function RepoListItem({
       />
       <button
         type="button"
-        className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-2.5 text-left"
+        className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-2.5 text-start"
         onClick={onOpen}
       >
         <span className="truncate text-sm font-medium text-[var(--color-text)]">
@@ -160,6 +161,7 @@ export function DashboardScreen() {
         className="pointer-events-none absolute inset-0 opacity-30"
         title="Workspace ambient field"
       />
+      <CartoonSpiderCorners uid="dashboard" density="single" />
       <header className="relative shrink-0 border-b border-[var(--color-border)] px-6 py-4">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
@@ -193,8 +195,8 @@ export function DashboardScreen() {
           <section className="relative overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-6 py-8 shadow-[var(--shadow-sm)]">
             <HelixMotionArt
               variant="helix"
-              className="pointer-events-none absolute -right-1 top-2 h-24 w-24 opacity-55"
-              title="Helix mark"
+              className="pointer-events-none absolute -end-1 top-2 h-24 w-24 opacity-55"
+              title="VORIX mark"
             />
             <p className="relative text-base font-semibold text-[var(--color-text)]">
               Add your first repository

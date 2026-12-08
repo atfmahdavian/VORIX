@@ -79,7 +79,7 @@ export function ContributorActivityPanel({
                     </p>
                   ) : null}
                 </div>
-                <div className="shrink-0 text-right forge-mono text-[10px] text-[var(--color-text-muted)]">
+                <div className="shrink-0 text-end forge-mono text-[10px] text-[var(--color-text-muted)]">
                   <p>
                     <span className="text-[var(--color-accent)]">{person.commits}</span> commits
                   </p>

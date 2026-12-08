@@ -2,7 +2,7 @@
   "name": "helix",
   "private": true,
   "version": "0.1.0",
-  "description": "Helix — premium cross-platform Git workspace (internal packages: @gitmanager/*)",
+  "description": "VORIX — premium cross-platform Git workspace (internal packages: @gitmanager/*)",
   "packageManager": "pnpm@12.26.0",
   "scripts": {
     "dev": "pnpm --filter @gitmanager/desktop tauri dev",

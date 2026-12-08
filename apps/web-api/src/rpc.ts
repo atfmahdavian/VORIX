@@ -303,6 +303,45 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
         const rootPath = String(args.rootPath);
         const maxDepth = Number(args.maxDepth ?? 3);
         const autoRegister = Boolean(args.autoRegister ?? true);
+        const createGroupName =
+          typeof args.createGroupName === "string" ? args.createGroupName.trim() : "";
+        let targetGroupId =
+          typeof args.groupId === "string" && args.groupId.trim()
+            ? args.groupId.trim()
+            : null;
+
+        if (createGroupName) {
+          const existingGroup = store.groups.find(
+            (g) =>
+              g.workspaceId === workspaceId &&
+              g.parentGroupId == null &&
+              g.name.toLowerCase() === createGroupName.toLowerCase(),
+          );
+          if (existingGroup) {
+            targetGroupId = existingGroup.id;
+          } else {
+            const now = nowIso();
+            const group = {
+              id: newId(),
+              workspaceId,
+              name: createGroupName,
+              parentGroupId: null as string | null,
+              sortOrder: store.groups.filter((g) => g.workspaceId === workspaceId).length,
+              createdAt: now,
+              updatedAt: now,
+            };
+            store.groups.push(group);
+            targetGroupId = group.id;
+          }
+        } else if (targetGroupId) {
+          const exists = store.groups.some(
+            (g) => g.id === targetGroupId && g.workspaceId === workspaceId,
+          );
+          if (!exists) {
+            return fail({ code: "NOT_FOUND", message: "Destination folder was not found." });
+          }
+        }
+
         const paths = await discoverFrom(rootPath, maxDepth);
         const discovered: Array<{ path: string; isBare: boolean }> = [];
         const registeredIds: string[] = [];
@@ -315,6 +354,7 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
               r.path.replace(/\/$/, "") === path.replace(/\/$/, ""),
           );
           if (existing) {
+            if (targetGroupId) existing.groupId = targetGroupId;
             registeredIds.push(existing.id);
             continue;
           }
@@ -325,7 +365,7 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
             name: repoDisplayName(path),
             path,
             remoteUrl: await readRemoteUrl(path),
-            groupId: null,
+            groupId: targetGroupId,
             isBare: false,
             lastScannedAt: now,
             createdAt: now,
@@ -683,31 +723,61 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
       case "clone_repository": {
         const store = await loadStore();
         const input = args.input as {
-          url: string;
-          parentPath: string;
-          directoryName?: string | null;
           workspaceId: string;
+          sourceUrl?: string;
+          url?: string;
+          targetPath?: string;
+          parentPath?: string;
+          directoryName?: string | null;
           groupId?: string | null;
+          register?: boolean;
+          bare?: boolean;
         };
-        const name =
-          input.directoryName?.trim() ||
-          input.url
-            .replace(/\.git$/, "")
-            .split("/")
-            .filter(Boolean)
-            .at(-1) ||
-          "repo";
-        const target = join(input.parentPath, name);
-        await runGit(input.parentPath, ["clone", input.url, name]);
+        const sourceUrl = (input.sourceUrl ?? input.url ?? "").trim();
+        if (!sourceUrl) {
+          return fail({ code: "VALIDATION", message: "Clone source URL cannot be empty." });
+        }
+
+        let target = (input.targetPath ?? "").trim();
+        if (!target) {
+          const parent = (input.parentPath ?? "").trim();
+          if (!parent) {
+            return fail({
+              code: "VALIDATION",
+              message: "Choose a destination folder for the clone.",
+            });
+          }
+          const name =
+            input.directoryName?.trim() ||
+            sourceUrl
+              .replace(/\.git$/i, "")
+              .split(/[/:]/)
+              .filter(Boolean)
+              .at(-1) ||
+            "repo";
+          target = join(parent, name);
+        }
+
+        const parent = target.includes("/") || target.includes("\\")
+          ? target.replace(/[\\/][^\\/]+$/, "") || "."
+          : ".";
+        const dirName = target.split(/[/\\]/).filter(Boolean).at(-1) || "repo";
+        const cloneArgs = input.bare ? ["clone", "--bare", sourceUrl, dirName] : ["clone", sourceUrl, dirName];
+        await runGit(parent, cloneArgs);
+
+        if (input.register === false) {
+          return ok({ path: target });
+        }
+
         const now = nowIso();
         const repo = {
           id: newId(),
           workspaceId: input.workspaceId,
           name: repoDisplayName(target),
           path: target,
-          remoteUrl: input.url,
+          remoteUrl: sourceUrl,
           groupId: input.groupId ?? null,
-          isBare: false,
+          isBare: Boolean(input.bare),
           lastScannedAt: now,
           createdAt: now,
           updatedAt: now,

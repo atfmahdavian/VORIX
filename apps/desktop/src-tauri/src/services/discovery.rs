@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
 use crate::git::discovery::{scan_for_repositories, DiscoveredRepository, DiscoveryScanOptions};
+use crate::services::group_service::GroupService;
 use crate::services::repository::{
     refresh_repository_metadata_for_path, RegisterRepositoryInput, RepositoryService,
 };
@@ -36,6 +37,10 @@ pub struct DiscoverAndRegisterRequest<'a> {
     pub root_path: &'a str,
     pub max_depth: u32,
     pub auto_register: bool,
+    /// Existing Helix folder to place every imported repo into.
+    pub group_id: Option<&'a str>,
+    /// Create (or reuse) a root folder with this name, then place imports there.
+    pub create_group_name: Option<&'a str>,
 }
 
 impl DiscoveryService {
@@ -66,6 +71,10 @@ impl DiscoveryService {
 
         let discovered = scan_for_repositories(&options)?;
 
+        let target_group_id =
+            resolve_import_group(pool, request.workspace_id, request.group_id, request.create_group_name)
+                .await?;
+
         let mut registered_ids = Vec::new();
         for (index, repo) in discovered.iter().enumerate() {
             if cancel.load(std::sync::atomic::Ordering::Relaxed) {
@@ -86,7 +95,7 @@ impl DiscoveryService {
                 let input = RegisterRepositoryInput {
                     path: repo.path.display().to_string(),
                     workspace_id: request.workspace_id.to_string(),
-                    group_id: None,
+                    group_id: target_group_id.clone(),
                     name: None,
                 };
                 match RepositoryService::register(
@@ -105,6 +114,10 @@ impl DiscoveryService {
                         )
                         .await?;
                         if let Some(row) = refreshed {
+                            if let Some(group_id) = target_group_id.as_deref() {
+                                GroupService::assign_repository(pool, &row.id, Some(group_id))
+                                    .await?;
+                            }
                             registered_ids.push(row.id);
                         }
                     }
@@ -132,4 +145,50 @@ impl DiscoveryService {
             registered_ids,
         })
     }
+}
+
+async fn resolve_import_group(
+    pool: &SqlitePool,
+    workspace_id: &str,
+    group_id: Option<&str>,
+    create_group_name: Option<&str>,
+) -> AppResult<Option<String>> {
+    if let Some(name) = create_group_name.map(str::trim).filter(|n| !n.is_empty()) {
+        match GroupService::create(pool, workspace_id, name, None).await {
+            Ok(group) => return Ok(Some(group.id)),
+            Err(AppError::AlreadyExists { .. }) => {
+                let existing = GroupService::list(pool, workspace_id)
+                    .await?
+                    .into_iter()
+                    .find(|group| {
+                        group.parent_group_id.is_none()
+                            && group.name.eq_ignore_ascii_case(name)
+                    });
+                if let Some(group) = existing {
+                    return Ok(Some(group.id));
+                }
+                // Fallback: unique sibling name
+                let unique = format!("{name} (import)");
+                let group = GroupService::create(pool, workspace_id, &unique, None).await?;
+                return Ok(Some(group.id));
+            }
+            Err(other) => return Err(other),
+        }
+    }
+
+    if let Some(group_id) = group_id.map(str::trim).filter(|id| !id.is_empty()) {
+        // Validate the folder exists in this workspace.
+        let group = GroupService::list(pool, workspace_id)
+            .await?
+            .into_iter()
+            .find(|entry| entry.id == group_id);
+        if group.is_none() {
+            return Err(AppError::NotFound {
+                details: "Destination folder was not found.".into(),
+            });
+        }
+        return Ok(Some(group_id.to_string()));
+    }
+
+    Ok(None)
 }

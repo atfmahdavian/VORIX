@@ -136,7 +136,7 @@ export function RemotesMode({
             cell: (row) => (
               <button
                 type="button"
-                className={`text-left text-sm ${
+                className={`text-start text-sm ${
                   row.name === activeRemote
                     ? "font-medium text-[var(--color-accent)]"
                     : "text-[var(--color-text)]"

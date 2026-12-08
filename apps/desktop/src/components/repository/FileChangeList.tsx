@@ -143,7 +143,7 @@ function ChangeSection({
       <div className="flex items-center justify-between gap-2 bg-[var(--color-bg-subtle)] px-2 py-1">
         <span className="text-xs text-[var(--color-text-muted)]">
           {label}
-          <span className="ml-1.5 forge-mono text-[11px] text-[var(--color-text-subtle)]">
+          <span className="ms-1.5 forge-mono text-[11px] text-[var(--color-text-subtle)]">
             {entries.length}
           </span>
         </span>
@@ -303,7 +303,7 @@ function FileRow({
     <li className="group flex items-stretch border-t border-[var(--color-border)] first:border-t-0">
       <button
         type="button"
-        className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm transition-colors ${
+        className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-start text-sm transition-colors ${
           active
             ? "bg-[var(--color-selection)]"
             : "hover:bg-[var(--color-bg-subtle)]"
@@ -315,7 +315,7 @@ function FileRow({
           {entry.path}
         </span>
       </button>
-      <div className="flex shrink-0 items-center gap-0.5 pr-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+      <div className="flex shrink-0 items-center gap-0.5 pe-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
         {bucket === "staged" ? (
           <Button size="sm" variant="ghost" disabled={busy} onClick={onUnstage}>
             Unstage

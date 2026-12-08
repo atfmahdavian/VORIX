@@ -147,7 +147,7 @@ export const motion = {
 
 export const layout = {
   sidebarWidth: "248px",
-  sidebarCollapsedWidth: "52px",
+  sidebarCollapsedWidth: "60px",
   statusbarHeight: "26px",
   titlebarHeight: "36px",
   contextbarHeight: "40px",

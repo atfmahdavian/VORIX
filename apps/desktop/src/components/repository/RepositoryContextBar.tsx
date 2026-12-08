@@ -1,14 +1,10 @@
+import { useTranslation } from "react-i18next";
 import type { BranchStatus, GitBranch } from "@gitmanager/shared-types";
 import { Button, Dropdown, Tabs } from "@gitmanager/ui";
 
 export type RepositoryWorkspaceMode = "changes" | "history" | "branches" | "remotes";
 
-const MODE_TABS: { id: RepositoryWorkspaceMode; label: string }[] = [
-  { id: "changes", label: "Changes" },
-  { id: "history", label: "History" },
-  { id: "branches", label: "Branches" },
-  { id: "remotes", label: "Remotes" },
-];
+const MODE_TAB_IDS: RepositoryWorkspaceMode[] = ["changes", "history", "branches", "remotes"];
 
 export interface RepositoryContextBarProps {
   name: string;
@@ -49,9 +45,14 @@ export function RepositoryContextBar({
   onPublish,
   onCheckout,
 }: RepositoryContextBarProps) {
+  const { t } = useTranslation();
   const localBranches = branches.filter((b) => !b.isRemote);
   const needsUpstream =
     Boolean(branch?.head) && !branch?.detached && !branch?.upstream;
+  const modeTabs = MODE_TAB_IDS.map((id) => ({
+    id,
+    label: t(`workspace.${id}`),
+  }));
 
   return (
     <header className="flex shrink-0 flex-col border-b border-[var(--color-border)] bg-[var(--color-bg)]">
@@ -79,7 +80,7 @@ export function RepositoryContextBar({
             : null}
         </span>
 
-        <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1">
+        <div className="ms-auto flex shrink-0 flex-wrap items-center gap-1">
           <Button size="sm" variant="ghost" onClick={onRefresh} loading={busy}>
             Refresh
           </Button>
@@ -105,7 +106,7 @@ export function RepositoryContextBar({
         data-tour="tour-repo-modes"
       >
         <Tabs
-          items={MODE_TABS}
+          items={modeTabs}
           value={mode}
           onChange={(id) => onModeChange(id as RepositoryWorkspaceMode)}
         />

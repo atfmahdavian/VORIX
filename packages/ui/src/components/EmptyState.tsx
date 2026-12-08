@@ -21,7 +21,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-start gap-2 text-left",
+        "flex flex-col items-start gap-2 text-start",
         compact ? "px-3 py-4" : "px-4 py-6",
         className,
       )}

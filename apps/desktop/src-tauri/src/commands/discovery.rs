@@ -13,6 +13,8 @@ pub async fn discover_repositories(
     root_path: String,
     max_depth: Option<u32>,
     auto_register: Option<bool>,
+    group_id: Option<String>,
+    create_group_name: Option<String>,
 ) -> Result<DiscoveryResult, AppError> {
     let operation_id = Uuid::new_v4().to_string();
     DiscoveryService::discover_and_register(
@@ -25,6 +27,8 @@ pub async fn discover_repositories(
             root_path: root_path.trim(),
             max_depth: max_depth.unwrap_or(6),
             auto_register: auto_register.unwrap_or(true),
+            group_id: group_id.as_deref(),
+            create_group_name: create_group_name.as_deref(),
         },
     )
     .await

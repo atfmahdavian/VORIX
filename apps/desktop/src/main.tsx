@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { useUiStore } from "./stores/ui-store";
 import { nativeApi } from "./services/native";
+import "./i18n";
 import "./styles/globals.css";
 
 declare global {

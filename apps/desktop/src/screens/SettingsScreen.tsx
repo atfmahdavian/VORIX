@@ -1,7 +1,9 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Button, Input, LoadingState, cn } from "@gitmanager/ui";
-import type { ThemePreference } from "@gitmanager/shared-types";
+import type { AppLocale, ThemePreference } from "@gitmanager/shared-types";
 import { branding } from "@gitmanager/design-tokens";
+import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
 import { HelixMotionArt } from "@/components/art/HelixMotionArt";
 import { GitProfileCard } from "@/components/repository/GitProfileCard";
 import {
@@ -12,6 +14,7 @@ import {
   useSettingsQuery,
   useUpdateSettingsMutation,
 } from "@/hooks/queries";
+import { APP_LOCALES, applyDocumentLocale } from "@/i18n";
 import { InvokeError } from "@/lib/invoke";
 import { applyTheme, resolveTheme } from "@/lib/theme";
 import { nativeApi } from "@/services/native";
@@ -20,6 +23,7 @@ import { useUiStore } from "@/stores/ui-store";
 import { useQueryClient } from "@tanstack/react-query";
 
 export function SettingsScreen() {
+  const { t, i18n } = useTranslation();
   const settingsQuery = useSettingsQuery();
   const gitQuery = useGitQuery();
   const diagnosticsQuery = useDiagnosticsQuery(true);
@@ -31,6 +35,7 @@ export function SettingsScreen() {
   const showFeedback = useFeedbackStore((s) => s.show);
 
   const [theme, setTheme] = useState<ThemePreference>("system");
+  const [locale, setLocale] = useState<AppLocale>("en");
   const [gitPath, setGitPath] = useState("");
   const [identityName, setIdentityName] = useState("");
   const [identityEmail, setIdentityEmail] = useState("");
@@ -43,6 +48,7 @@ export function SettingsScreen() {
   useEffect(() => {
     if (!settingsQuery.data) return;
     setTheme(settingsQuery.data.theme);
+    setLocale(settingsQuery.data.locale ?? "en");
     setGitPath(settingsQuery.data.gitExecutablePath ?? "");
   }, [settingsQuery.data]);
 
@@ -53,6 +59,14 @@ export function SettingsScreen() {
     setIdentityGlobal(identityQuery.data.scope === "global");
   }, [identityQuery.data]);
 
+  const persistLocale = async (next: AppLocale) => {
+    setLocale(next);
+    await i18n.changeLanguage(next);
+    applyDocumentLocale(next);
+    await updateSettings.mutateAsync({ locale: next });
+    showFeedback("success", t("settings.language.updated"));
+  };
+
   const persistTheme = async (next: ThemePreference) => {
     setTheme(next);
     applyTheme(resolveTheme(next));
@@ -60,7 +74,7 @@ export function SettingsScreen() {
       theme: next,
       gitExecutablePath: settingsQuery.data?.gitExecutablePath ?? null,
     });
-    showFeedback("success", "Theme updated");
+    showFeedback("success", t("settings.appearance.updated"));
   };
 
   const saveGitPath = async () => {
@@ -72,13 +86,13 @@ export function SettingsScreen() {
       });
       await gitQuery.refetch();
       await diagnosticsQuery.refetch();
-      showFeedback("success", "Git path saved");
+      showFeedback("success", t("settings.git.saved"));
     } catch (err) {
       const details =
         err instanceof InvokeError
           ? (err.appError.details ?? err.message)
-          : "Could not save Git path.";
-      showFeedback("error", "Git path failed", details);
+          : t("settings.git.failedDetails");
+      showFeedback("error", t("settings.git.failed"), details);
     } finally {
       setGitSaveBusy(false);
     }
@@ -97,14 +111,14 @@ export function SettingsScreen() {
       await queryClient.invalidateQueries({
         queryKey: queryKeys.repositoryIdentity(activeRepositoryId),
       });
-      showFeedback("success", "Commit identity saved");
+      showFeedback("success", t("settings.identity.saved"));
     } catch (err) {
       const details =
         err instanceof InvokeError
           ? (err.appError.details ?? err.message)
-          : "Failed to save identity.";
+          : t("settings.identity.failedDetails");
       setIdentityError(details);
-      showFeedback("error", "Identity failed", details);
+      showFeedback("error", t("settings.identity.failed"), details);
     } finally {
       setIdentityBusy(false);
     }
@@ -113,7 +127,7 @@ export function SettingsScreen() {
   if (settingsQuery.isLoading) {
     return (
       <div className="flex h-full items-center justify-center">
-        <LoadingState label="Loading settings…" />
+        <LoadingState label={t("settings.loading")} />
       </div>
     );
   }
@@ -127,12 +141,13 @@ export function SettingsScreen() {
         <div className="gm-settings-orb gm-settings-orb-a" />
         <div className="gm-settings-orb gm-settings-orb-b" />
         <div className="gm-settings-grid absolute inset-0 opacity-[0.35]" />
+        <CartoonSpiderCorners uid="settings" density="single" />
       </div>
 
       <header className="relative shrink-0 px-6 pb-2 pt-7">
         <HelixMotionArt
           variant="eclipse"
-          className="pointer-events-none absolute right-4 top-0 h-32 w-32 opacity-75 sm:right-10"
+          className="pointer-events-none absolute end-4 top-0 h-32 w-32 opacity-75 sm:end-10"
           title="Eclipse — appearance and identity"
         />
         <div
@@ -144,14 +159,13 @@ export function SettingsScreen() {
               className="gm-pulse-dot size-1.5 rounded-full"
               style={{ background: "var(--gradient-brand)" }}
             />
-            Preferences
+            {t("settings.eyebrow")}
           </div>
           <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[var(--color-text)]">
-            Settings
+            {t("settings.title")}
           </h1>
           <p className="mt-2 max-w-lg text-sm leading-relaxed text-[var(--color-text-muted)]">
-            Shape how {branding.displayName} looks and how Git speaks for you — theme, binary,
-            and the author profile stamped into every commit.
+            {t("settings.subtitle", { name: branding.displayName })}
           </p>
           <HelixMotionArt
             variant="system"
@@ -164,29 +178,62 @@ export function SettingsScreen() {
       <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-4 px-6 pb-10 pt-4">
         <SettingsSection
           index={1}
-          eyebrow="Look"
-          title="Appearance"
-          purpose="Pick a mood for the whole shell. Changes apply instantly."
+          eyebrow={t("settings.language.eyebrow")}
+          title={t("settings.language.title")}
+          purpose={t("settings.language.purpose")}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            {APP_LOCALES.map((code) => {
+              const active = locale === code;
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => void persistLocale(code)}
+                  className={cn(
+                    "rounded-[var(--radius-lg)] border px-3 py-2.5 text-start transition-all duration-300 ease-[var(--motion-ease)]",
+                    active
+                      ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)] shadow-[var(--shadow-sm)]"
+                      : "border-[var(--color-border)] bg-[var(--color-bg)]/60 hover:border-[var(--color-border-strong)] hover:shadow-[var(--shadow-md)]",
+                  )}
+                >
+                  <p className="text-xs font-semibold text-[var(--color-text)]">
+                    {t(`languages.${code}`)}
+                  </p>
+                  <p className="mt-0.5 forge-mono text-[10px] uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+                    {code}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </SettingsSection>
+
+        <SettingsSection
+          index={2}
+          eyebrow={t("settings.appearance.eyebrow")}
+          title={t("settings.appearance.title")}
+          purpose={t("settings.appearance.purpose")}
         >
           <div className="grid gap-3 sm:grid-cols-3">
             {(
               [
                 {
                   id: "system" as const,
-                  label: "System",
-                  hint: "Follow OS",
+                  label: t("settings.appearance.system"),
+                  hint: t("settings.appearance.systemHint"),
                   preview: "gm-theme-preview-system",
                 },
                 {
                   id: "light" as const,
-                  label: "Light",
-                  hint: "Cool white",
+                  label: t("settings.appearance.light"),
+                  hint: t("settings.appearance.lightHint"),
                   preview: "gm-theme-preview-light",
                 },
                 {
                   id: "dark" as const,
-                  label: "Dark",
-                  hint: "Cool black",
+                  label: t("settings.appearance.dark"),
+                  hint: t("settings.appearance.darkHint"),
                   preview: "gm-theme-preview-dark",
                 },
               ] as const
@@ -198,7 +245,7 @@ export function SettingsScreen() {
                   type="button"
                   onClick={() => void persistTheme(option.id)}
                   className={cn(
-                    "group relative overflow-hidden rounded-[var(--radius-lg)] border p-3 text-left transition-all duration-300 ease-[var(--motion-ease)]",
+                    "group relative overflow-hidden rounded-[var(--radius-lg)] border p-3 text-start transition-all duration-300 ease-[var(--motion-ease)]",
                     active
                       ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)] shadow-[var(--shadow-sm)]"
                       : "border-[var(--color-border)] bg-[var(--color-bg)]/60 hover:-translate-y-0.5 hover:border-[var(--color-border-strong)] hover:shadow-[var(--shadow-md)]",
@@ -215,7 +262,7 @@ export function SettingsScreen() {
                   <p className="text-xs font-semibold text-[var(--color-text)]">{option.label}</p>
                   <p className="mt-0.5 text-[11px] text-[var(--color-text-subtle)]">{option.hint}</p>
                   {active ? (
-                    <span className="absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-[var(--color-accent)] text-[10px] font-bold text-[var(--color-accent-contrast)]">
+                    <span className="absolute end-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-[var(--color-accent)] text-[10px] font-bold text-[var(--color-accent-contrast)]">
                       ✓
                     </span>
                   ) : null}
@@ -226,31 +273,34 @@ export function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection
-          index={2}
-          eyebrow="Guide"
-          title="Interactive walkthrough"
-          purpose="Turn on the in-app guide — Helix highlights each area and explains it step by step."
+          index={3}
+          eyebrow={t("settings.guide.eyebrow")}
+          title={t("settings.guide.title")}
+          purpose={t("settings.guide.purpose")}
         >
           <p className="mb-4 text-xs leading-relaxed text-[var(--color-text-muted)]">
-            Covers Home, the library, adding repos, Changes, repository modes, Git path, and
-            your commit identity. Use Next / Back, or Esc to leave.
+            {t("settings.guide.body")}
           </p>
           <Button
             size="sm"
             onClick={() => {
               startGuidedTour();
-              showFeedback("info", "Guide started", "Follow the highlighted steps.");
+              showFeedback(
+                "info",
+                t("settings.guide.startedTitle"),
+                t("settings.guide.startedBody"),
+              );
             }}
           >
-            Start guided tour
+            {t("settings.guide.start")}
           </Button>
         </SettingsSection>
 
         <SettingsSection
-          index={3}
-          eyebrow="Runtime"
-          title="Git on this computer"
-          purpose={`${branding.displayName} calls the real git binary on your machine.`}
+          index={4}
+          eyebrow={t("settings.git.eyebrow")}
+          title={t("settings.git.title")}
+          purpose={t("settings.git.purpose", { name: branding.displayName })}
           tourId="tour-settings-git"
         >
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -269,10 +319,10 @@ export function SettingsScreen() {
                 )}
               />
               {gitQuery.isLoading
-                ? "Checking…"
+                ? t("settings.git.checking")
                 : gitReady
-                  ? "Git detected"
-                  : "Git not found"}
+                  ? t("settings.git.detected")
+                  : t("settings.git.notFound")}
             </span>
             {gitReady && gitQuery.data?.version ? (
               <span className="forge-mono text-[11px] text-[var(--color-text-subtle)]">
@@ -282,35 +332,34 @@ export function SettingsScreen() {
           </div>
           {gitReady && gitQuery.data?.executablePath ? (
             <p className="mb-3 truncate rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)]/80 px-3 py-2 forge-mono text-[11px] text-[var(--color-text-subtle)]">
-              Using {gitQuery.data.executablePath}
+              {t("settings.git.using", { path: gitQuery.data.executablePath })}
             </p>
           ) : null}
           <Input
-            label="Custom Git path"
-            placeholder="/usr/bin/git  ·  leave empty to use PATH"
+            label={t("settings.git.customPath")}
+            placeholder={t("settings.git.pathPlaceholder")}
             value={gitPath}
             onChange={(event) => setGitPath(event.target.value)}
-            hint="Passwords and SSH keys stay in your OS credential helper / SSH agent."
+            hint={t("settings.git.pathHint")}
           />
           <div className="mt-3">
             <Button size="sm" loading={gitSaveBusy} onClick={() => void saveGitPath()}>
-              Save Git path
+              {t("settings.git.savePath")}
             </Button>
           </div>
         </SettingsSection>
 
         <SettingsSection
-          index={4}
-          eyebrow="Identity"
-          title="Git profile"
-          purpose="Name and email written into new commits — your signature on history."
+          index={5}
+          eyebrow={t("settings.identity.eyebrow")}
+          title={t("settings.identity.title")}
+          purpose={t("settings.identity.purpose")}
           tourId="tour-settings-identity"
         >
           {!activeRepositoryId ? (
             <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg)]/40 px-4 py-5">
               <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-                Open a repository from the sidebar first to load and edit your Git profile for
-                that repo (or save it globally).
+                {t("settings.identity.needRepo")}
               </p>
             </div>
           ) : (
@@ -326,16 +375,16 @@ export function SettingsScreen() {
                 loading={identityQuery.isLoading}
               />
               {identityQuery.isLoading ? (
-                <LoadingState label="Loading profile…" />
+                <LoadingState label={t("settings.identity.loading")} />
               ) : (
                 <div className="space-y-3">
                   <Input
-                    label="Name"
+                    label={t("settings.identity.name")}
                     value={identityName}
                     onChange={(event) => setIdentityName(event.target.value)}
                   />
                   <Input
-                    label="Email"
+                    label={t("settings.identity.email")}
                     value={identityEmail}
                     onChange={(event) => setIdentityEmail(event.target.value)}
                   />
@@ -345,7 +394,7 @@ export function SettingsScreen() {
                       checked={identityGlobal}
                       onChange={(event) => setIdentityGlobal(event.target.checked)}
                     />
-                    Also write to global Git config (~/.gitconfig)
+                    {t("settings.identity.alsoGlobal")}
                   </label>
                   {identityError ? (
                     <p className="text-xs text-[var(--color-danger)]" role="alert">
@@ -353,7 +402,7 @@ export function SettingsScreen() {
                     </p>
                   ) : null}
                   <Button size="sm" onClick={() => void saveIdentity()} loading={identityBusy}>
-                    Save profile
+                    {t("settings.identity.save")}
                   </Button>
                 </div>
               )}
@@ -362,22 +411,28 @@ export function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection
-          index={5}
-          eyebrow="Meta"
-          title="About"
-          purpose={`${branding.displayName} stays local — repositories and Git stay on your machine.`}
+          index={6}
+          eyebrow={t("settings.about.eyebrow")}
+          title={t("settings.about.title")}
+          purpose={t("settings.about.purpose", { name: branding.displayName })}
         >
           <dl className="space-y-2 text-xs">
             <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
-              <dt className="w-20 shrink-0 text-[var(--color-text-subtle)]">App</dt>
+              <dt className="w-20 shrink-0 text-[var(--color-text-subtle)]">
+                {t("settings.about.app")}
+              </dt>
               <dd className="font-medium text-[var(--color-text)]">{branding.displayName}</dd>
             </div>
             <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
-              <dt className="w-20 shrink-0 text-[var(--color-text-subtle)]">Repo</dt>
+              <dt className="w-20 shrink-0 text-[var(--color-text-subtle)]">
+                {t("settings.about.repo")}
+              </dt>
               <dd className="font-medium text-[var(--color-text)]">{branding.repositoryName}</dd>
             </div>
             <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
-              <dt className="w-20 shrink-0 text-[var(--color-text-subtle)]">Id</dt>
+              <dt className="w-20 shrink-0 text-[var(--color-text-subtle)]">
+                {t("settings.about.id")}
+              </dt>
               <dd className="min-w-0 truncate forge-mono text-[var(--color-text-muted)]">
                 {branding.appIdentifier}
               </dd>
@@ -388,7 +443,9 @@ export function SettingsScreen() {
             className="mt-4 text-[11px] font-medium text-[var(--color-accent)] transition-opacity hover:opacity-80"
             onClick={() => setShowDiagnostics((value) => !value)}
           >
-            {showDiagnostics ? "Hide diagnostics" : "Show diagnostics"}
+            {showDiagnostics
+              ? t("settings.about.hideDiagnostics")
+              : t("settings.about.showDiagnostics")}
           </button>
           {showDiagnostics && diagnosticsQuery.data ? (
             <dl className="gm-rise mt-3 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-[var(--color-border)] pt-3 text-[11px]">

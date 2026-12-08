@@ -31,7 +31,7 @@
   --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --sidebar-width: 280px;
-  --sidebar-collapsed-width: 52px;
+  --sidebar-collapsed-width: 60px;
   --statusbar-height: 26px;
   --titlebar-height: 36px;
   --contextbar-height: 40px;
@@ -84,10 +84,10 @@
   --shadow-focus:
     0 0 0 2px var(--color-bg), 0 0 0 3px var(--color-accent),
     0 0 0 5px color-mix(in srgb, var(--color-neon) 35%, transparent);
-  --gradient-brand: linear-gradient(135deg, #2f5bff 0%, #a855f7 48%, #ff2ea6 100%);
+  --gradient-brand: linear-gradient(135deg, #2563eb 0%, #7c3aed 48%, #c026ff 100%);
   --gradient-glow:
-    radial-gradient(ellipse at 20% 0%, color-mix(in srgb, #2f5bff 16%, transparent), transparent 55%),
-    radial-gradient(ellipse at 90% 10%, color-mix(in srgb, #ff2ea6 14%, transparent), transparent 50%);
+    radial-gradient(ellipse at 20% 0%, color-mix(in srgb, #7c3aed 16%, transparent), transparent 55%),
+    radial-gradient(ellipse at 90% 10%, color-mix(in srgb, #c026ff 14%, transparent), transparent 50%);
 }
 
 /* Dark — cool black, luminous blue + neon pink */
@@ -129,8 +129,8 @@
   --shadow-focus:
     0 0 0 2px var(--color-bg), 0 0 0 3px var(--color-accent),
     0 0 12px color-mix(in srgb, var(--color-neon) 45%, transparent);
-  --gradient-brand: linear-gradient(135deg, #4c82ff 0%, #a855f7 45%, #ff4fd8 100%);
+  --gradient-brand: linear-gradient(135deg, #4c82ff 0%, #7c3aed 45%, #c026ff 100%);
   --gradient-glow:
-    radial-gradient(ellipse at 15% 0%, color-mix(in srgb, #4c82ff 20%, transparent), transparent 55%),
-    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, #ff4fd8 16%, transparent), transparent 50%);
+    radial-gradient(ellipse at 15% 0%, color-mix(in srgb, #7c3aed 20%, transparent), transparent 55%),
+    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, #c026ff 16%, transparent), transparent 50%);
 }

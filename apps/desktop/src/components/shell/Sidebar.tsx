@@ -1,14 +1,23 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { branding } from "@gitmanager/design-tokens";
 import { Button, Dialog, Dropdown, EmptyState, Input, LoadingState, cn } from "@gitmanager/ui";
+import { BrandLogo } from "@/components/art/BrandLogo";
 import { HelixMotionArt } from "@/components/art/HelixMotionArt";
 import { RepositoryFolderList } from "@/components/shell/RepositoryFolderList";
 import {
   CloneActionIcon,
   ImportManyActionIcon,
   InitActionIcon,
+  MenuRemoveIcon,
+  NavChangesIcon,
+  NavHomeIcon,
+  NavSettingsIcon,
   OpenRepoActionIcon,
+  RepoIcon,
+  SidebarCollapseIcon,
+  SidebarExpandIcon,
 } from "@/components/shell/TreeIcons";
 import {
   queryKeys,
@@ -23,13 +32,19 @@ import { isWorkingTreeClean } from "@/lib/repository-status";
 import { nativeApi } from "@/services/native";
 import { useUiStore, type AppView } from "@/stores/ui-store";
 
-const NAV_ITEMS: { id: AppView; label: string; mark: string; tour?: string }[] = [
-  { id: "dashboard", label: "Home", mark: "⌂", tour: "tour-nav-home" },
-  { id: "repository", label: "Changes", mark: "⌥", tour: "tour-nav-changes" },
-  { id: "settings", label: "Settings", mark: "⚙", tour: "tour-nav-settings" },
+const NAV_ITEMS: {
+  id: AppView;
+  labelKey: "nav.home" | "nav.changes" | "nav.settings";
+  icon: (props: { className?: string }) => ReactNode;
+  tour?: string;
+}[] = [
+  { id: "dashboard", labelKey: "nav.home", icon: NavHomeIcon, tour: "tour-nav-home" },
+  { id: "repository", labelKey: "nav.changes", icon: NavChangesIcon, tour: "tour-nav-changes" },
+  { id: "settings", labelKey: "nav.settings", icon: NavSettingsIcon, tour: "tour-nav-settings" },
 ];
 
 export function Sidebar() {
+  const { t } = useTranslation();
   const currentView = useUiStore((s) => s.currentView);
   const setView = useUiStore((s) => s.setView);
   const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
@@ -48,7 +63,8 @@ export function Sidebar() {
   const queryClient = useQueryClient();
 
   const [filter, setFilter] = useState("");
-  const [unregisterId, setUnregisterId] = useState<string | null>(null);
+  const [unregisterIds, setUnregisterIds] = useState<string[] | null>(null);
+  const [unregisterBusy, setUnregisterBusy] = useState(false);
   const collapsed = settingsQuery.data?.sidebarCollapsed ?? false;
 
   const repositories = useMemo(() => {
@@ -61,46 +77,86 @@ export function Sidebar() {
     );
   }, [repositoriesQuery.data, filter]);
 
+  const libraryRepositories = useMemo(() => {
+    if (!filter.trim()) return repositories;
+    return repositories.map((repo) => ({ ...repo, groupId: null }));
+  }, [repositories, filter]);
+
+  const libraryGroups = filter.trim() ? [] : (groupsQuery.data ?? []);
+
+  const activeStatus = useMemo(() => {
+    if (!statusQuery.data) return null;
+    return {
+      branch: statusQuery.data.branch.head ?? null,
+      dirty: !isWorkingTreeClean(statusQuery.data),
+      ahead: statusQuery.data.branch.ahead,
+      behind: statusQuery.data.branch.behind,
+    };
+  }, [statusQuery.data]);
+
+  const handleOpenRepository = useCallback(
+    (repositoryId: string) => {
+      void nativeApi.markRepositoryOpened(repositoryId);
+      openRepository(repositoryId);
+    },
+    [openRepository],
+  );
+
   const workspaceName =
     workspacesQuery.data?.find((w) => w.id === workspaceId)?.name ?? branding.displayName;
   const repoCount = repositoriesQuery.data?.length ?? 0;
   const hasRepos = repoCount > 0 || (groupsQuery.data?.length ?? 0) > 0;
 
-  const unregister = async (repositoryId: string) => {
-    await nativeApi.unregisterRepository(repositoryId);
-    await queryClient.invalidateQueries({ queryKey: queryKeys.repositories(workspaceId) });
-    await queryClient.invalidateQueries({ queryKey: queryKeys.recent });
-    await queryClient.invalidateQueries({ queryKey: queryKeys.favorites });
-    if (activeRepositoryId === repositoryId) {
-      useUiStore.getState().setActiveRepositoryId(null);
-      setView("dashboard");
+  const unregister = async (repositoryIds: string[]) => {
+    if (repositoryIds.length === 0) return;
+    setUnregisterBusy(true);
+    try {
+      for (const repositoryId of repositoryIds) {
+        await nativeApi.unregisterRepository(repositoryId);
+      }
+      await queryClient.invalidateQueries({ queryKey: queryKeys.repositories(workspaceId) });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.recent });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.favorites });
+      if (activeRepositoryId && repositoryIds.includes(activeRepositoryId)) {
+        useUiStore.getState().setActiveRepositoryId(null);
+        setView("dashboard");
+      }
+      setUnregisterIds(null);
+    } finally {
+      setUnregisterBusy(false);
     }
-    setUnregisterId(null);
   };
+
+  const unregisterCount = unregisterIds?.length ?? 0;
+  const unregisterTargets = useMemo(() => {
+    if (!unregisterIds?.length) return [];
+    const byId = new Map((repositoriesQuery.data ?? []).map((repo) => [repo.id, repo]));
+    return unregisterIds.map((id) => {
+      const repo = byId.get(id);
+      return {
+        id,
+        name: repo?.name ?? "Repository",
+        path: repo?.path ?? null,
+      };
+    });
+  }, [unregisterIds, repositoriesQuery.data]);
 
   return (
     <aside
       className={cn(
-        "flex shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-sidebar)] transition-[width] duration-[var(--motion-normal)] ease-[var(--motion-ease)]",
+        "flex shrink-0 flex-col border-e border-[var(--color-border)] bg-[var(--color-sidebar)] transition-[width] duration-[var(--motion-normal)] ease-[var(--motion-ease)]",
         collapsed ? "w-[var(--sidebar-collapsed-width)]" : "w-[var(--sidebar-width)]",
       )}
     >
-      <div
-        className={cn(
-          "flex shrink-0 items-center gap-2 border-b border-[var(--color-border)] px-2.5",
-          collapsed ? "justify-center py-2.5" : "h-11 justify-between",
-        )}
-      >
-        {!collapsed ? (
+      {!collapsed ? (
+        <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--color-border)] px-2.5">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span
-                className="flex size-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[10px] font-semibold text-white"
-                style={{ background: "var(--gradient-brand)" }}
-                aria-hidden
-              >
-                H
-              </span>
+              <BrandLogo
+                variant="mark"
+                className="size-7 shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-border)] shadow-[var(--shadow-sm)]"
+                title={branding.displayName}
+              />
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold tracking-tight text-[var(--color-text)]">
                   {branding.displayName}
@@ -111,65 +167,77 @@ export function Sidebar() {
               </div>
             </div>
           </div>
-        ) : (
-          <span
-            className="flex size-7 items-center justify-center rounded-[var(--radius-sm)] text-[10px] font-semibold text-white"
-            style={{ background: "var(--gradient-brand)" }}
-            aria-hidden
-          >
-            H
-          </span>
-        )}
-        {!collapsed ? (
           <button
             type="button"
-            aria-label="Collapse sidebar"
-            className="rounded-[var(--radius-sm)] px-1.5 py-1 text-xs text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]"
+            aria-label={t("shell.collapse")}
+            title={t("shell.collapse")}
+            className="gm-sidebar-collapse"
             onClick={() => updateSettings.mutate({ sidebarCollapsed: true })}
           >
-            ‹
+            <SidebarCollapseIcon />
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       {collapsed ? (
-        <div className="flex flex-1 flex-col items-center gap-1 px-1.5 py-2">
+        <div className="gm-sidebar-rail">
           <button
             type="button"
-            aria-label="Expand sidebar"
-            className="mb-1 rounded-[var(--radius-sm)] px-2 py-1 text-xs text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-subtle)]"
+            className="gm-sidebar-rail-brand"
+            aria-label={t("shell.expand")}
+            title={`${branding.displayName} — ${t("shell.expand")}`}
             onClick={() => updateSettings.mutate({ sidebarCollapsed: false })}
           >
-            ›
+            <BrandLogo
+              variant="mark"
+              className="size-full"
+              imgClassName="rounded-[var(--radius-md)]"
+              title={branding.displayName}
+            />
           </button>
-          {NAV_ITEMS.map((item) => {
-            const disabled = item.id === "repository" && !activeRepositoryId;
-            const active =
-              currentView === item.id ||
-              (item.id === "dashboard" && currentView === "welcome");
-            return (
-              <button
-                key={item.id}
-                type="button"
-                title={item.label}
-                disabled={disabled}
-                data-tour={item.tour}
-                className={cn(
-                  "flex size-8 items-center justify-center rounded-[var(--radius-md)] text-xs transition-colors",
-                  active
-                    ? "bg-[var(--color-selection)] text-[var(--color-accent)]"
-                    : "text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]",
-                  disabled && "cursor-not-allowed opacity-35 hover:bg-transparent",
-                )}
-                onClick={() => {
-                  if (disabled) return;
-                  setView(item.id);
-                }}
-              >
-                {item.mark}
-              </button>
-            );
-          })}
+          <div className="gm-sidebar-rail-sep" aria-hidden />
+          <nav className="gm-sidebar-rail-nav" aria-label="Primary">
+            {NAV_ITEMS.map((item) => {
+              const disabled = item.id === "repository" && !activeRepositoryId;
+              const active =
+                currentView === item.id ||
+                (item.id === "dashboard" && currentView === "welcome");
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={t(item.labelKey)}
+                  aria-label={t(item.labelKey)}
+                  aria-current={active ? "page" : undefined}
+                  disabled={disabled}
+                  data-tour={item.tour}
+                  className={cn(
+                    "gm-sidebar-rail-item",
+                    active && "gm-sidebar-rail-item--active",
+                  )}
+                  onClick={() => {
+                    if (disabled) return;
+                    setView(item.id);
+                  }}
+                >
+                  <Icon />
+                </button>
+              );
+            })}
+          </nav>
+          <div className="gm-sidebar-rail-foot">
+            <div className="gm-sidebar-rail-sep" aria-hidden />
+            <button
+              type="button"
+              aria-label={t("shell.expand")}
+              title={t("shell.expand")}
+              className="gm-sidebar-rail-expand"
+              onClick={() => updateSettings.mutate({ sidebarCollapsed: false })}
+            >
+              <SidebarExpandIcon />
+            </button>
+          </div>
         </div>
       ) : (
         <>
@@ -179,6 +247,7 @@ export function Sidebar() {
               const active =
                 currentView === item.id ||
                 (item.id === "dashboard" && currentView === "welcome");
+              const Icon = item.icon;
               return (
                 <button
                   key={item.id}
@@ -186,7 +255,7 @@ export function Sidebar() {
                   disabled={disabled}
                   data-tour={item.tour}
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-[var(--radius-md)] px-2.5 py-1.5 text-left text-xs transition-colors",
+                    "flex w-full items-center gap-2 rounded-[var(--radius-md)] px-2.5 py-1.5 text-start text-xs transition-colors",
                     active
                       ? "bg-[var(--color-selection)] font-medium text-[var(--color-text)]"
                       : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]",
@@ -197,10 +266,16 @@ export function Sidebar() {
                     setView(item.id);
                   }}
                 >
-                  <span className="w-4 text-center text-[11px] text-[var(--color-text-subtle)]" aria-hidden>
-                    {item.mark}
+                  <span
+                    className={cn(
+                      "flex w-4 items-center justify-center",
+                      active ? "text-[var(--color-accent)]" : "text-[var(--color-text-subtle)]",
+                    )}
+                    aria-hidden
+                  >
+                    <Icon className="size-[15px]" />
                   </span>
-                  {item.label}
+                  {t(item.labelKey)}
                 </button>
               );
             })}
@@ -212,19 +287,19 @@ export function Sidebar() {
             <div className="flex items-end justify-between gap-2 px-0.5">
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)]">
-                  Library
+                  {t("shell.library")}
                 </p>
                 <p className="mt-0.5 truncate text-xs font-semibold tracking-tight text-[var(--color-text)]">
-                  Repositories
+                  {t("shell.repositories")}
                   {repoCount > 0 ? (
-                    <span className="ml-1.5 forge-mono text-[10px] font-normal text-[var(--color-neon)]">
+                    <span className="ms-1.5 forge-mono text-[10px] font-normal text-[var(--color-neon)]">
                       {repoCount}
                     </span>
                   ) : null}
                 </p>
               </div>
               <Dropdown
-                label="Add"
+                label={t("shell.add")}
                 trigger={
                   <span
                     data-tour="tour-add-repo"
@@ -232,28 +307,28 @@ export function Sidebar() {
                     style={{ background: "var(--gradient-brand)" }}
                   >
                     <span aria-hidden>+</span>
-                    Add
+                    {t("shell.add")}
                   </span>
                 }
                 items={[
                   {
                     id: "register",
-                    label: "Open one repo",
+                    label: t("shell.openOneRepo"),
                     onSelect: () => openAddRepository("register"),
                   },
                   {
                     id: "discover",
-                    label: "Import many repos…",
+                    label: t("shell.importManyRepos"),
                     onSelect: () => openAddRepository("discover"),
                   },
                   {
                     id: "clone",
-                    label: "Clone from URL",
+                    label: t("shell.cloneFromUrl"),
                     onSelect: () => openAddRepository("clone"),
                   },
                   {
                     id: "init",
-                    label: "Start a new repo",
+                    label: t("shell.startNewRepo"),
                     onSelect: () => openAddRepository("init"),
                   },
                 ]}
@@ -262,8 +337,8 @@ export function Sidebar() {
 
             {hasRepos ? (
               <Input
-                aria-label="Filter repositories"
-                placeholder="Filter library…"
+                aria-label={t("shell.filterAria")}
+                placeholder={t("shell.filterRepos")}
                 value={filter}
                 onChange={(event) => setFilter(event.target.value)}
                 className="h-8 border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-xs shadow-[var(--shadow-sm)]"
@@ -273,7 +348,7 @@ export function Sidebar() {
             {workspacesQuery.data && workspacesQuery.data.length > 1 ? (
               <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/70 p-1.5">
                 <p className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
-                  Workspaces
+                  {t("shell.workspaces")}
                 </p>
                 <ul className="space-y-0.5">
                   {workspacesQuery.data.map((workspace) => (
@@ -281,7 +356,7 @@ export function Sidebar() {
                       <button
                         type="button"
                         className={cn(
-                          "w-full truncate rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-[11px] transition-colors",
+                          "w-full truncate rounded-[var(--radius-sm)] px-2 py-1.5 text-start text-[11px] transition-colors",
                           workspace.id === workspaceId
                             ? "bg-[var(--color-selection)] font-medium text-[var(--color-text)]"
                             : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)]",
@@ -302,25 +377,25 @@ export function Sidebar() {
             <div className="gm-repo-rail min-h-0 flex-1" data-tour="tour-library">
               <div className="min-h-0 flex-1 overflow-auto forge-scroll p-2">
                 {repositoriesQuery.isLoading || groupsQuery.isLoading ? (
-                  <LoadingState label="Loading library…" />
+                  <LoadingState label={t("shell.loadingLibrary")} />
                 ) : filter && repositories.length === 0 ? (
-                  <EmptyState compact title="No matches" description="Try a different filter." />
+                  <EmptyState compact title={t("shell.noMatches")} description={t("shell.noMatchesBody")} />
                 ) : !hasRepos ? (
                   <div className="gm-repo-empty p-3">
                     <HelixMotionArt
                       variant="galaxy"
-                      className="pointer-events-none absolute -right-2 -top-2 size-20 opacity-65"
+                      className="pointer-events-none absolute -end-2 -top-2 size-20 opacity-65"
                       title="Empty sky — awaiting repositories"
                     />
                     <div className="relative">
                       <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-neon)]">
-                        Start here
+                        {t("shell.startHere")}
                       </p>
                       <h3 className="mt-1 text-sm font-semibold tracking-tight text-[var(--color-text)]">
-                        Your library is empty
+                        {t("shell.libraryEmpty")}
                       </h3>
                       <p className="mt-1 text-[10px] text-[var(--color-text-subtle)]">
-                        Map your first constellation of repos
+                        {t("shell.libraryEmptyHint")}
                       </p>
                       <HelixMotionArt
                         variant="constellation"
@@ -328,8 +403,7 @@ export function Sidebar() {
                         title="Repository constellation map"
                       />
                       <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
-                        Bring in a local Git project. Folders inside Helix are just for organizing —
-                        they are not remotes.
+                        {t("shell.libraryEmptyBody")}
                       </p>
 
                       <div className="mt-3 space-y-1.5">
@@ -343,10 +417,10 @@ export function Sidebar() {
                           </span>
                           <span className="min-w-0">
                             <span className="block text-xs font-semibold text-[var(--color-text)]">
-                              Open one repo
+                              {t("shell.openOneRepo")}
                             </span>
                             <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
-                              Already on disk. Choose the repo folder itself (has `.git`).
+                              {t("shell.openOneHint")}
                             </span>
                           </span>
                         </button>
@@ -360,10 +434,10 @@ export function Sidebar() {
                           </span>
                           <span className="min-w-0">
                             <span className="block text-xs font-semibold text-[var(--color-text)]">
-                              Import many repos
+                              {t("shell.importManyRepos")}
                             </span>
                             <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
-                              Choose a parent folder (e.g. Projects). Helix finds every repo inside.
+                              {t("shell.importManyHint")}
                             </span>
                           </span>
                         </button>
@@ -377,10 +451,10 @@ export function Sidebar() {
                           </span>
                           <span className="min-w-0">
                             <span className="block text-xs font-semibold text-[var(--color-text)]">
-                              Clone from URL
+                              {t("shell.cloneFromUrl")}
                             </span>
                             <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
-                              Not on disk yet. Download from GitHub/GitLab (HTTPS/SSH).
+                              {t("shell.cloneHint")}
                             </span>
                           </span>
                         </button>
@@ -394,10 +468,10 @@ export function Sidebar() {
                           </span>
                           <span className="min-w-0">
                             <span className="block text-xs font-semibold text-[var(--color-text)]">
-                              Start a new repo
+                              {t("shell.startNewRepo")}
                             </span>
                             <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
-                              Empty folder → run `git init` and add it to Helix.
+                              {t("shell.initHint")}
                             </span>
                           </span>
                         </button>
@@ -407,28 +481,12 @@ export function Sidebar() {
                 ) : (
                   <RepositoryFolderList
                     workspaceId={workspaceId}
-                    repositories={
-                      filter
-                        ? repositories.map((repo) => ({ ...repo, groupId: null }))
-                        : repositories
-                    }
-                    groups={filter ? [] : (groupsQuery.data ?? [])}
+                    repositories={libraryRepositories}
+                    groups={libraryGroups}
                     activeRepositoryId={activeRepositoryId}
-                    activeStatus={
-                      statusQuery.data
-                        ? {
-                            branch: statusQuery.data.branch.head ?? null,
-                            dirty: !isWorkingTreeClean(statusQuery.data),
-                            ahead: statusQuery.data.branch.ahead,
-                            behind: statusQuery.data.branch.behind,
-                          }
-                        : null
-                    }
-                    onOpen={(repositoryId) => {
-                      void nativeApi.markRepositoryOpened(repositoryId);
-                      openRepository(repositoryId);
-                    }}
-                    onUnregister={setUnregisterId}
+                    activeStatus={activeStatus}
+                    onOpen={handleOpenRepository}
+                    onUnregister={setUnregisterIds}
                   />
                 )}
               </div>
@@ -438,26 +496,72 @@ export function Sidebar() {
       )}
 
       <Dialog
-        open={unregisterId !== null}
-        title="Remove repository?"
-        description="Removes it from Helix only. Files on disk stay where they are."
-        onClose={() => setUnregisterId(null)}
+        open={unregisterIds !== null}
+        title={t("shell.removeTitle")}
+        description={t("shell.libraryEmptyBody")}
+        className="gm-remove-dialog max-w-md"
+        onClose={() => {
+          if (!unregisterBusy) setUnregisterIds(null);
+        }}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setUnregisterId(null)}>
-              Cancel
+            <Button
+              variant="secondary"
+              disabled={unregisterBusy}
+              onClick={() => setUnregisterIds(null)}
+            >
+              {t("common.cancel")}
             </Button>
             <Button
               variant="danger"
+              loading={unregisterBusy}
               onClick={() => {
-                if (unregisterId) void unregister(unregisterId);
+                if (unregisterIds) void unregister(unregisterIds);
               }}
             >
-              Remove
+              {unregisterCount > 1
+                ? t("shell.removeMany", { count: unregisterCount })
+                : t("shell.removeConfirm")}
             </Button>
           </>
         }
-      />
+      >
+        <div className="gm-remove-banner">
+          <span className="gm-remove-banner-icon" aria-hidden>
+            <MenuRemoveIcon />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[var(--color-text)]">
+              {unregisterCount > 1
+                ? `${unregisterCount} repositories selected`
+                : "This repository will leave your library"}
+            </p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+              You can add them again anytime with Open, Import, or Clone.
+            </p>
+          </div>
+        </div>
+
+        <ul className="gm-remove-list" aria-label="Repositories to remove">
+          {unregisterTargets.map((repo) => (
+            <li key={repo.id} className="gm-remove-row">
+              <span className="gm-remove-row-icon" aria-hidden>
+                <RepoIcon />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-semibold text-[var(--color-text)]">
+                  {repo.name}
+                </span>
+                {repo.path ? (
+                  <span className="mt-0.5 block truncate forge-mono text-[10px] text-[var(--color-text-subtle)]">
+                    {repo.path}
+                  </span>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Dialog>
     </aside>
   );
 }

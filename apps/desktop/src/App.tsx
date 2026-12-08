@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import type { AppLocale } from "@gitmanager/shared-types";
 import { AppShell } from "@/components/shell/AppShell";
 import { useSettingsQuery } from "@/hooks/queries";
+import { applyDocumentLocale, isAppLocale } from "@/i18n";
 import { applyTheme, resolveTheme } from "@/lib/theme";
 import { DashboardScreen } from "@/screens/DashboardScreen";
 import { RepositoryWorkspaceScreen } from "@/screens/RepositoryWorkspaceScreen";
@@ -32,6 +35,23 @@ function ThemeSync() {
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
   }, [settingsQuery.data?.theme]);
+
+  return null;
+}
+
+function LocaleSync() {
+  const settingsQuery = useSettingsQuery();
+  const { i18n } = useTranslation();
+
+  useEffect(() => {
+    const locale: AppLocale = isAppLocale(settingsQuery.data?.locale)
+      ? settingsQuery.data.locale
+      : "en";
+    if (i18n.language !== locale) {
+      void i18n.changeLanguage(locale);
+    }
+    applyDocumentLocale(locale);
+  }, [settingsQuery.data?.locale, i18n]);
 
   return null;
 }
@@ -70,6 +90,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeSync />
+      <LocaleSync />
       <AppShell>
         <BootRouter />
       </AppShell>

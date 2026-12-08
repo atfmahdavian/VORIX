@@ -7,6 +7,7 @@ use crate::error::AppResult;
 #[serde(rename_all = "camelCase")]
 pub struct ApplicationSettings {
     pub theme: String,
+    pub locale: String,
     pub git_executable_path: Option<String>,
     pub default_workspace_id: Option<String>,
     pub onboarding_completed: bool,
@@ -17,6 +18,7 @@ impl Default for ApplicationSettings {
     fn default() -> Self {
         Self {
             theme: "system".into(),
+            locale: "en".into(),
             git_executable_path: None,
             default_workspace_id: None,
             onboarding_completed: false,
@@ -29,6 +31,7 @@ impl Default for ApplicationSettings {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateSettingsInput {
     pub theme: Option<String>,
+    pub locale: Option<String>,
     pub git_executable_path: Option<Option<String>>,
     pub default_workspace_id: Option<Option<String>>,
     pub onboarding_completed: Option<bool>,
@@ -48,6 +51,7 @@ impl SettingsService {
         for (key, value) in rows {
             match key.as_str() {
                 "theme" => settings.theme = value,
+                "locale" => settings.locale = value,
                 "git_executable_path" => {
                     settings.git_executable_path =
                         if value.is_empty() { None } else { Some(value) };
@@ -84,6 +88,16 @@ impl SettingsService {
                 }
             }
         }
+        if let Some(locale) = patch.locale {
+            match locale.as_str() {
+                "en" | "fa" | "fr" | "ar" | "zh" | "ko" | "de" => settings.locale = locale,
+                _ => {
+                    return Err(crate::error::AppError::Validation {
+                        details: "locale must be en, fa, fr, ar, zh, ko, or de".into(),
+                    });
+                }
+            }
+        }
         if let Some(path) = patch.git_executable_path {
             settings.git_executable_path = path.filter(|v| !v.trim().is_empty());
         }
@@ -104,6 +118,7 @@ impl SettingsService {
     async fn persist(pool: &SqlitePool, settings: &ApplicationSettings) -> AppResult<()> {
         let pairs = [
             ("theme", settings.theme.clone()),
+            ("locale", settings.locale.clone()),
             (
                 "git_executable_path",
                 settings.git_executable_path.clone().unwrap_or_default(),

@@ -19,6 +19,7 @@ import {
 const memory: { settings: ApplicationSettings } = {
   settings: {
     theme: "system",
+    locale: "en",
     gitExecutablePath: null,
     defaultWorkspaceId: null,
     onboardingCompleted: false,
@@ -196,6 +197,8 @@ export const nativeApi = {
     rootPath: string;
     maxDepth?: number;
     autoRegister?: boolean;
+    groupId?: string | null;
+    createGroupName?: string | null;
   }) {
     if (!isNativeBackendAvailable()) requireBackend("Discovering repositories");
     return invokeCommand(COMMANDS.discoverRepositories, args);

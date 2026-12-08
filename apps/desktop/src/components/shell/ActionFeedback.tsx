@@ -23,7 +23,7 @@ export function ActionFeedback() {
 
   return (
     <div
-      className="pointer-events-none absolute bottom-3 right-3 z-[var(--z-toast)] max-w-xs"
+      className="pointer-events-none absolute bottom-3 end-3 z-[var(--z-toast)] max-w-xs"
       role="status"
       aria-live="polite"
     >

@@ -149,7 +149,7 @@ export function CommandPalette() {
             >
               <button
                 type="button"
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-[var(--color-bg-subtle)]"
+                className="flex w-full items-center justify-between px-3 py-2 text-start text-sm hover:bg-[var(--color-bg-subtle)]"
                 onClick={() => {
                   action.run();
                   setOpen(false);

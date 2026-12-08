@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 export interface WebStore {
   settings: {
     theme: "system" | "light" | "dark";
+    locale: "en" | "fa" | "fr" | "ar" | "zh" | "ko" | "de";
     gitExecutablePath: string | null;
     defaultWorkspaceId: string | null;
     onboardingCompleted: boolean;
@@ -45,6 +46,7 @@ export interface WebStore {
 const defaultStore = (): WebStore => ({
   settings: {
     theme: "system",
+    locale: "en",
     gitExecutablePath: null,
     defaultWorkspaceId: null,
     onboardingCompleted: false,
@@ -65,7 +67,13 @@ export async function loadStore(): Promise<WebStore> {
   if (cache) return cache;
   try {
     const raw = await readFile(storePath, "utf8");
-    cache = { ...defaultStore(), ...JSON.parse(raw) } as WebStore;
+    const parsed = JSON.parse(raw) as Partial<WebStore>;
+    const base = defaultStore();
+    cache = {
+      ...base,
+      ...parsed,
+      settings: { ...base.settings, ...parsed.settings },
+    };
   } catch {
     cache = defaultStore();
   }

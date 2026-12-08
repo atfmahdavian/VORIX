@@ -537,3 +537,137 @@ export function MenuMoveHereIcon({ className }: IconProps) {
     </>,
   );
 }
+
+function navSvg(className: string | undefined, children: ReactNode) {
+  return (
+    <svg
+      className={className}
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      fill="none"
+      aria-hidden
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Primary shell nav — home / overview */
+export function NavHomeIcon({ className }: IconProps) {
+  return navSvg(
+    className,
+    <>
+      <path
+        d="M3.2 8.1 9 3.4l5.8 4.7"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4.7 7.6v6.2c0 .55.45 1 1 1h2.2v-3.1h2.2v3.1h2.2c.55 0 1-.45 1-1V7.6"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>,
+  );
+}
+
+/** Primary shell nav — changes / working tree */
+export function NavChangesIcon({ className }: IconProps) {
+  return navSvg(
+    className,
+    <>
+      <path
+        d="M5.2 3.2h5.4L14 6.6v8.2c0 .55-.45 1-1 1H5.2c-.55 0-1-.45-1-1V4.2c0-.55.45-1 1-1Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M10.4 3.3V6.5h3.1"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M6.6 10.2h4.8M6.6 12.6h3.2"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+      />
+    </>,
+  );
+}
+
+/** Primary shell nav — settings */
+export function NavSettingsIcon({ className }: IconProps) {
+  return navSvg(
+    className,
+    <>
+      <circle cx="9" cy="9" r="2.15" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="M9 2.6v1.5M9 13.9v1.5M2.6 9h1.5M13.9 9h1.5M4.35 4.35l1.06 1.06M12.59 12.59l1.06 1.06M13.65 4.35l-1.06 1.06M5.41 12.59l-1.06 1.06"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+      />
+    </>,
+  );
+}
+
+/** Collapse the sidebar into the rail */
+export function SidebarCollapseIcon({ className }: IconProps) {
+  return navSvg(
+    className,
+    <>
+      <rect
+        x="2.4"
+        y="3.2"
+        width="13.2"
+        height="11.6"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      />
+      <path d="M7.2 3.2v11.6" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="M11.6 7.1 9.4 9l2.2 1.9"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>,
+  );
+}
+
+/** Expand the rail back to the full sidebar */
+export function SidebarExpandIcon({ className }: IconProps) {
+  return navSvg(
+    className,
+    <>
+      <rect
+        x="2.4"
+        y="3.2"
+        width="13.2"
+        height="11.6"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      />
+      <path d="M7.2 3.2v11.6" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="M9.2 7.1 11.4 9l-2.2 1.9"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>,
+  );
+}

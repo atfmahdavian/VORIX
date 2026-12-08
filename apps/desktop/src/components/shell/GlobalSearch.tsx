@@ -60,7 +60,7 @@ export function GlobalSearch() {
             <li key={repo.id} className="border-b border-[var(--color-border)] last:border-b-0">
               <button
                 type="button"
-                className="flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-[var(--color-bg-subtle)]"
+                className="flex w-full flex-col gap-0.5 px-3 py-2 text-start hover:bg-[var(--color-bg-subtle)]"
                 onClick={() => {
                   void nativeApi.markRepositoryOpened(repo.id);
                   openRepository(repo.id);

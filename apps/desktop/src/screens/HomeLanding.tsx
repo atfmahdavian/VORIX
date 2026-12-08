@@ -1,5 +1,8 @@
+import { useTranslation } from "react-i18next";
 import { branding } from "@gitmanager/design-tokens";
 import { Button } from "@gitmanager/ui";
+import { BrandLogo } from "@/components/art/BrandLogo";
+import { CartoonSpiderField } from "@/components/art/CartoonSpider";
 import { SpiderWebMark } from "@/components/art/SpiderWebMark";
 
 type HomeLandingProps = {
@@ -14,6 +17,7 @@ type HomeLandingProps = {
 export function HomeLanding({ onSetupWorkspace, onOpenSettings }: HomeLandingProps) {
   return (
     <div className="gm-home relative h-full overflow-auto forge-scroll">
+      <CartoonSpiderField className="gm-home-spiders" />
       <Hero onSetupWorkspace={onSetupWorkspace} onOpenSettings={onOpenSettings} />
       <StageSection />
       <PrinciplesSection />
@@ -30,6 +34,7 @@ function Hero({
   onSetupWorkspace: () => void;
   onOpenSettings?: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <section className="gm-home-hero relative isolate overflow-hidden">
       <div className="gm-home-hero-plane" aria-hidden />
@@ -41,33 +46,38 @@ function Hero({
         uid="home-hero"
         rays={14}
         rings={7}
-        title="Helix web"
+        title="VORIX web"
       />
 
       <div className="gm-home-hero-copy relative z-[1]">
-        <p className="gm-home-eyebrow">Local-first Git workspace</p>
+        <BrandLogo
+          variant="mark"
+          className="mb-4 size-16 rounded-[var(--radius-lg)] border border-[var(--color-border)] shadow-[var(--shadow-md)] sm:size-20"
+          title={branding.displayName}
+        />
+        <p className="gm-home-eyebrow">{t("home.eyebrow")}</p>
         <h1 className="gm-home-brand">{branding.displayName}</h1>
-        <p className="gm-home-tagline">{branding.tagline}</p>
-        <p className="gm-home-lead">{branding.description}</p>
+        <p className="gm-home-tagline">{t("brand.tagline")}</p>
+        <p className="gm-home-lead">{t("brand.description")}</p>
 
         <div className="gm-home-cta">
           <Button size="lg" onClick={onSetupWorkspace}>
-            Begin with a workspace
+            {t("home.begin")}
           </Button>
           {onOpenSettings ? (
             <button type="button" className="gm-home-text-link" onClick={onOpenSettings}>
-              Preferences
+              {t("home.preferences")}
             </button>
           ) : null}
         </div>
       </div>
 
       <div className="gm-home-hero-meta" aria-hidden>
-        <span>Desktop</span>
+        <span>{t("home.desktop")}</span>
         <span className="gm-home-dot" />
-        <span>Web</span>
+        <span>{t("home.web")}</span>
         <span className="gm-home-dot" />
-        <span>Native Git</span>
+        <span>{t("home.nativeGit")}</span>
       </div>
     </section>
   );
@@ -75,45 +85,42 @@ function Hero({
 
 /** One purpose: show the product as a visual stage */
 function StageSection() {
+  const { t } = useTranslation();
   return (
     <section className="gm-home-band">
       <div className="gm-home-band-inner">
         <div className="gm-home-band-head">
-          <p className="gm-home-eyebrow">The shell</p>
-          <h2 className="gm-home-title">
-            One composition for every repository you keep nearby.
-          </h2>
+          <p className="gm-home-eyebrow">{t("home.shellEyebrow")}</p>
+          <h2 className="gm-home-title">{t("home.shellTitle")}</h2>
         </div>
 
         <div className="gm-home-stage" aria-hidden>
           <ProductStageArt />
         </div>
 
-        <p className="gm-home-band-note">
-          Library on the left. Diff and history in the center. Commit when the tree is ready —
-          always against the Git installed on your machine.
-        </p>
+        <p className="gm-home-band-note">{t("home.shellNote")}</p>
       </div>
     </section>
   );
 }
 
 function PrinciplesSection() {
+  const { t } = useTranslation();
   const items = [
     {
       n: "01",
-      title: "Git stays the truth",
-      body: "Status, diffs, and remotes come from real git calls — never a fabricated working tree.",
+      title: t("home.principle1Title"),
+      body: t("home.principle1Body"),
     },
     {
       n: "02",
-      title: "A library, not a pile of tabs",
-      body: "Folders organize repos you already own. Drag, import a Projects tree, or clone once.",
+      title: t("home.principle2Title"),
+      body: t("home.principle2Body"),
     },
     {
       n: "03",
-      title: "Quiet precision",
-      body: "Clear ahead/behind, honest conflicts, and commit identity you control in Settings.",
+      title: t("home.principle3Title"),
+      body: t("home.principle3Body"),
     },
   ];
 
@@ -122,13 +129,10 @@ function PrinciplesSection() {
       <div className="gm-home-band-inner">
         <div className="gm-home-band-head gm-home-band-head--split">
           <div>
-            <p className="gm-home-eyebrow">Principles</p>
-            <h2 className="gm-home-title">Built for people who live in many repos.</h2>
+            <p className="gm-home-eyebrow">{t("home.principlesEyebrow")}</p>
+            <h2 className="gm-home-title">{t("home.principlesTitle")}</h2>
           </div>
-          <p className="gm-home-aside">
-            Helix is the calm surface over work Git already does — so twenty local projects feel
-            like one map, not twenty terminals.
-          </p>
+          <p className="gm-home-aside">{t("home.principlesAside")}</p>
         </div>
 
         <ol className="gm-home-principles">
@@ -146,6 +150,7 @@ function PrinciplesSection() {
 }
 
 function ArchitectureSection() {
+  const { t } = useTranslation();
   const stack = ["Tauri 2", "React", "TypeScript", "Rust", "SQLite", "Git CLI"];
 
   return (
@@ -153,16 +158,13 @@ function ArchitectureSection() {
       <div className="gm-home-band-inner">
         <div className="gm-home-band-head gm-home-band-head--split">
           <div>
-            <p className="gm-home-eyebrow">Architecture</p>
-            <h2 className="gm-home-title">Web UI. Native core. Git as the source of truth.</h2>
+            <p className="gm-home-eyebrow">{t("home.architectureEyebrow")}</p>
+            <h2 className="gm-home-title">{t("home.architectureTitle")}</h2>
           </div>
-          <p className="gm-home-aside">
-            Typed IPC, argument-array process execution, and SQLite only for membership —
-            preferences, folders, favorites. Live status always refreshes from Git.
-          </p>
+          <p className="gm-home-aside">{t("home.architectureAside")}</p>
         </div>
 
-        <ul className="gm-home-rail" aria-label="Technology stack">
+        <ul className="gm-home-rail" aria-label={t("home.stackLabel")}>
           {stack.map((item) => (
             <li key={item}>
               <span>{item}</span>
@@ -179,20 +181,21 @@ function ArchitectureSection() {
 }
 
 function SignatureSection({ onSetupWorkspace }: { onSetupWorkspace: () => void }) {
+  const { t } = useTranslation();
   return (
     <section className="gm-home-signature">
       <div className="gm-home-band-inner gm-home-signature-inner">
         <div>
-          <p className="gm-home-eyebrow">Designed by</p>
+          <p className="gm-home-eyebrow">{t("home.designedBy")}</p>
           <p className="gm-home-credit">{branding.designer}</p>
-          <p className="gm-home-signature-line">{branding.tagline}</p>
+          <p className="gm-home-signature-line">{t("brand.tagline")}</p>
         </div>
         <div className="gm-home-signature-actions">
           <Button size="lg" onClick={onSetupWorkspace}>
-            Set up workspace
+            {t("home.setupWorkspace")}
           </Button>
           <p className="forge-mono text-[11px] text-[var(--color-text-subtle)]">
-            {branding.repositoryName} · local-first
+            {branding.repositoryName} · {t("home.localFirst")}
           </p>
         </div>
       </div>
@@ -200,141 +203,87 @@ function SignatureSection({ onSetupWorkspace }: { onSetupWorkspace: () => void }
   );
 }
 
-/** Stylized product chrome — visual anchor for the shell */
 function ProductStageArt() {
   return (
-    <svg viewBox="0 0 960 520" className="gm-home-stage-svg" fill="none">
+    <svg viewBox="0 0 960 420" className="gm-home-stage-svg" role="presentation">
       <defs>
-        <linearGradient id="gm-stage-stroke" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0%" stopColor="var(--color-accent)" />
-          <stop offset="100%" stopColor="var(--color-neon)" />
+        <linearGradient id="stage-glow" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.55" />
+          <stop offset="55%" stopColor="var(--color-neon)" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.15" />
         </linearGradient>
-        <linearGradient id="gm-stage-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--color-bg-elevated)" stopOpacity="0.95" />
-          <stop offset="100%" stopColor="var(--color-bg)" stopOpacity="0.9" />
-        </linearGradient>
-        <linearGradient id="gm-stage-glow" x1="0.2" y1="0" x2="0.9" y2="1">
-          <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="var(--color-neon)" stopOpacity="0.08" />
+        <linearGradient id="stage-panel" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="color-mix(in srgb, var(--color-bg-elevated) 92%, white)" />
+          <stop offset="100%" stopColor="color-mix(in srgb, var(--color-bg-subtle) 88%, transparent)" />
         </linearGradient>
       </defs>
-
+      <rect x="48" y="48" width="864" height="324" rx="28" fill="url(#stage-panel)" />
       <rect
-        x="24"
-        y="28"
-        width="912"
-        height="464"
-        rx="22"
-        fill="url(#gm-stage-fill)"
-        stroke="url(#gm-stage-stroke)"
-        strokeWidth="1.4"
-        className="gm-home-stage-frame"
+        x="48"
+        y="48"
+        width="864"
+        height="324"
+        rx="28"
+        fill="none"
+        stroke="url(#stage-glow)"
+        strokeWidth="1.5"
       />
-      <rect x="24" y="28" width="912" height="36" rx="22" fill="var(--color-bg-muted)" opacity="0.55" />
-      <rect x="24" y="52" width="912" height="12" fill="var(--color-bg-muted)" opacity="0.35" />
-      <circle cx="48" cy="46" r="4" fill="var(--color-neon)" opacity="0.7" />
-      <circle cx="66" cy="46" r="4" fill="var(--color-accent)" opacity="0.55" />
-      <circle cx="84" cy="46" r="4" fill="var(--color-border-strong)" opacity="0.8" />
-
-      {/* Sidebar */}
-      <rect x="40" y="78" width="200" height="392" rx="12" fill="var(--color-sidebar)" opacity="0.9" />
+      <rect x="72" y="72" width="200" height="276" rx="18" fill="color-mix(in srgb, var(--color-bg) 70%, transparent)" />
+      <rect x="292" y="72" width="596" height="168" rx="18" fill="color-mix(in srgb, var(--color-bg) 55%, transparent)" />
+      <rect x="292" y="256" width="280" height="92" rx="16" fill="color-mix(in srgb, var(--color-accent) 12%, transparent)" />
+      <rect x="588" y="256" width="300" height="92" rx="16" fill="color-mix(in srgb, var(--color-neon) 10%, transparent)" />
+      <circle cx="120" cy="118" r="7" fill="var(--color-accent)" />
+      <circle cx="148" cy="118" r="7" fill="var(--color-neon)" />
+      <circle cx="176" cy="118" r="7" fill="var(--color-border-strong)" />
       <path
-        d="M58 104 H180 M58 128 H152 M58 152 H168"
-        stroke="var(--color-text-subtle)"
-        strokeOpacity="0.45"
-        strokeWidth="3"
+        d="M120 180 H220 M120 208 H200 M120 236 H210 M120 264 H190"
+        stroke="color-mix(in srgb, var(--color-text-subtle) 45%, transparent)"
+        strokeWidth="6"
         strokeLinecap="round"
       />
-      <rect x="54" y="178" width="172" height="44" rx="8" fill="url(#gm-stage-glow)" />
-      <rect x="54" y="234" width="172" height="28" rx="6" fill="var(--color-bg-muted)" opacity="0.7" />
-      <rect x="54" y="274" width="172" height="28" rx="6" fill="var(--color-bg-muted)" opacity="0.45" />
-      <rect x="54" y="314" width="172" height="28" rx="6" fill="var(--color-bg-muted)" opacity="0.35" />
-
-      {/* Main panes */}
-      <rect x="256" y="78" width="300" height="392" rx="12" fill="var(--color-bg-elevated)" opacity="0.75" />
-      <rect x="572" y="78" width="348" height="240" rx="12" fill="var(--color-bg-elevated)" opacity="0.75" />
-      <rect x="572" y="334" width="348" height="136" rx="12" fill="var(--color-bg-elevated)" opacity="0.75" />
-
       <path
-        d="M276 110 H420 M276 142 H500 M276 174 H460 M276 206 H480"
-        stroke="url(#gm-stage-stroke)"
-        strokeOpacity="0.45"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        className="gm-home-stage-lines"
-      />
-      <rect x="276" y="248" width="248" height="8" rx="4" fill="var(--color-accent)" opacity="0.35" />
-      <rect x="276" y="272" width="180" height="8" rx="4" fill="var(--color-neon)" opacity="0.28" />
-      <rect x="276" y="296" width="210" height="8" rx="4" fill="var(--color-accent)" opacity="0.2" />
-
-      <path
-        d="M596 118 H860 M596 150 H820 M596 182 H840 M596 214 H790"
-        stroke="var(--color-border-strong)"
-        strokeOpacity="0.55"
-        strokeWidth="2"
+        d="M330 120 H820 M330 156 H760 M330 192 H800"
+        stroke="color-mix(in srgb, var(--color-text-subtle) 35%, transparent)"
+        strokeWidth="5"
         strokeLinecap="round"
       />
-      <rect
-        x="596"
-        y="360"
-        width="300"
-        height="72"
-        rx="10"
-        stroke="url(#gm-stage-stroke)"
-        strokeWidth="1.25"
-        fill="color-mix(in srgb, var(--color-accent) 8%, transparent)"
-      />
-      <text x="620" y="402" className="gm-home-stage-label">
-        Commit
-      </text>
     </svg>
   );
 }
 
-/** Architecture as connected nodes — web-inspired, not boxes */
 function ArchitectureWeb() {
   return (
-    <svg viewBox="0 0 880 220" className="gm-home-arch-svg" fill="none">
+    <svg viewBox="0 0 720 220" className="gm-home-arch-svg" role="presentation">
       <defs>
-        <linearGradient id="gm-arch-g" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="var(--color-accent)" />
-          <stop offset="100%" stopColor="var(--color-neon)" />
+        <linearGradient id="arch-line" x1="0%" y1="50%" x2="100%" y2="50%">
+          <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.15" />
+          <stop offset="50%" stopColor="var(--color-neon)" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.15" />
         </linearGradient>
       </defs>
       <path
-        d="M120 110 H280 M280 110 H440 M440 110 H600 M600 70 V150 M600 70 H760 M600 150 H760"
-        stroke="url(#gm-arch-g)"
-        strokeWidth="1.4"
-        strokeOpacity="0.55"
-        strokeDasharray="5 7"
-        className="gm-home-flow-line"
+        d="M60 110 C180 30, 280 190, 360 110 C440 30, 540 190, 660 110"
+        fill="none"
+        stroke="url(#arch-line)"
+        strokeWidth="2.5"
       />
       {[
-        [120, 110, "UI"],
-        [280, 110, "IPC"],
-        [440, 110, "Rust"],
-        [760, 70, "git"],
-        [760, 150, "SQLite"],
-      ].map(([x, y, label], i) => (
-        <g key={String(label)} className="gm-home-arch-node">
-          <circle
-            cx={x as number}
-            cy={y as number}
-            r="28"
-            fill="var(--color-bg-elevated)"
-            stroke="url(#gm-arch-g)"
-            strokeWidth="1.5"
-            strokeOpacity={0.7 + (i % 2) * 0.15}
-          />
-          <text
-            x={x as number}
-            y={(y as number) + 4}
-            textAnchor="middle"
-            className="gm-home-diagram-label"
-          >
-            {label as string}
-          </text>
-        </g>
+        [60, 110],
+        [180, 70],
+        [300, 140],
+        [360, 110],
+        [420, 80],
+        [540, 150],
+        [660, 110],
+      ].map(([cx, cy], i) => (
+        <circle
+          key={i}
+          cx={cx}
+          cy={cy}
+          r={i === 3 ? 9 : 6}
+          fill={i % 2 === 0 ? "var(--color-accent)" : "var(--color-neon)"}
+          opacity={0.85}
+        />
       ))}
     </svg>
   );
