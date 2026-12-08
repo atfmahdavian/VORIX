@@ -24,6 +24,8 @@ export const queryKeys = {
     ["repository-identity", repositoryId] as const,
   repositoryHistory: (repositoryId: string, search?: string | null) =>
     ["repository-history", repositoryId, search ?? ""] as const,
+  workspaceContributors: (workspaceId?: string | null) =>
+    ["workspace-contributors", workspaceId ?? "none"] as const,
   commitFiles: (repositoryId: string, commitHash: string) =>
     ["commit-files", repositoryId, commitHash] as const,
   repositoryDiff: (
@@ -85,6 +87,15 @@ export function useRepositoriesQuery(workspaceId?: string | null) {
   return useQuery({
     queryKey: queryKeys.repositories(workspaceId),
     queryFn: () => nativeApi.listRepositories(workspaceId),
+  });
+}
+
+export function useWorkspaceContributorActivityQuery(workspaceId?: string | null) {
+  return useQuery({
+    queryKey: queryKeys.workspaceContributors(workspaceId),
+    queryFn: () => nativeApi.listWorkspaceContributorActivity(workspaceId!),
+    enabled: Boolean(workspaceId),
+    staleTime: 60_000,
   });
 }
 

@@ -424,6 +424,17 @@ export const nativeApi = {
     return invokeCommand(COMMANDS.listCommitFiles, { repositoryId, commitHash });
   },
 
+  async listWorkspaceContributorActivity(
+    workspaceId: string,
+    maxCommitsPerRepo?: number,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Loading contributor activity");
+    return invokeCommand(COMMANDS.listWorkspaceContributorActivity, {
+      workspaceId,
+      maxCommitsPerRepo,
+    });
+  },
+
   async diffRepositoryPath(
     repositoryId: string,
     query: DiffQuery,

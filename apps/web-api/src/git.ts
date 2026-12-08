@@ -193,3 +193,88 @@ export async function listCommits(
   const nextCursor = hasMore ? `${commits.at(-1)!.hash}^` : null;
   return { commits, nextCursor };
 }
+
+export type ContributorActivity = {
+  name: string;
+  email: string;
+  commits: number;
+  additions: number;
+  deletions: number;
+  changes: number;
+};
+
+export async function contributorStats(
+  path: string,
+  maxCommits = 2000,
+): Promise<ContributorActivity[]> {
+  const limit = Math.min(Math.max(maxCommits, 50), 8000);
+  const { stdout } = await runGit(path, [
+    "log",
+    "--all",
+    `--max-count=${limit}`,
+    "--no-merges",
+    "--pretty=format:%x1e%aN%x1f%aE",
+    "--numstat",
+  ]);
+  return parseContributorNumstat(stdout);
+}
+
+function parseContributorNumstat(stdout: string): ContributorActivity[] {
+  type Acc = {
+    name: string;
+    email: string;
+    commits: number;
+    additions: number;
+    deletions: number;
+  };
+  const byEmail = new Map<string, Acc>();
+  let current: string | null = null;
+
+  for (const raw of stdout.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    if (!line) continue;
+
+    if (line.startsWith("\x1e")) {
+      const rest = line.slice(1);
+      const [nameRaw, emailRaw] = rest.split("\x1f");
+      const name = (nameRaw ?? "Unknown").trim() || "Unknown";
+      const email = (emailRaw ?? "").trim();
+      const key = (email || name).toLowerCase();
+      let entry = byEmail.get(key);
+      if (!entry) {
+        entry = { name, email, commits: 0, additions: 0, deletions: 0 };
+        byEmail.set(key, entry);
+      } else {
+        if (!entry.name) entry.name = name;
+        if (!entry.email && email) entry.email = email;
+      }
+      entry.commits += 1;
+      current = key;
+      continue;
+    }
+
+    if (!current) continue;
+    const entry = byEmail.get(current);
+    if (!entry) continue;
+    const [addS = "0", delS = "0"] = line.split("\t");
+    if (addS === "-" || delS === "-") continue;
+    entry.additions += Number.parseInt(addS, 10) || 0;
+    entry.deletions += Number.parseInt(delS, 10) || 0;
+  }
+
+  return [...byEmail.values()]
+    .map((a) => ({
+      name: a.name || a.email || "Unknown",
+      email: a.email,
+      commits: a.commits,
+      additions: a.additions,
+      deletions: a.deletions,
+      changes: a.additions + a.deletions,
+    }))
+    .sort(
+      (a, b) =>
+        b.commits - a.commits ||
+        b.changes - a.changes ||
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+    );
+}

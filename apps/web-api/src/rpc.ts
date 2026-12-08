@@ -4,11 +4,13 @@ import {
   assertGitRepo,
   detectGit,
   GitError,
+  contributorStats,
   listCommits,
   parseStatusPorcelainV2,
   readRemoteUrl,
   repoDisplayName,
   runGit,
+  type ContributorActivity,
 } from "./git.js";
 import { selectDirectory } from "./select-directory.js";
 import { loadStore, newId, nowIso, saveStore, type WebStore } from "./store.js";
@@ -536,6 +538,75 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
             return { status: status ?? "M", path: pathParts.join("\t") };
           });
         return ok(files);
+      }
+      case "list_workspace_contributor_activity": {
+        const store = await loadStore();
+        const workspaceId = String(args.workspaceId);
+        const maxCommits = Math.min(
+          Math.max(Number(args.maxCommitsPerRepo ?? 2000) || 2000, 50),
+          8000,
+        );
+        const repos = store.repositories.filter((r) => r.workspaceId === workspaceId);
+        type Acc = {
+          name: string;
+          email: string;
+          commits: number;
+          additions: number;
+          deletions: number;
+        };
+        const merged = new Map<string, Acc>();
+        let scanned = 0;
+        for (const repo of repos) {
+          let stats: ContributorActivity[];
+          try {
+            stats = await contributorStats(repo.path, maxCommits);
+          } catch {
+            continue;
+          }
+          scanned += 1;
+          for (const row of stats) {
+            const key = (row.email.trim() || row.name).toLowerCase();
+            let entry = merged.get(key);
+            if (!entry) {
+              entry = {
+                name: row.name,
+                email: row.email,
+                commits: 0,
+                additions: 0,
+                deletions: 0,
+              };
+              merged.set(key, entry);
+            } else {
+              if (!entry.name) entry.name = row.name;
+              if (!entry.email && row.email) entry.email = row.email;
+            }
+            entry.commits += row.commits;
+            entry.additions += row.additions;
+            entry.deletions += row.deletions;
+          }
+        }
+        const contributors = [...merged.values()]
+          .map((a) => ({
+            name: a.name || a.email || "Unknown",
+            email: a.email,
+            commits: a.commits,
+            additions: a.additions,
+            deletions: a.deletions,
+            changes: a.additions + a.deletions,
+          }))
+          .sort(
+            (a, b) =>
+              b.commits - a.commits ||
+              b.changes - a.changes ||
+              a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+          )
+          .slice(0, 24);
+        return ok({
+          contributors,
+          repositoryCount: repos.length,
+          scannedRepositoryCount: scanned,
+          maxCommitsPerRepo: maxCommits,
+        });
       }
       case "diff_repository_path": {
         const store = await loadStore();

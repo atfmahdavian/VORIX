@@ -148,7 +148,11 @@ export function Dropdown({
           aria-label={ariaLabel ?? "Open menu"}
           data-open={open}
           className="gm-menu-trigger"
+          onPointerDown={(event) => {
+            event.stopPropagation();
+          }}
           onClick={(event) => {
+            event.preventDefault();
             event.stopPropagation();
             setOpen((value) => !value);
           }}

@@ -25,7 +25,9 @@ use crate::commands::{
         assign_repository_group, create_repository_group, delete_repository_group,
         list_repository_groups, move_repository_group, rename_repository_group,
     },
-    history::{list_commit_files, list_repository_commits},
+    history::{
+        list_commit_files, list_repository_commits, list_workspace_contributor_activity,
+    },
     identity::{get_repository_identity, set_repository_identity},
     remote::{
         add_repository_remote, fetch_repository, list_repository_remotes, pull_repository,
@@ -128,6 +130,7 @@ pub fn run() {
             push_repository,
             list_repository_commits,
             list_commit_files,
+            list_workspace_contributor_activity,
             diff_repository_path,
             init_repository,
             clone_repository,

@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use serde::Serialize;
@@ -31,6 +32,27 @@ pub struct CommitHistoryPage {
 pub struct CommitFileChange {
     pub path: String,
     pub status: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ContributorActivity {
+    pub name: String,
+    pub email: String,
+    pub commits: u32,
+    pub additions: u64,
+    pub deletions: u64,
+    /// additions + deletions (line churn)
+    pub changes: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceContributorActivity {
+    pub contributors: Vec<ContributorActivity>,
+    pub repository_count: u32,
+    pub scanned_repository_count: u32,
+    pub max_commits_per_repo: u32,
 }
 
 pub struct HistoryService;
@@ -125,6 +147,120 @@ impl HistoryService {
         }
         Ok(files)
     }
+
+    /// Aggregate commits and line churn per author (email key).
+    pub async fn contributor_stats(
+        runner: &GitRunner,
+        repo_path: &Path,
+        max_commits: u32,
+    ) -> AppResult<Vec<ContributorActivity>> {
+        let max_commits = max_commits.clamp(50, 8_000);
+        let output = runner
+            .run_checked(GitCommandSpec {
+                args: vec![
+                    "log".into(),
+                    "--all".into(),
+                    format!("--max-count={max_commits}"),
+                    "--no-merges".into(),
+                    // Record separator + author name/email, then numstat lines.
+                    "--pretty=format:%x1e%aN%x1f%aE".into(),
+                    "--numstat".into(),
+                ],
+                cwd: Some(repo_path.to_path_buf()),
+                timeout: default_timeout(),
+                cancel: None,
+                on_stderr_progress: None,
+            })
+            .await?;
+
+        Ok(parse_contributor_numstat(&output.stdout))
+    }
+}
+
+fn parse_contributor_numstat(stdout: &str) -> Vec<ContributorActivity> {
+    #[derive(Default)]
+    struct Acc {
+        name: String,
+        email: String,
+        commits: u32,
+        additions: u64,
+        deletions: u64,
+    }
+
+    let mut by_email: HashMap<String, Acc> = HashMap::new();
+    let mut current: Option<String> = None;
+
+    for raw in stdout.split('\n') {
+        let line = raw.trim_end_matches('\r');
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix('\u{1e}') {
+            let mut parts = rest.split('\u{1f}');
+            let name = parts.next().unwrap_or("Unknown").trim();
+            let email = parts.next().unwrap_or("").trim();
+            let key = if email.is_empty() {
+                name.to_ascii_lowercase()
+            } else {
+                email.to_ascii_lowercase()
+            };
+            let entry = by_email.entry(key.clone()).or_insert_with(|| Acc {
+                name: name.to_string(),
+                email: email.to_string(),
+                ..Acc::default()
+            });
+            if entry.name.is_empty() {
+                entry.name = name.to_string();
+            }
+            if entry.email.is_empty() && !email.is_empty() {
+                entry.email = email.to_string();
+            }
+            entry.commits = entry.commits.saturating_add(1);
+            current = Some(key);
+            continue;
+        }
+
+        let Some(key) = current.as_ref() else {
+            continue;
+        };
+        let Some(entry) = by_email.get_mut(key) else {
+            continue;
+        };
+        // numstat: additions \t deletions \t path  (or - for binary)
+        let mut cols = line.split('\t');
+        let add_s = cols.next().unwrap_or("0");
+        let del_s = cols.next().unwrap_or("0");
+        if add_s == "-" || del_s == "-" {
+            continue;
+        }
+        let add: u64 = add_s.parse().unwrap_or(0);
+        let del: u64 = del_s.parse().unwrap_or(0);
+        entry.additions = entry.additions.saturating_add(add);
+        entry.deletions = entry.deletions.saturating_add(del);
+    }
+
+    let mut out: Vec<ContributorActivity> = by_email
+        .into_values()
+        .map(|a| ContributorActivity {
+            changes: a.additions.saturating_add(a.deletions),
+            name: if a.name.is_empty() {
+                a.email.clone()
+            } else {
+                a.name
+            },
+            email: a.email,
+            commits: a.commits,
+            additions: a.additions,
+            deletions: a.deletions,
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        b.commits
+            .cmp(&a.commits)
+            .then(b.changes.cmp(&a.changes))
+            .then(a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+    });
+    out
 }
 
 async fn fetch_commit_page(

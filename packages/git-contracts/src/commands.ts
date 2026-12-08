@@ -9,6 +9,7 @@ import type {
   CommitHistoryPage,
   CommitInput,
   CreateWorkspaceInput,
+  WorkspaceContributorActivity,
   DiffQuery,
   DiscoveryResult,
   FavoriteRepository,
@@ -74,6 +75,7 @@ export const COMMANDS = {
   pushRepository: "push_repository",
   listRepositoryCommits: "list_repository_commits",
   listCommitFiles: "list_commit_files",
+  listWorkspaceContributorActivity: "list_workspace_contributor_activity",
   diffRepositoryPath: "diff_repository_path",
   initRepository: "init_repository",
   cloneRepository: "clone_repository",
@@ -287,6 +289,10 @@ export interface CommandMap {
   list_commit_files: {
     args: { repositoryId: string; commitHash: string };
     result: { path: string; status: string }[];
+  };
+  list_workspace_contributor_activity: {
+    args: { workspaceId: string; maxCommitsPerRepo?: number };
+    result: WorkspaceContributorActivity;
   };
   diff_repository_path: {
     args: DiffQuery & { repositoryId: string; operationId?: string };

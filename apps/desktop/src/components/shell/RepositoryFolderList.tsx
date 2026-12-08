@@ -858,7 +858,7 @@ function RepoRow({
       <div
         title={`${repo.path} — drag to move between local folders`}
         className={cn(
-          "gm-tree-repo flex w-full items-center gap-1 rounded-[var(--radius-md)] py-1.5 pl-1 pr-7 text-left",
+          "gm-tree-repo flex w-full items-center gap-0.5 rounded-[var(--radius-md)] py-1.5 pl-1 pr-0.5 text-left",
           active && "gm-tree-repo--active",
           !active && selected && "gm-tree-repo--selected",
         )}
@@ -931,13 +931,12 @@ function RepoRow({
             </span>
           </span>
         </button>
-      </div>
-      <div className="gm-tree-more absolute right-1 top-1/2 -translate-y-1/2">
         <Dropdown
           label="⋯"
           ariaLabel={`Actions for ${repo.name}`}
           menuTitle={repo.name}
           menuSubtitle="Repository"
+          className="gm-tree-more shrink-0"
           items={[
             {
               id: "open",

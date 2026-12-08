@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, LoadingState, cn } from "@gitmanager/ui";
 import type { Repository } from "@gitmanager/shared-types";
 import { HelixMotionArt } from "@/components/art/HelixMotionArt";
+import { ContributorActivityPanel } from "@/components/dashboard/ContributorActivity";
 import { LibraryVisuals } from "@/components/dashboard/LibraryVisuals";
 import {
   queryKeys,
@@ -10,6 +11,7 @@ import {
   useRecentRepositoriesQuery,
   useRepositoriesQuery,
   useRepositoryGroupsQuery,
+  useWorkspaceContributorActivityQuery,
   useWorkspacesQuery,
 } from "@/hooks/queries";
 import { nativeApi } from "@/services/native";
@@ -99,6 +101,7 @@ export function DashboardScreen() {
   const groupsQuery = useRepositoryGroupsQuery(workspaceId);
   const recentQuery = useRecentRepositoriesQuery();
   const favoritesQuery = useFavoriteRepositoriesQuery();
+  const contributorsQuery = useWorkspaceContributorActivityQuery(workspaceId);
   const queryClient = useQueryClient();
 
   const favoriteIds = useMemo(
@@ -242,6 +245,20 @@ export function DashboardScreen() {
               groups={groups}
               recent={recentEntries}
               favoriteCount={favorites.length}
+            />
+
+            <ContributorActivityPanel
+              contributors={contributorsQuery.data?.contributors ?? []}
+              loading={contributorsQuery.isLoading}
+              error={
+                contributorsQuery.isError
+                  ? contributorsQuery.error instanceof Error
+                    ? contributorsQuery.error.message
+                    : "Could not load contributor activity"
+                  : null
+              }
+              scannedRepos={contributorsQuery.data?.scannedRepositoryCount}
+              totalRepos={contributorsQuery.data?.repositoryCount}
             />
 
             <div className="grid gap-8 lg:grid-cols-2">

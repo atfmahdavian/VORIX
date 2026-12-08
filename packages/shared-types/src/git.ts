@@ -74,6 +74,26 @@ export const CommitFileChangeSchema = z.object({
 });
 export type CommitFileChange = z.infer<typeof CommitFileChangeSchema>;
 
+export const ContributorActivitySchema = z.object({
+  name: z.string(),
+  email: z.string(),
+  commits: z.number().int().nonnegative(),
+  additions: z.number().int().nonnegative(),
+  deletions: z.number().int().nonnegative(),
+  changes: z.number().int().nonnegative(),
+});
+export type ContributorActivity = z.infer<typeof ContributorActivitySchema>;
+
+export const WorkspaceContributorActivitySchema = z.object({
+  contributors: z.array(ContributorActivitySchema),
+  repositoryCount: z.number().int().nonnegative(),
+  scannedRepositoryCount: z.number().int().nonnegative(),
+  maxCommitsPerRepo: z.number().int().nonnegative(),
+});
+export type WorkspaceContributorActivity = z.infer<
+  typeof WorkspaceContributorActivitySchema
+>;
+
 export const DiffLineSchema = z.object({
   kind: z.string(),
   text: z.string(),
