@@ -22,6 +22,7 @@ import type {
   GitTag,
   FilePreview,
   GithubAuthStatus,
+  GithubProfile,
   GithubIssue,
   GithubPullRequest,
   GitHook,
@@ -127,6 +128,7 @@ export const COMMANDS = {
   pushRepositoryTag: "push_repository_tag",
   getRepositoryGitignore: "get_repository_gitignore",
   setRepositoryGitignore: "set_repository_gitignore",
+  ignoreRepositoryPaths: "ignore_repository_paths",
   openRepositoryInSystem: "open_repository_in_system",
   readRepositoryFilePreview: "read_repository_file_preview",
   listRepositorySubmodules: "list_repository_submodules",
@@ -135,6 +137,7 @@ export const COMMANDS = {
   getGithubAuthStatus: "get_github_auth_status",
   startGithubWebLogin: "start_github_web_login",
   logoutGithub: "logout_github",
+  lookupGithubProfile: "lookup_github_profile",
   createRepositoryPullRequest: "create_repository_pull_request",
   checkoutRepositoryPullRequest: "checkout_repository_pull_request",
   listRepositoryCiChecks: "list_repository_ci_checks",
@@ -589,15 +592,24 @@ export interface CommandMap {
     args: { repositoryId: string; contents: string };
     result: void;
   };
+  ignore_repository_paths: {
+    args: {
+      repositoryId: string;
+      patterns: string[];
+      paths?: string[] | null;
+    };
+    result: void;
+  };
   open_repository_in_system: {
     args: {
       repositoryId: string;
       action: "reveal" | "terminal" | "editor";
+      path?: string | null;
     };
     result: void;
   };
   read_repository_file_preview: {
-    args: { repositoryId: string; path: string };
+    args: { repositoryId: string; path: string; commitHash?: string | null };
     result: FilePreview;
   };
   list_repository_submodules: {
@@ -623,6 +635,13 @@ export interface CommandMap {
   logout_github: {
     args: Record<string, never>;
     result: GithubAuthStatus;
+  };
+  lookup_github_profile: {
+    args: {
+      login?: string | null;
+      email?: string | null;
+    };
+    result: GithubProfile | null;
   };
   create_repository_pull_request: {
     args: {

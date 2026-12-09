@@ -16,6 +16,10 @@ pub struct StashEntry {
     pub reflog_selector: String,
     pub message: String,
     pub created_at: String,
+    /// Stable commit hash for this stash entry (pins / spaces).
+    pub commit_hash: String,
+    /// Branch parsed from common stash subjects, when present.
+    pub branch: Option<String>,
 }
 
 pub struct StashService;
@@ -30,8 +34,8 @@ impl StashService {
                 vec![
                     "stash".into(),
                     "list".into(),
-                    // %gs = reflog subject (stash message); %cI = ISO committer date.
-                    "--format=%gd%x1f%gs%x1f%cI".into(),
+                    // %gs subject · %cI date · %H stash commit (stable id)
+                    "--format=%gd%x1f%gs%x1f%cI%x1f%H".into(),
                 ],
                 Some(repo_path.to_path_buf()),
             ))
@@ -52,22 +56,27 @@ impl StashService {
             if line.trim().is_empty() {
                 continue;
             }
-            let mut parts = line.splitn(3, '\u{1f}');
+            let mut parts = line.splitn(4, '\u{1f}');
             let Some(selector) = parts.next().map(str::trim).filter(|v| !v.is_empty()) else {
                 continue;
             };
-            let message = parts.next().unwrap_or("").trim().to_string();
+            let message_raw = parts.next().unwrap_or("").trim().to_string();
             let created_at = parts.next().unwrap_or("").trim().to_string();
+            let commit_hash = parts.next().unwrap_or("").trim().to_string();
             let index = parse_stash_index(selector).unwrap_or(entries.len() as u32);
+            let message = if message_raw.is_empty() {
+                "WIP".into()
+            } else {
+                message_raw
+            };
+            let branch = parse_stash_branch(&message);
             entries.push(StashEntry {
                 index,
                 reflog_selector: selector.to_string(),
-                message: if message.is_empty() {
-                    "WIP".into()
-                } else {
-                    message
-                },
+                message,
                 created_at,
+                commit_hash,
+                branch,
             });
         }
         Ok(entries)
@@ -183,6 +192,21 @@ fn parse_stash_index(selector: &str) -> Option<u32> {
         .strip_prefix("stash@{")
         .and_then(|v| v.strip_suffix('}'))?;
     inner.parse().ok()
+}
+
+fn parse_stash_branch(message: &str) -> Option<String> {
+    // Common Git formats: "WIP on main: …" / "On feature/x: …"
+    for prefix in ["WIP on ", "On "] {
+        if let Some(rest) = message.strip_prefix(prefix) {
+            if let Some((branch, _)) = rest.split_once(':') {
+                let branch = branch.trim();
+                if !branch.is_empty() {
+                    return Some(branch.to_string());
+                }
+            }
+        }
+    }
+    None
 }
 
 fn normalize_stash_ref(raw: &str) -> AppResult<String> {
