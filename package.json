@@ -1,7 +1,7 @@
 {
   "name": "vorix",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "VORIX \u2014 premium cross-platform Git workspace (internal packages: @gitmanager/*)",
   "packageManager": "pnpm@12.26.0",
   "scripts": {
