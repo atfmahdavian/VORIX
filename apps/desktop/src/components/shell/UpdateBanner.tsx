@@ -1,129 +1,111 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import type { Update } from "@tauri-apps/plugin-updater";
 import { Button, cn } from "@gitmanager/ui";
-import { isTauriRuntime } from "@/lib/invoke";
+import { useUpdateStore } from "@/stores/update-store";
 
-type BannerState =
-  | { kind: "idle" }
-  | { kind: "available"; update: Update }
-  | { kind: "downloading"; version: string; progress: number | null }
-  | { kind: "restarting"; version: string }
-  | { kind: "error"; message: string };
-
+/** Always-on auto-update strip — visible whenever a newer GitHub release exists. */
 export function UpdateBanner() {
   const { t } = useTranslation();
-  const [state, setState] = useState<BannerState>({ kind: "idle" });
-  const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
-
-  const checkForUpdate = useCallback(async () => {
-    if (!isTauriRuntime()) return;
-    try {
-      const { check } = await import("@tauri-apps/plugin-updater");
-      const update = await check();
-      if (!update) {
-        setState({ kind: "idle" });
-        return;
-      }
-      if (dismissedVersion && dismissedVersion === update.version) {
-        await update.close();
-        return;
-      }
-      setState({ kind: "available", update });
-    } catch {
-      // Offline / endpoint missing — stay quiet until the next check.
-    }
-  }, [dismissedVersion]);
+  const phase = useUpdateStore((s) => s.phase);
+  const currentVersion = useUpdateStore((s) => s.currentVersion);
+  const remote = useUpdateStore((s) => s.remote);
+  const nativeUpdate = useUpdateStore((s) => s.nativeUpdate);
+  const progress = useUpdateStore((s) => s.progress);
+  const error = useUpdateStore((s) => s.error);
+  const check = useUpdateStore((s) => s.check);
+  const installOrDownload = useUpdateStore((s) => s.installOrDownload);
+  const dismiss = useUpdateStore((s) => s.dismiss);
+  const openReleasePage = useUpdateStore((s) => s.openReleasePage);
 
   useEffect(() => {
-    void checkForUpdate();
-    const id = window.setInterval(() => void checkForUpdate(), 30 * 60 * 1000);
+    void check();
+    const id = window.setInterval(() => void check(), 30 * 60 * 1000);
     return () => window.clearInterval(id);
-  }, [checkForUpdate]);
+  }, [check]);
 
-  const install = async () => {
-    if (state.kind !== "available") return;
-    const { update } = state;
-    const version = update.version;
-    setState({ kind: "downloading", version, progress: null });
-    try {
-      let received = 0;
-      let total: number | null = null;
-      await update.downloadAndInstall((event) => {
-        if (event.event === "Started") {
-          total = event.data.contentLength ?? null;
-          received = 0;
-          setState({ kind: "downloading", version, progress: total ? 0 : null });
-        } else if (event.event === "Progress") {
-          received += event.data.chunkLength;
-          const progress =
-            total && total > 0 ? Math.min(100, Math.round((received / total) * 100)) : null;
-          setState({ kind: "downloading", version, progress });
-        } else if (event.event === "Finished") {
-          setState({ kind: "downloading", version, progress: 100 });
-        }
-      });
-      setState({ kind: "restarting", version });
-      const { relaunch } = await import("@tauri-apps/plugin-process");
-      await relaunch();
-    } catch (err) {
-      setState({
-        kind: "error",
-        message: err instanceof Error ? err.message : t("update.failed"),
-      });
-    }
-  };
+  const version = nativeUpdate?.version ?? remote?.version ?? null;
+  const show =
+    phase === "available" ||
+    phase === "downloading" ||
+    phase === "restarting" ||
+    phase === "error";
 
-  if (state.kind === "idle") return null;
+  if (!show) return null;
+
+  const canInstallNative = Boolean(nativeUpdate);
+  const primaryLabel = canInstallNative
+    ? t("update.action")
+    : t("update.download");
 
   return (
     <div
+      data-tour="tour-update-banner"
       className={cn(
-        "flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2 text-[12px]",
-        state.kind === "error"
-          ? "border-[var(--color-danger)]/30 bg-[color-mix(in_oklab,var(--color-danger)_12%,transparent)] text-[var(--color-text)]"
-          : "border-[var(--color-accent)]/25 bg-[color-mix(in_oklab,var(--color-accent)_12%,transparent)] text-[var(--color-text)]",
+        "flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-3 py-2.5 text-[13px]",
+        phase === "error"
+          ? "border-[color-mix(in_srgb,var(--color-danger)_35%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_12%,transparent)]"
+          : "border-[color-mix(in_srgb,var(--color-accent)_40%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-accent)_14%,transparent)]",
       )}
       role="status"
     >
       <div className="min-w-0">
-        {state.kind === "available" ? (
-          <p>{t("update.available", { version: state.update.version })}</p>
+        {phase === "available" && version ? (
+          <div>
+            <p className="font-semibold text-[var(--color-text)]">
+              {t("update.availableTitle", { version })}
+            </p>
+            <p className="mt-0.5 text-[12px] text-[var(--color-text-muted)]">
+              {canInstallNative
+                ? t("update.availableNative", {
+                    current: currentVersion ?? "—",
+                  })
+                : t("update.availableGithub", {
+                    current: currentVersion ?? "—",
+                  })}
+            </p>
+          </div>
         ) : null}
-        {state.kind === "downloading" ? (
-          <p>
-            {t("update.downloading", { version: state.version })}
-            {state.progress != null ? ` · ${state.progress}%` : ""}
+        {phase === "downloading" ? (
+          <p className="font-medium text-[var(--color-text)]">
+            {t("update.downloading", { version: version ?? "" })}
+            {progress != null ? ` · ${progress}%` : ""}
           </p>
         ) : null}
-        {state.kind === "restarting" ? (
-          <p>{t("update.restarting", { version: state.version })}</p>
+        {phase === "restarting" ? (
+          <p className="font-medium text-[var(--color-text)]">
+            {t("update.restarting", { version: version ?? "" })}
+          </p>
         ) : null}
-        {state.kind === "error" ? <p>{state.message}</p> : null}
+        {phase === "error" ? (
+          <p className="font-medium text-[var(--color-text)]">
+            {error ?? t("update.failed")}
+          </p>
+        ) : null}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {state.kind === "available" ? (
+
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {phase === "available" ? (
           <>
-            <Button size="sm" onClick={() => void install()}>
-              {t("update.action")}
+            <Button size="sm" onClick={() => void installOrDownload()}>
+              {primaryLabel}
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setDismissedVersion(state.update.version);
-                void state.update.close();
-                setState({ kind: "idle" });
-              }}
-            >
+            <Button size="sm" variant="ghost" onClick={() => void openReleasePage()}>
+              {t("update.viewRelease")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={dismiss}>
               {t("common.later")}
             </Button>
           </>
         ) : null}
-        {state.kind === "error" ? (
-          <Button size="sm" variant="secondary" onClick={() => void checkForUpdate()}>
-            {t("update.retry")}
-          </Button>
+        {phase === "error" ? (
+          <>
+            <Button size="sm" variant="secondary" onClick={() => void check({ force: true })}>
+              {t("update.retry")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => void openReleasePage()}>
+              {t("update.viewRelease")}
+            </Button>
+          </>
         ) : null}
       </div>
     </div>

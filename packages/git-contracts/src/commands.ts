@@ -22,6 +22,7 @@ import type {
   GitTag,
   FilePreview,
   GithubAuthStatus,
+  GithubProfile,
   GithubIssue,
   GithubPullRequest,
   GitHook,
@@ -117,6 +118,8 @@ export const COMMANDS = {
   cloneRepository: "clone_repository",
   getRepositoryIdentity: "get_repository_identity",
   setRepositoryIdentity: "set_repository_identity",
+  getGlobalIdentity: "get_global_identity",
+  setGlobalIdentity: "set_global_identity",
   resolveConflictPaths: "resolve_conflict_paths",
   cherryPickRepositoryCommit: "cherry_pick_repository_commit",
   listRepositoryTags: "list_repository_tags",
@@ -125,12 +128,16 @@ export const COMMANDS = {
   pushRepositoryTag: "push_repository_tag",
   getRepositoryGitignore: "get_repository_gitignore",
   setRepositoryGitignore: "set_repository_gitignore",
+  ignoreRepositoryPaths: "ignore_repository_paths",
   openRepositoryInSystem: "open_repository_in_system",
   readRepositoryFilePreview: "read_repository_file_preview",
   listRepositorySubmodules: "list_repository_submodules",
   getRepositoryLfsStatus: "get_repository_lfs_status",
   listRepositoryPullRequests: "list_repository_pull_requests",
   getGithubAuthStatus: "get_github_auth_status",
+  startGithubWebLogin: "start_github_web_login",
+  logoutGithub: "logout_github",
+  lookupGithubProfile: "lookup_github_profile",
   createRepositoryPullRequest: "create_repository_pull_request",
   checkoutRepositoryPullRequest: "checkout_repository_pull_request",
   listRepositoryCiChecks: "list_repository_ci_checks",
@@ -149,6 +156,7 @@ export type CommandName = (typeof COMMANDS)[keyof typeof COMMANDS];
 export const EVENTS = {
   discoveryProgress: "discovery-progress",
   gitOperationProgress: "git-operation-progress",
+  githubLoginProgress: "github-login-progress",
 } as const;
 
 export interface CommandMap {
@@ -522,6 +530,16 @@ export interface CommandMap {
     };
     result: GitIdentity;
   };
+  get_global_identity: {
+    args: Record<string, never>;
+    result: GitIdentity;
+  };
+  set_global_identity: {
+    args: {
+      input: { name?: string | null; email?: string | null; global?: boolean };
+    };
+    result: GitIdentity;
+  };
   resolve_conflict_paths: {
     args: {
       repositoryId: string;
@@ -574,15 +592,24 @@ export interface CommandMap {
     args: { repositoryId: string; contents: string };
     result: void;
   };
+  ignore_repository_paths: {
+    args: {
+      repositoryId: string;
+      patterns: string[];
+      paths?: string[] | null;
+    };
+    result: void;
+  };
   open_repository_in_system: {
     args: {
       repositoryId: string;
       action: "reveal" | "terminal" | "editor";
+      path?: string | null;
     };
     result: void;
   };
   read_repository_file_preview: {
-    args: { repositoryId: string; path: string };
+    args: { repositoryId: string; path: string; commitHash?: string | null };
     result: FilePreview;
   };
   list_repository_submodules: {
@@ -600,6 +627,21 @@ export interface CommandMap {
   get_github_auth_status: {
     args: void;
     result: GithubAuthStatus;
+  };
+  start_github_web_login: {
+    args: Record<string, never>;
+    result: GithubAuthStatus;
+  };
+  logout_github: {
+    args: Record<string, never>;
+    result: GithubAuthStatus;
+  };
+  lookup_github_profile: {
+    args: {
+      login?: string | null;
+      email?: string | null;
+    };
+    result: GithubProfile | null;
   };
   create_repository_pull_request: {
     args: {

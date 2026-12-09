@@ -2,11 +2,8 @@ import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, LoadingState, cn } from "@gitmanager/ui";
 import type { Repository } from "@gitmanager/shared-types";
+import { ActivityDashboard } from "@/components/dashboard/ActivityDashboard";
 import { WorkspacePulse } from "@/components/dashboard/WorkspacePulse";
-import { WorkspaceTimeline } from "@/components/dashboard/WorkspaceTimeline";
-import { ContributorActivityPanel } from "@/components/dashboard/ContributorActivity";
-import { LibraryVisuals } from "@/components/dashboard/LibraryVisuals";
-import { formatDualCalendarDate } from "@/lib/commit-date";
 import {
   queryKeys,
   useFavoriteRepositoriesQuery,
@@ -69,7 +66,7 @@ function RepoListItem({
   onToggleFavorite: () => void;
 }) {
   return (
-    <li className="group flex items-stretch rounded-[var(--radius-md)] transition-colors hover:bg-[var(--color-bg-subtle)]">
+    <li className="gm-interactive group flex items-center rounded-[var(--radius-md)] hover:bg-[var(--color-bg-subtle)]">
       <FavoriteToggle
         repositoryId={repo.id}
         favorited={favorited}
@@ -151,12 +148,11 @@ export function DashboardScreen() {
   const favorites = (favoritesQuery.data ?? [])
     .map((entry) => entry.repository)
     .filter((repo): repo is Repository => Boolean(repo));
-  const today = formatDualCalendarDate(new Date().toISOString());
 
   return (
     <div className="relative flex h-full flex-col overflow-auto forge-scroll">
       <header className="relative shrink-0 border-b border-[var(--color-border)] px-6 py-4">
-        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-3">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="truncate text-lg font-semibold tracking-tight text-[var(--color-text)]">
               {activeWorkspace?.name ?? "Home"}
@@ -168,7 +164,7 @@ export function DashboardScreen() {
         </div>
       </header>
 
-      <div className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-6">
+      <div className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-6">
         {repositoriesQuery.isLoading ? (
           <LoadingState label="Loading repositories…" />
         ) : repos.length === 0 ? (
@@ -242,32 +238,19 @@ export function DashboardScreen() {
               compact
             />
 
-            <details className="text-sm text-[var(--color-text-muted)]">
+            <details className="text-sm text-[var(--color-text-muted)]" open>
               <summary className="cursor-pointer select-none py-1 hover:text-[var(--color-text)]">
                 More · activity & insights
               </summary>
-              <div className="mt-4 space-y-6">
-                <p className="text-[12px] text-[var(--color-text-subtle)]">
-                  {today.gregorian}
-                  <span className="mx-2">·</span>
-                  <span dir="rtl">{today.jalali}</span>
-                </p>
-                <LibraryVisuals
+              <div className="mt-4 space-y-4">
+                <ActivityDashboard
                   repositories={repos}
                   groups={groups}
                   recent={recentEntries}
                   favoriteCount={favorites.length}
-                />
-                <WorkspaceTimeline
-                  repositories={repos}
-                  onOpenCommit={(repositoryId) => {
-                    openRepository(repositoryId, "history");
-                  }}
-                />
-                <ContributorActivityPanel
                   contributors={contributorsQuery.data?.contributors ?? []}
-                  loading={contributorsQuery.isLoading}
-                  error={
+                  contributorsLoading={contributorsQuery.isLoading}
+                  contributorsError={
                     contributorsQuery.isError
                       ? contributorsQuery.error instanceof Error
                         ? contributorsQuery.error.message
@@ -276,6 +259,9 @@ export function DashboardScreen() {
                   }
                   scannedRepos={contributorsQuery.data?.scannedRepositoryCount}
                   totalRepos={contributorsQuery.data?.repositoryCount}
+                  onOpenCommit={(repositoryId, hash) => {
+                    openRepository(repositoryId, "history", hash);
+                  }}
                 />
                 <button
                   type="button"

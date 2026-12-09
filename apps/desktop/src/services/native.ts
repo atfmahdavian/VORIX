@@ -638,6 +638,22 @@ export const nativeApi = {
     return invokeCommand(COMMANDS.setRepositoryIdentity, { repositoryId, input });
   },
 
+  async getGlobalIdentity() {
+    if (!isNativeBackendAvailable()) requireBackend("Reading Git identity");
+    return invokeCommand(COMMANDS.getGlobalIdentity, {});
+  },
+
+  async setGlobalIdentity(input: {
+    name?: string | null;
+    email?: string | null;
+    global?: boolean;
+  }) {
+    if (!isNativeBackendAvailable()) requireBackend("Updating Git identity");
+    return invokeCommand(COMMANDS.setGlobalIdentity, {
+      input: { ...input, global: true },
+    });
+  },
+
   async resolveConflictPaths(
     repositoryId: string,
     paths: string[],
@@ -722,12 +738,30 @@ export const nativeApi = {
     return invokeCommand(COMMANDS.setRepositoryGitignore, { repositoryId, contents });
   },
 
+  async ignoreRepositoryPaths(
+    repositoryId: string,
+    patterns: string[],
+    paths?: string[],
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Updating .gitignore");
+    return invokeCommand(COMMANDS.ignoreRepositoryPaths, {
+      repositoryId,
+      patterns,
+      paths: paths ?? null,
+    });
+  },
+
   async openRepositoryInSystem(
     repositoryId: string,
     action: "reveal" | "terminal" | "editor",
+    path?: string | null,
   ) {
     if (!isNativeBackendAvailable()) requireBackend("Opening repository");
-    return invokeCommand(COMMANDS.openRepositoryInSystem, { repositoryId, action });
+    return invokeCommand(COMMANDS.openRepositoryInSystem, {
+      repositoryId,
+      action,
+      path: path ?? null,
+    });
   },
 
   async mergeRepositoryBranch(
@@ -819,9 +853,17 @@ export const nativeApi = {
     });
   },
 
-  async readRepositoryFilePreview(repositoryId: string, path: string) {
+  async readRepositoryFilePreview(
+    repositoryId: string,
+    path: string,
+    commitHash?: string | null,
+  ) {
     if (!isNativeBackendAvailable()) requireBackend("Reading file");
-    return invokeCommand(COMMANDS.readRepositoryFilePreview, { repositoryId, path });
+    return invokeCommand(COMMANDS.readRepositoryFilePreview, {
+      repositoryId,
+      path,
+      commitHash: commitHash ?? null,
+    });
   },
 
   async listRepositorySubmodules(repositoryId: string) {
@@ -846,9 +888,32 @@ export const nativeApi = {
         account: null,
         protocol: null,
         detail: "Native backend unavailable",
+        cliInstalled: false,
       };
     }
     return invokeCommand(COMMANDS.getGithubAuthStatus);
+  },
+
+  async startGithubWebLogin() {
+    if (!isNativeBackendAvailable()) requireBackend("Signing in to GitHub");
+    return invokeCommand(COMMANDS.startGithubWebLogin, {});
+  },
+
+  async logoutGithub() {
+    if (!isNativeBackendAvailable()) requireBackend("Signing out of GitHub");
+    return invokeCommand(COMMANDS.logoutGithub, {});
+  },
+
+  async lookupGithubProfile(input: { login?: string | null; email?: string | null }) {
+    if (!isNativeBackendAvailable()) return null;
+    try {
+      return await invokeCommand(COMMANDS.lookupGithubProfile, {
+        login: input.login ?? null,
+        email: input.email ?? null,
+      });
+    } catch {
+      return null;
+    }
   },
 
   async createRepositoryPullRequest(

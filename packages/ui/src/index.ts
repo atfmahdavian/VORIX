@@ -7,6 +7,8 @@ export { Dialog } from "./components/Dialog";
 export type { DialogProps } from "./components/Dialog";
 export { Dropdown } from "./components/Dropdown";
 export type { DropdownProps, DropdownItem } from "./components/Dropdown";
+export { ContextMenu } from "./components/ContextMenu";
+export type { ContextMenuProps, ContextMenuItem } from "./components/ContextMenu";
 export { Tabs } from "./components/Tabs";
 export type { TabsProps, TabItem } from "./components/Tabs";
 export { Tooltip } from "./components/Tooltip";

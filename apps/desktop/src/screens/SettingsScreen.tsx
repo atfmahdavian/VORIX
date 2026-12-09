@@ -6,20 +6,24 @@ import { branding } from "@gitmanager/design-tokens";
 import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
 import { VorixMotionArt } from "@/components/art/VorixMotionArt";
 import { GitProfileCard } from "@/components/repository/GitProfileCard";
+import { GithubAuthPanel } from "@/components/settings/GithubAuthPanel";
+import { SettingsAccountPanel } from "@/components/settings/SettingsAccountPanel";
 import {
   queryKeys,
   useDiagnosticsQuery,
   useGitQuery,
+  useGlobalIdentityQuery,
   useRepositoryIdentityQuery,
   useSettingsQuery,
   useUpdateSettingsMutation,
 } from "@/hooks/queries";
 import { APP_LOCALES, applyDocumentLocale } from "@/i18n";
-import { InvokeError } from "@/lib/invoke";
+import { InvokeError, isTauriRuntime } from "@/lib/invoke";
 import { applyTheme, resolveTheme } from "@/lib/theme";
 import { nativeApi } from "@/services/native";
 import { useFeedbackStore } from "@/stores/feedback-store";
 import { useUiStore } from "@/stores/ui-store";
+import { useUpdateStore } from "@/stores/update-store";
 import { useQueryClient } from "@tanstack/react-query";
 
 export function SettingsScreen() {
@@ -30,7 +34,9 @@ export function SettingsScreen() {
   const updateSettings = useUpdateSettingsMutation();
   const activeRepositoryId = useUiStore((s) => s.activeRepositoryId);
   const startGuidedTour = useUiStore((s) => s.startGuidedTour);
-  const identityQuery = useRepositoryIdentityQuery(activeRepositoryId);
+  const repoIdentityQuery = useRepositoryIdentityQuery(activeRepositoryId);
+  const globalIdentityQuery = useGlobalIdentityQuery(!activeRepositoryId);
+  const identityQuery = activeRepositoryId ? repoIdentityQuery : globalIdentityQuery;
   const queryClient = useQueryClient();
   const showFeedback = useFeedbackStore((s) => s.show);
 
@@ -41,11 +47,14 @@ export function SettingsScreen() {
   const [externalEditor, setExternalEditor] = useState("");
   const [identityName, setIdentityName] = useState("");
   const [identityEmail, setIdentityEmail] = useState("");
-  const [identityGlobal, setIdentityGlobal] = useState(false);
+  const [identityGlobal, setIdentityGlobal] = useState(true);
   const [identityBusy, setIdentityBusy] = useState(false);
   const [identityError, setIdentityError] = useState<string | null>(null);
   const [gitSaveBusy, setGitSaveBusy] = useState(false);
+  const [gitSaveError, setGitSaveError] = useState<string | null>(null);
+  const [gitSaveOk, setGitSaveOk] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const currentAppVersion = useUpdateStore((s) => s.currentVersion);
 
   useEffect(() => {
     if (!settingsQuery.data) return;
@@ -60,8 +69,10 @@ export function SettingsScreen() {
     if (!identityQuery.data) return;
     setIdentityName(identityQuery.data.name ?? "");
     setIdentityEmail(identityQuery.data.email ?? "");
-    setIdentityGlobal(identityQuery.data.scope === "global");
-  }, [identityQuery.data]);
+    setIdentityGlobal(
+      !activeRepositoryId || identityQuery.data.scope === "global",
+    );
+  }, [identityQuery.data, activeRepositoryId]);
 
   const persistLocale = async (next: AppLocale) => {
     setLocale(next);
@@ -81,23 +92,53 @@ export function SettingsScreen() {
     showFeedback("success", t("settings.appearance.updated"));
   };
 
-  const saveGitPath = async () => {
+  const saveGitSettings = async (override?: {
+    gitExecutablePath?: string | null;
+    pullStrategy?: PullStrategy;
+    externalEditorPath?: string | null;
+  }) => {
     setGitSaveBusy(true);
+    setGitSaveError(null);
+    setGitSaveOk(false);
     try {
+      const nextPath =
+        override && "gitExecutablePath" in override
+          ? override.gitExecutablePath ?? null
+          : gitPath.trim()
+            ? gitPath.trim()
+            : null;
+      const nextStrategy = override?.pullStrategy ?? pullStrategy;
+      const nextEditor =
+        override && "externalEditorPath" in override
+          ? override.externalEditorPath ?? null
+          : externalEditor.trim()
+            ? externalEditor.trim()
+            : null;
+
       await updateSettings.mutateAsync({
-        theme,
-        gitExecutablePath: gitPath.trim() ? gitPath.trim() : null,
-        pullStrategy,
-        externalEditorPath: externalEditor.trim() ? externalEditor.trim() : null,
+        gitExecutablePath: nextPath,
+        pullStrategy: nextStrategy,
+        externalEditorPath: nextEditor,
       });
+      if (override?.pullStrategy) setPullStrategy(override.pullStrategy);
+      if (override && "gitExecutablePath" in override) {
+        setGitPath(override.gitExecutablePath ?? "");
+      }
+      if (override && "externalEditorPath" in override) {
+        setExternalEditor(override.externalEditorPath ?? "");
+      }
       await gitQuery.refetch();
       await diagnosticsQuery.refetch();
+      setGitSaveOk(true);
       showFeedback("success", t("settings.git.saved"));
     } catch (err) {
       const details =
         err instanceof InvokeError
           ? (err.appError.details ?? err.message)
-          : t("settings.git.failedDetails");
+          : err instanceof Error
+            ? err.message
+            : t("settings.git.failedDetails");
+      setGitSaveError(details);
       showFeedback("error", t("settings.git.failed"), details);
     } finally {
       setGitSaveBusy(false);
@@ -105,24 +146,31 @@ export function SettingsScreen() {
   };
 
   const saveIdentity = async () => {
-    if (!activeRepositoryId) return;
     setIdentityBusy(true);
     setIdentityError(null);
     try {
-      await nativeApi.setRepositoryIdentity(activeRepositoryId, {
+      const payload = {
         name: identityName.trim() ? identityName.trim() : null,
         email: identityEmail.trim() ? identityEmail.trim() : null,
-        global: identityGlobal,
-      });
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.repositoryIdentity(activeRepositoryId),
-      });
+        global: !activeRepositoryId || identityGlobal,
+      };
+      if (activeRepositoryId) {
+        await nativeApi.setRepositoryIdentity(activeRepositoryId, payload);
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.repositoryIdentity(activeRepositoryId),
+        });
+      } else {
+        await nativeApi.setGlobalIdentity(payload);
+      }
+      await queryClient.invalidateQueries({ queryKey: queryKeys.globalIdentity });
       showFeedback("success", t("settings.identity.saved"));
     } catch (err) {
       const details =
         err instanceof InvokeError
           ? (err.appError.details ?? err.message)
-          : t("settings.identity.failedDetails");
+          : err instanceof Error
+            ? err.message
+            : t("settings.identity.failedDetails");
       setIdentityError(details);
       showFeedback("error", t("settings.identity.failed"), details);
     } finally {
@@ -153,11 +201,11 @@ export function SettingsScreen() {
       <header className="relative shrink-0 px-6 pb-2 pt-7">
         <VorixMotionArt
           variant="eclipse"
-          className="pointer-events-none absolute end-4 top-0 h-32 w-32 opacity-75 sm:end-10"
+          className="pointer-events-none absolute end-4 top-0 h-32 w-32 opacity-40 sm:end-10"
           title="Eclipse — appearance and identity"
         />
         <div
-          className="gm-rise relative mx-auto w-full max-w-2xl"
+          className="gm-rise relative mx-auto w-full max-w-5xl"
           style={{ "--gm-rise-delay": "0ms" } as CSSProperties}
         >
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)] backdrop-blur-md">
@@ -181,7 +229,8 @@ export function SettingsScreen() {
         </div>
       </header>
 
-      <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-4 px-6 pb-10 pt-4">
+      <div className="relative mx-auto grid w-full max-w-5xl gap-5 px-6 pb-10 pt-4 lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4">
         <SettingsSection
           index={1}
           eyebrow={t("settings.language.eyebrow")}
@@ -353,17 +402,58 @@ export function SettingsScreen() {
                 {gitQuery.data.version}
               </span>
             ) : null}
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={gitQuery.isFetching}
+              onClick={() => void gitQuery.refetch()}
+            >
+              Recheck
+            </Button>
           </div>
           {gitReady && gitQuery.data?.executablePath ? (
             <p className="mb-3 truncate rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)]/80 px-3 py-2 forge-mono text-[11px] text-[var(--color-text-subtle)]">
               {t("settings.git.using", { path: gitQuery.data.executablePath })}
             </p>
-          ) : null}
+          ) : (
+            <div className="mb-3 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-warning)_35%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-warning)_8%,transparent)] px-3 py-2 text-[11px] text-[var(--color-text-muted)]">
+              <p className="font-medium text-[var(--color-warning)]">
+                Git was not found on PATH for this app.
+              </p>
+              <p className="mt-1">
+                Pick a common path below, or paste the result of{" "}
+                <span className="forge-mono">which git</span> from Terminal, then Save.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {[
+                  "/opt/homebrew/bin/git",
+                  "/usr/local/bin/git",
+                  "/usr/bin/git",
+                ].map((path) => (
+                  <Button
+                    key={path}
+                    size="sm"
+                    variant="secondary"
+                    disabled={gitSaveBusy}
+                    onClick={() => {
+                      setGitPath(path);
+                      void saveGitSettings({ gitExecutablePath: path });
+                    }}
+                  >
+                    Use {path}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
           <Input
             label={t("settings.git.customPath")}
             placeholder={t("settings.git.pathPlaceholder")}
             value={gitPath}
-            onChange={(event) => setGitPath(event.target.value)}
+            onChange={(event) => {
+              setGitPath(event.target.value);
+              setGitSaveOk(false);
+            }}
             hint={t("settings.git.pathHint")}
           />
           <label className="mt-4 block text-[11px] font-medium text-[var(--color-text-muted)]">
@@ -371,67 +461,95 @@ export function SettingsScreen() {
             <select
               className="mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-2 text-sm text-[var(--color-text)]"
               value={pullStrategy}
-              onChange={(event) => setPullStrategy(event.target.value as PullStrategy)}
+              disabled={gitSaveBusy}
+              onChange={(event) => {
+                const next = event.target.value as PullStrategy;
+                setPullStrategy(next);
+                void saveGitSettings({ pullStrategy: next });
+              }}
             >
               <option value="ff-only">Fast-forward only (safest)</option>
               <option value="merge">Merge commit when diverged</option>
               <option value="rebase">Rebase onto upstream</option>
             </select>
+            <span className="mt-1 block text-[10px] text-[var(--color-text-subtle)]">
+              Saves as soon as you change it.
+            </span>
           </label>
           <Input
             className="mt-3"
             label="External editor command"
             placeholder="code / cursor / subl / absolute path"
             value={externalEditor}
-            onChange={(event) => setExternalEditor(event.target.value)}
-            hint="Used by Open → Editor. Leave empty to auto-detect."
+            onChange={(event) => {
+              setExternalEditor(event.target.value);
+              setGitSaveOk(false);
+            }}
+            hint="Used by Open → Editor. Leave empty to auto-detect. Click Save to persist."
           />
-          <div className="mt-3">
-            <Button size="sm" loading={gitSaveBusy} onClick={() => void saveGitPath()}>
-              {t("settings.git.savePath")}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button size="sm" loading={gitSaveBusy} onClick={() => void saveGitSettings()}>
+              Save Git settings
             </Button>
+            {gitSaveOk ? (
+              <span className="text-[11px] text-[var(--color-success)]">{t("common.saved")}</span>
+            ) : null}
+            {gitSaveError ? (
+              <span className="text-[11px] text-[var(--color-danger)]" role="alert">
+                {gitSaveError}
+              </span>
+            ) : null}
           </div>
         </SettingsSection>
 
         <SettingsSection
           index={5}
+          eyebrow={t("settings.github.eyebrow")}
+          title={t("settings.github.title")}
+          purpose={t("settings.github.purpose")}
+          tourId="tour-settings-github"
+        >
+          <GithubAuthPanel />
+        </SettingsSection>
+
+        <SettingsSection
+          index={6}
           eyebrow={t("settings.identity.eyebrow")}
           title={t("settings.identity.title")}
           purpose={t("settings.identity.purpose")}
           tourId="tour-settings-identity"
         >
-          {!activeRepositoryId ? (
-            <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg)]/40 px-4 py-5">
-              <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-                {t("settings.identity.needRepo")}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <GitProfileCard
-                identity={
-                  identityQuery.data ?? {
-                    name: identityName || null,
-                    email: identityEmail || null,
-                    scope: identityGlobal ? "global" : "local",
-                  }
+          <div className="space-y-4">
+            <GitProfileCard
+              identity={
+                identityQuery.data ?? {
+                  name: identityName || null,
+                  email: identityEmail || null,
+                  scope: !activeRepositoryId || identityGlobal ? "global" : "local",
                 }
-                loading={identityQuery.isLoading}
-              />
-              {identityQuery.isLoading ? (
-                <LoadingState label={t("settings.identity.loading")} />
-              ) : (
-                <div className="space-y-3">
-                  <Input
-                    label={t("settings.identity.name")}
-                    value={identityName}
-                    onChange={(event) => setIdentityName(event.target.value)}
-                  />
-                  <Input
-                    label={t("settings.identity.email")}
-                    value={identityEmail}
-                    onChange={(event) => setIdentityEmail(event.target.value)}
-                  />
+              }
+              loading={identityQuery.isLoading}
+            />
+            {identityQuery.isLoading ? (
+              <LoadingState label={t("settings.identity.loading")} />
+            ) : (
+              <div className="space-y-3">
+                {!activeRepositoryId ? (
+                  <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
+                    {t("settings.identity.globalHint")}
+                  </p>
+                ) : null}
+                <Input
+                  label={t("settings.identity.name")}
+                  value={identityName}
+                  onChange={(event) => setIdentityName(event.target.value)}
+                />
+                <Input
+                  label={t("settings.identity.email")}
+                  value={identityEmail}
+                  onChange={(event) => setIdentityEmail(event.target.value)}
+                />
+                {activeRepositoryId ? (
                   <label className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
                     <input
                       type="checkbox"
@@ -440,41 +558,78 @@ export function SettingsScreen() {
                     />
                     {t("settings.identity.alsoGlobal")}
                   </label>
-                  {identityError ? (
-                    <p className="text-xs text-[var(--color-danger)]" role="alert">
-                      {identityError}
-                    </p>
-                  ) : null}
-                  <Button size="sm" onClick={() => void saveIdentity()} loading={identityBusy}>
-                    {t("settings.identity.save")}
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
+                ) : null}
+                {identityError ? (
+                  <p className="text-xs text-[var(--color-danger)]" role="alert">
+                    {identityError}
+                  </p>
+                ) : null}
+                <Button size="sm" onClick={() => void saveIdentity()} loading={identityBusy}>
+                  {t("settings.identity.save")}
+                </Button>
+              </div>
+            )}
+          </div>
         </SettingsSection>
 
+        <SettingsUpdatesSection index={7} />
+
         <SettingsSection
-          index={6}
+          index={8}
           eyebrow={t("settings.about.eyebrow")}
           title={t("settings.about.title")}
           purpose={t("settings.about.purpose", { name: branding.displayName })}
         >
+          <p className="mb-4 text-[12px] leading-relaxed text-[var(--color-text-muted)]">
+            {t("settings.about.summary", { name: branding.displayName })}
+          </p>
           <dl className="space-y-2 text-xs">
             <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
-              <dt className="w-20 shrink-0 text-[var(--color-text-subtle)]">
+              <dt className="w-24 shrink-0 text-[var(--color-text-subtle)]">
                 {t("settings.about.app")}
               </dt>
               <dd className="font-medium text-[var(--color-text)]">{branding.displayName}</dd>
             </div>
             <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
-              <dt className="w-20 shrink-0 text-[var(--color-text-subtle)]">
-                {t("settings.about.repo")}
+              <dt className="w-24 shrink-0 text-[var(--color-text-subtle)]">
+                {t("settings.about.version")}
               </dt>
-              <dd className="font-medium text-[var(--color-text)]">{branding.repositoryName}</dd>
+              <dd className="font-medium text-[var(--color-text)]">
+                v{currentAppVersion ?? "…"}
+              </dd>
             </div>
             <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
-              <dt className="w-20 shrink-0 text-[var(--color-text-subtle)]">
+              <dt className="w-24 shrink-0 text-[var(--color-text-subtle)]">
+                {t("settings.about.github")}
+              </dt>
+              <dd className="min-w-0">
+                <a
+                  href={branding.repositoryUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="break-all font-medium text-[var(--color-accent)] underline-offset-2 hover:underline"
+                  onClick={(event) => {
+                    if (!isTauriRuntime()) return;
+                    event.preventDefault();
+                    void import("@tauri-apps/plugin-opener")
+                      .then(({ openUrl }) => openUrl(branding.repositoryUrl))
+                      .catch(() => {
+                        window.open(branding.repositoryUrl, "_blank", "noopener,noreferrer");
+                      });
+                  }}
+                >
+                  {branding.repositoryUrl}
+                </a>
+              </dd>
+            </div>
+            <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
+              <dt className="w-24 shrink-0 text-[var(--color-text-subtle)]">
+                {t("settings.about.designedBy")}
+              </dt>
+              <dd className="font-medium text-[var(--color-text)]">{branding.designer}</dd>
+            </div>
+            <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
+              <dt className="w-24 shrink-0 text-[var(--color-text-subtle)]">
                 {t("settings.about.id")}
               </dt>
               <dd className="min-w-0 truncate forge-mono text-[var(--color-text-muted)]">
@@ -504,8 +659,124 @@ export function SettingsScreen() {
             </dl>
           ) : null}
         </SettingsSection>
+        </div>
+
+        <SettingsAccountPanel
+          className="order-first lg:order-none lg:sticky lg:top-4"
+          identity={
+            identityQuery.data ?? {
+              name: identityName || null,
+              email: identityEmail || null,
+              scope: !activeRepositoryId || identityGlobal ? "global" : "local",
+            }
+          }
+        />
       </div>
     </div>
+  );
+}
+
+function SettingsUpdatesSection({ index }: { index: number }) {
+  const { t } = useTranslation();
+  const phase = useUpdateStore((s) => s.phase);
+  const currentVersion = useUpdateStore((s) => s.currentVersion);
+  const remote = useUpdateStore((s) => s.remote);
+  const nativeUpdate = useUpdateStore((s) => s.nativeUpdate);
+  const lastCheckedAt = useUpdateStore((s) => s.lastCheckedAt);
+  const error = useUpdateStore((s) => s.error);
+  const check = useUpdateStore((s) => s.check);
+  const installOrDownload = useUpdateStore((s) => s.installOrDownload);
+  const openReleasePage = useUpdateStore((s) => s.openReleasePage);
+
+  const statusLabel =
+    phase === "checking"
+      ? t("settings.updates.checking")
+      : phase === "available"
+        ? t("settings.updates.available")
+        : phase === "upToDate"
+          ? t("settings.updates.upToDate")
+          : phase === "error"
+            ? error ?? t("update.failed")
+            : t("settings.updates.never");
+
+  return (
+    <SettingsSection
+      index={index}
+      eyebrow={t("settings.updates.eyebrow")}
+      title={t("settings.updates.title")}
+      purpose={t("settings.updates.purpose")}
+      tourId="tour-settings-updates"
+    >
+      <dl className="space-y-2 text-xs">
+        <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
+          <dt className="w-28 shrink-0 text-[var(--color-text-subtle)]">
+            {t("settings.updates.current")}
+          </dt>
+          <dd className="font-medium text-[var(--color-text)]">
+            v{currentVersion ?? "…"}
+          </dd>
+        </div>
+        <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
+          <dt className="w-28 shrink-0 text-[var(--color-text-subtle)]">
+            {t("settings.updates.latest")}
+          </dt>
+          <dd className="font-medium text-[var(--color-text)]">
+            {remote?.version ? `v${remote.version}` : "—"}
+          </dd>
+        </div>
+        <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
+          <dt className="w-28 shrink-0 text-[var(--color-text-subtle)]">
+            {t("settings.updates.lastChecked")}
+          </dt>
+          <dd className="text-[var(--color-text-muted)]">
+            {lastCheckedAt
+              ? new Date(lastCheckedAt).toLocaleString()
+              : t("settings.updates.never")}
+          </dd>
+        </div>
+        <div className="flex gap-3 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/70 px-3 py-2">
+          <dt className="w-28 shrink-0 text-[var(--color-text-subtle)]">Status</dt>
+          <dd
+            className={cn(
+              "font-medium",
+              phase === "available"
+                ? "text-[var(--color-accent)]"
+                : phase === "error"
+                  ? "text-[var(--color-danger)]"
+                  : "text-[var(--color-text)]",
+            )}
+          >
+            {statusLabel}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={phase === "checking"}
+          onClick={() => void check({ force: true })}
+        >
+          {t("settings.updates.check")}
+        </Button>
+        {phase === "available" ? (
+          <Button size="sm" onClick={() => void installOrDownload()}>
+            {nativeUpdate
+              ? t("settings.updates.install")
+              : t("settings.updates.download")}
+          </Button>
+        ) : null}
+        <Button size="sm" variant="ghost" onClick={() => void openReleasePage()}>
+          {t("settings.updates.openReleases")}
+        </Button>
+      </div>
+      {!isTauriRuntime() ? (
+        <p className="mt-3 text-[11px] text-[var(--color-text-subtle)]">
+          {t("settings.updates.desktopOnlyHint")}
+        </p>
+      ) : null}
+    </SettingsSection>
   );
 }
 

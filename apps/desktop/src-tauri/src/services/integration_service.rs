@@ -3,7 +3,7 @@ use std::process::Command;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult};
 use crate::git::runner::{default_timeout, long_timeout, GitCommandSpec, GitRunner, StderrProgressCallback};
@@ -63,6 +63,27 @@ pub struct GithubAuthStatus {
     pub account: Option<String>,
     pub protocol: Option<String>,
     pub detail: Option<String>,
+    pub cli_installed: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GithubProfile {
+    pub login: String,
+    pub name: Option<String>,
+    pub bio: Option<String>,
+    pub avatar_url: String,
+    pub html_url: String,
+    pub email: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GithubLoginProgressEvent {
+    pub user_code: Option<String>,
+    pub verification_uri: Option<String>,
+    pub browser_opened: bool,
+    pub message: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -342,8 +363,105 @@ impl IntegrationService {
         Ok(())
     }
 
+    /// Append ignore patterns to `.gitignore` and untrack matching paths (keep on disk).
+    pub async fn ignore_paths(
+        runner: &GitRunner,
+        repo_path: &Path,
+        patterns: &[String],
+        untrack_paths: &[String],
+        cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    ) -> AppResult<()> {
+        let cleaned: Vec<String> = patterns
+            .iter()
+            .map(|p| p.trim().replace('\\', "/"))
+            .filter(|p| !p.is_empty())
+            .collect();
+        if cleaned.is_empty() {
+            return Err(AppError::Validation {
+                details: "No ignore patterns provided.".into(),
+            });
+        }
+
+        let existing = Self::read_gitignore(repo_path).await?;
+        let existing_set: std::collections::HashSet<&str> = existing
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect();
+
+        let mut additions = Vec::new();
+        for pattern in &cleaned {
+            if !existing_set.contains(pattern.as_str()) {
+                additions.push(pattern.clone());
+            }
+        }
+
+        if !additions.is_empty() {
+            let mut next = existing;
+            if !next.is_empty() && !next.ends_with('\n') {
+                next.push('\n');
+            }
+            if next.is_empty() {
+                next.push_str("# Added by VORIX\n");
+            } else if !next.contains("Added by VORIX") {
+                next.push_str("\n# Added by VORIX\n");
+            }
+            for pattern in &additions {
+                next.push_str(pattern);
+                next.push('\n');
+            }
+            Self::write_gitignore(repo_path, &next).await?;
+        }
+
+        let mut tracked = Vec::new();
+        for path in untrack_paths {
+            let relative = path.trim().trim_start_matches("./").replace('\\', "/");
+            if relative.is_empty() || relative.contains("..") {
+                continue;
+            }
+            let tracked_check = runner
+                .run(crate::git::runner::GitCommandSpec {
+                    args: vec![
+                        "ls-files".into(),
+                        "--error-unmatch".into(),
+                        "--".into(),
+                        relative.clone(),
+                    ],
+                    cwd: Some(repo_path.to_path_buf()),
+                    timeout: crate::git::runner::default_timeout(),
+                    cancel: cancel.clone(),
+                    on_stderr_progress: None,
+                })
+                .await?;
+            if tracked_check.exit_code == 0 {
+                tracked.push(relative);
+            }
+        }
+
+        if !tracked.is_empty() {
+            let mut args = vec!["rm".into(), "--cached".into(), "-q".into(), "--".into()];
+            args.extend(tracked);
+            runner
+                .run_checked(crate::git::runner::GitCommandSpec {
+                    args,
+                    cwd: Some(repo_path.to_path_buf()),
+                    timeout: crate::git::runner::default_timeout(),
+                    cancel,
+                    on_stderr_progress: None,
+                })
+                .await?;
+        }
+
+        Ok(())
+    }
+
     /// Read a worktree file for image/text preview (repo-relative path).
-    pub async fn read_file_preview(repo_path: &Path, relative: &str) -> AppResult<FilePreview> {
+    pub async fn read_file_preview(
+        runner: &GitRunner,
+        repo_path: &Path,
+        relative: &str,
+        commit_hash: Option<&str>,
+    ) -> AppResult<FilePreview> {
         let relative = relative.trim().trim_start_matches("./");
         if relative.is_empty() || relative.contains('\0') || Path::new(relative).is_absolute() {
             return Err(AppError::Validation {
@@ -358,10 +476,35 @@ impl IntegrationService {
                 details: "Paths must not contain parent-directory segments.".into(),
             });
         }
-        let full = repo_path.join(relative);
-        let bytes = tokio::fs::read(&full).await.map_err(|err| AppError::Internal {
-            details: format!("Could not read file: {err}"),
-        })?;
+        let bytes = if let Some(hash) = commit_hash.map(str::trim).filter(|v| !v.is_empty()) {
+            let output = runner
+                .run(GitCommandSpec {
+                    args: vec![
+                        "show".into(),
+                        format!("{hash}:{relative}"),
+                    ],
+                    cwd: Some(repo_path.to_path_buf()),
+                    timeout: default_timeout(),
+                    cancel: None,
+                    on_stderr_progress: None,
+                })
+                .await?;
+            if output.exit_code != 0 {
+                return Err(AppError::Validation {
+                    details: format!(
+                        "Could not read {} at {}.",
+                        relative,
+                        &hash[..hash.len().min(7)]
+                    ),
+                });
+            }
+            output.stdout.into_bytes()
+        } else {
+            let full = repo_path.join(relative);
+            tokio::fs::read(&full).await.map_err(|err| AppError::Internal {
+                details: format!("Could not read file: {err}"),
+            })?
+        };
         let size = bytes.len() as u64;
         let ext = Path::new(relative)
             .extension()
@@ -558,54 +701,166 @@ impl IntegrationService {
     }
 
     pub async fn github_auth_status() -> AppResult<GithubAuthStatus> {
-        let output = tokio::process::Command::new("gh")
+        let Some(gh) = resolve_gh_cli() else {
+            return Ok(GithubAuthStatus {
+                logged_in: false,
+                account: None,
+                protocol: None,
+                detail: Some(
+                    "GitHub CLI (`gh`) is not installed. Install it from https://cli.github.com"
+                        .into(),
+                ),
+                cli_installed: false,
+            });
+        };
+
+        let output = tokio::process::Command::new(&gh)
             .args(["auth", "status"])
             .output()
             .await
             .map_err(|err| AppError::Validation {
-                details: format!(
-                    "GitHub CLI (`gh`) is not installed. Install it from https://cli.github.com ({err})"
-                ),
+                details: format!("Could not run `gh auth status`: {err}"),
             })?;
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let combined = format!("{stdout}\n{stderr}");
-        let logged_in = output.status.success()
-            && combined.to_ascii_lowercase().contains("logged in");
-        let account = combined
-            .lines()
-            .find_map(|line| {
-                let lower = line.to_ascii_lowercase();
-                if lower.contains("account ") {
-                    line.split_whitespace()
-                        .skip_while(|w| w.to_ascii_lowercase() != "account")
-                        .nth(1)
-                        .map(|s| s.trim_matches(['(', ')']).to_string())
-                } else if lower.contains("✓") && lower.contains("logged in to github.com as") {
-                    line.split(" as ").nth(1).map(|s| {
-                        s.split_whitespace()
-                            .next()
-                            .unwrap_or("")
-                            .trim()
-                            .to_string()
-                    })
-                } else {
-                    None
-                }
-            })
-            .filter(|s| !s.is_empty());
-        Ok(GithubAuthStatus {
-            logged_in,
-            account,
-            protocol: if combined.to_ascii_lowercase().contains("https") {
-                Some("https".into())
-            } else if combined.to_ascii_lowercase().contains("ssh") {
-                Some("ssh".into())
-            } else {
-                None
+        Ok(parse_github_auth_status(&output.stdout, &output.stderr, output.status.success()))
+    }
+
+    pub async fn start_github_web_login(
+        app: &tauri::AppHandle,
+    ) -> AppResult<GithubAuthStatus> {
+        use std::sync::Mutex;
+        use tauri::Emitter;
+        use tokio::process::Command;
+
+        let Some(gh) = resolve_gh_cli() else {
+            return Err(AppError::Validation {
+                details: "GitHub CLI (`gh`) is not installed. Install it from https://cli.github.com then try again.".into(),
+            });
+        };
+
+        let _ = app.emit(
+            "github-login-progress",
+            GithubLoginProgressEvent {
+                user_code: None,
+                verification_uri: None,
+                browser_opened: false,
+                message: "Opening GitHub in your browser…".into(),
             },
-            detail: Some(combined.trim().chars().take(500).collect()),
-        })
+        );
+
+        let mut child = Command::new(&gh)
+            .args([
+                "auth",
+                "login",
+                "--hostname",
+                "github.com",
+                "--git-protocol",
+                "https",
+                "--web",
+                "--skip-ssh-key",
+            ])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .map_err(|err| AppError::Validation {
+                details: format!("Could not start GitHub login: {err}"),
+            })?;
+
+        let stdout = child.stdout.take();
+        let stderr = child.stderr.take();
+        let state = Arc::new(Mutex::new(GithubLoginCapture::default()));
+
+        let out_task = tokio::spawn(pump_github_login_stream(
+            stdout,
+            app.clone(),
+            Arc::clone(&state),
+        ));
+        let err_task = tokio::spawn(pump_github_login_stream(
+            stderr,
+            app.clone(),
+            Arc::clone(&state),
+        ));
+
+        let wait = tokio::time::timeout(std::time::Duration::from_secs(300), child.wait()).await;
+        let _ = out_task.await;
+        let _ = err_task.await;
+
+        let status = wait
+            .map_err(|_| AppError::Validation {
+                details: "GitHub login timed out. Complete the browser flow, then try again."
+                    .into(),
+            })?
+            .map_err(|err| AppError::Internal {
+                details: format!("GitHub login process failed: {err}"),
+            })?;
+
+        let combined = state
+            .lock()
+            .map(|g| g.combined.clone())
+            .unwrap_or_default();
+
+        if !status.success() {
+            let hint = if combined.trim().is_empty() {
+                "GitHub login did not complete. Try again.".into()
+            } else {
+                combined.trim().chars().take(400).collect::<String>()
+            };
+            return Err(AppError::Validation { details: hint });
+        }
+
+        let progress = state
+            .lock()
+            .map(|g| g.progress_event())
+            .unwrap_or_else(|_| GithubLoginProgressEvent {
+                user_code: None,
+                verification_uri: None,
+                browser_opened: false,
+                message: "Signed in — refreshing account…".into(),
+            });
+        let _ = app.emit(
+            "github-login-progress",
+            GithubLoginProgressEvent {
+                message: "Signed in — refreshing account…".into(),
+                ..progress
+            },
+        );
+
+        Self::github_auth_status().await
+    }
+
+    pub async fn logout_github() -> AppResult<GithubAuthStatus> {
+        let Some(gh) = resolve_gh_cli() else {
+            return Err(AppError::Validation {
+                details: "GitHub CLI (`gh`) is not installed.".into(),
+            });
+        };
+
+        let output = tokio::process::Command::new(&gh)
+            .args(["auth", "logout", "--hostname", "github.com", "--yes"])
+            .output()
+            .await
+            .map_err(|err| AppError::Validation {
+                details: format!("Could not sign out of GitHub: {err}"),
+            })?;
+
+        if !output.status.success() {
+            let detail = String::from_utf8_lossy(&output.stderr);
+            let fallback = String::from_utf8_lossy(&output.stdout);
+            let msg = detail.trim();
+            let msg = if msg.is_empty() { fallback.trim() } else { msg };
+            if !msg.to_ascii_lowercase().contains("not logged") {
+                return Err(AppError::Validation {
+                    details: if msg.is_empty() {
+                        "Could not sign out of GitHub.".into()
+                    } else {
+                        msg.chars().take(300).collect()
+                    },
+                });
+            }
+        }
+
+        Self::github_auth_status().await
     }
 
     pub async fn create_pull_request(
@@ -919,27 +1174,29 @@ impl IntegrationService {
         Ok(())
     }
 
-    /// Reveal repo folder, open Terminal, or open in configured/default editor.
+    /// Reveal repo/file, open Terminal, or open in configured/default editor.
     pub fn open_in_system(
         repo_path: &Path,
         action: &str,
         editor: Option<&str>,
+        relative_path: Option<&str>,
     ) -> AppResult<()> {
         if !repo_path.exists() {
             return Err(AppError::Validation {
                 details: "Repository path does not exist.".into(),
             });
         }
+        let target = resolve_optional_relative(repo_path, relative_path)?;
         match action {
             "reveal" => {
-                tauri_plugin_opener::reveal_item_in_dir(repo_path).map_err(|err| {
+                tauri_plugin_opener::reveal_item_in_dir(&target).map_err(|err| {
                     AppError::Internal {
-                        details: format!("Could not reveal folder: {err}"),
+                        details: format!("Could not reveal path: {err}"),
                     }
                 })?;
             }
-            "terminal" => open_terminal(repo_path)?,
-            "editor" => open_editor(repo_path, editor)?,
+            "terminal" => open_terminal(if target.is_dir() { &target } else { repo_path })?,
+            "editor" => open_editor(&target, editor)?,
             _ => {
                 return Err(AppError::Validation {
                     details: "Open action must be reveal, terminal, or editor.".into(),
@@ -948,6 +1205,125 @@ impl IntegrationService {
         }
         Ok(())
     }
+
+    /// Resolve a GitHub profile by login and/or commit email (noreply or search).
+    pub async fn lookup_github_profile(
+        login: Option<&str>,
+        email: Option<&str>,
+    ) -> AppResult<Option<GithubProfile>> {
+        let login = login.map(str::trim).filter(|v| !v.is_empty());
+        let email = email.map(str::trim).filter(|v| !v.is_empty());
+
+        if let Some(login) = login {
+            if let Some(profile) = fetch_github_user(login).await? {
+                return Ok(Some(profile));
+            }
+        }
+
+        if let Some(email) = email {
+            if let Some(parsed) = login_from_noreply_email(email) {
+                if let Some(profile) = fetch_github_user(&parsed).await? {
+                    return Ok(Some(profile));
+                }
+            }
+            if let Some(profile) = search_github_user_by_email(email).await? {
+                return Ok(Some(profile));
+            }
+        }
+
+        Ok(None)
+    }
+}
+
+async fn fetch_github_user(login: &str) -> AppResult<Option<GithubProfile>> {
+    let Some(gh) = resolve_gh_cli() else {
+        return Ok(None);
+    };
+    let output = tokio::process::Command::new(&gh)
+        .args(["api", &format!("users/{login}")])
+        .output()
+        .await
+        .map_err(|err| AppError::Validation {
+            details: format!("Could not query GitHub user: {err}"),
+        })?;
+    if !output.status.success() {
+        return Ok(None);
+    }
+    #[derive(Deserialize)]
+    struct Raw {
+        login: String,
+        name: Option<String>,
+        bio: Option<String>,
+        avatar_url: String,
+        html_url: String,
+        email: Option<String>,
+    }
+    let raw: Raw = match serde_json::from_slice(&output.stdout) {
+        Ok(value) => value,
+        Err(_) => return Ok(None),
+    };
+    Ok(Some(GithubProfile {
+        login: raw.login,
+        name: raw.name.filter(|v| !v.trim().is_empty()),
+        bio: raw.bio.filter(|v| !v.trim().is_empty()),
+        avatar_url: raw.avatar_url,
+        html_url: raw.html_url,
+        email: raw.email.filter(|v| !v.trim().is_empty()),
+    }))
+}
+
+async fn search_github_user_by_email(email: &str) -> AppResult<Option<GithubProfile>> {
+    let Some(gh) = resolve_gh_cli() else {
+        return Ok(None);
+    };
+    let query = format!("{email} in:email");
+    let output = tokio::process::Command::new(&gh)
+        .args([
+            "api",
+            "-X",
+            "GET",
+            "search/users",
+            "-f",
+            &format!("q={query}"),
+            "-q",
+            ".items[0].login",
+        ])
+        .output()
+        .await
+        .map_err(|err| AppError::Validation {
+            details: format!("Could not search GitHub users: {err}"),
+        })?;
+    if !output.status.success() {
+        return Ok(None);
+    }
+    let login = String::from_utf8_lossy(&output.stdout).trim().trim_matches('"').to_string();
+    if login.is_empty() || login == "null" {
+        return Ok(None);
+    }
+    fetch_github_user(&login).await
+}
+
+fn login_from_noreply_email(email: &str) -> Option<String> {
+    let email = email.trim().to_lowercase();
+    let Some((local, host)) = email.split_once('@') else {
+        return None;
+    };
+    if host != "users.noreply.github.com" {
+        return None;
+    }
+    let login = local
+        .split_once('+')
+        .map(|(_, rest)| rest)
+        .unwrap_or(local)
+        .trim();
+    if login.is_empty()
+        || !login
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-')
+    {
+        return None;
+    }
+    Some(login.to_string())
 }
 
 async fn run_gh(repo_path: &Path, args: &[String]) -> AppResult<String> {
@@ -975,6 +1351,37 @@ async fn run_gh(repo_path: &Path, args: &[String]) -> AppResult<String> {
         });
     }
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
+}
+
+fn resolve_optional_relative(
+    repo_path: &Path,
+    relative_path: Option<&str>,
+) -> AppResult<std::path::PathBuf> {
+    let Some(relative) = relative_path.map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(repo_path.to_path_buf());
+    };
+    let relative = relative.trim_start_matches("./");
+    let candidate = Path::new(relative);
+    if candidate.is_absolute()
+        || candidate
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(AppError::Validation {
+            details: "Path must be repository-relative.".into(),
+        });
+    }
+    let joined = repo_path.join(candidate);
+    if !joined.exists() {
+        // Fall back to parent folder for deleted/missing paths.
+        if let Some(parent) = joined.parent() {
+            if parent.starts_with(repo_path) && parent.exists() {
+                return Ok(parent.to_path_buf());
+            }
+        }
+        return Ok(repo_path.to_path_buf());
+    }
+    Ok(joined)
 }
 
 fn open_terminal(repo_path: &Path) -> AppResult<()> {
@@ -1083,4 +1490,163 @@ fn open_editor(repo_path: &Path, editor: Option<&str>) -> AppResult<()> {
     Err(AppError::Internal {
         details: "Open in editor is not supported on this platform.".into(),
     })
+}
+
+fn resolve_gh_cli() -> Option<std::path::PathBuf> {
+    which::which("gh").ok()
+}
+
+async fn pump_github_login_stream<R>(
+    stream: Option<R>,
+    app: tauri::AppHandle,
+    state: Arc<std::sync::Mutex<GithubLoginCapture>>,
+) where
+    R: tokio::io::AsyncRead + Unpin,
+{
+    use tauri::Emitter;
+    use tokio::io::{AsyncBufReadExt, BufReader};
+
+    let Some(stream) = stream else {
+        return;
+    };
+    let mut lines = BufReader::new(stream).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let event = {
+            let Ok(mut guard) = state.lock() else {
+                continue;
+            };
+            guard.push_line(&line);
+            guard.maybe_open_browser();
+            guard.progress_event()
+        };
+        let _ = app.emit("github-login-progress", event);
+    }
+}
+
+fn parse_github_auth_status(stdout: &[u8], stderr: &[u8], success: bool) -> GithubAuthStatus {
+    let stdout = String::from_utf8_lossy(stdout);
+    let stderr = String::from_utf8_lossy(stderr);
+    let combined = format!("{stdout}\n{stderr}");
+    let logged_in = success && combined.to_ascii_lowercase().contains("logged in");
+    let account = combined
+        .lines()
+        .find_map(|line| {
+            let lower = line.to_ascii_lowercase();
+            if lower.contains("account ") {
+                line.split_whitespace()
+                    .skip_while(|w| w.to_ascii_lowercase() != "account")
+                    .nth(1)
+                    .map(|s| s.trim_matches(['(', ')']).to_string())
+            } else if lower.contains("logged in to github.com as") {
+                line.split(" as ").nth(1).map(|s| {
+                    s.split_whitespace()
+                        .next()
+                        .unwrap_or("")
+                        .trim()
+                        .to_string()
+                })
+            } else {
+                None
+            }
+        })
+        .filter(|s| !s.is_empty());
+    GithubAuthStatus {
+        logged_in,
+        account,
+        protocol: if combined.to_ascii_lowercase().contains("https") {
+            Some("https".into())
+        } else if combined.to_ascii_lowercase().contains("ssh") {
+            Some("ssh".into())
+        } else {
+            None
+        },
+        detail: Some(combined.trim().chars().take(500).collect()),
+        cli_installed: true,
+    }
+}
+
+#[derive(Default)]
+struct GithubLoginCapture {
+    user_code: Option<String>,
+    verification_uri: Option<String>,
+    browser_opened: bool,
+    combined: String,
+}
+
+impl GithubLoginCapture {
+    fn push_line(&mut self, line: &str) {
+        if !self.combined.is_empty() {
+            self.combined.push('\n');
+        }
+        self.combined.push_str(line);
+        if self.user_code.is_none() {
+            self.user_code = extract_github_user_code(line);
+        }
+        if self.verification_uri.is_none() {
+            self.verification_uri = extract_github_verification_uri(line);
+        }
+    }
+
+    fn maybe_open_browser(&mut self) {
+        if self.browser_opened {
+            return;
+        }
+        let Some(uri) = self.verification_uri.clone() else {
+            return;
+        };
+        match tauri_plugin_opener::open_url(&uri, None::<&str>) {
+            Ok(()) => self.browser_opened = true,
+            Err(err) => tracing::warn!("Could not open GitHub login URL: {err}"),
+        }
+    }
+
+    fn progress_event(&self) -> GithubLoginProgressEvent {
+        GithubLoginProgressEvent {
+            user_code: self.user_code.clone(),
+            verification_uri: self.verification_uri.clone(),
+            browser_opened: self.browser_opened,
+            message: if self.browser_opened {
+                "Finish signing in in your browser…".into()
+            } else if self.user_code.is_some() {
+                "Enter this one-time code on GitHub…".into()
+            } else {
+                "Starting browser login…".into()
+            },
+        }
+    }
+}
+
+fn extract_github_user_code(line: &str) -> Option<String> {
+    let lower = line.to_ascii_lowercase();
+    let marker = if lower.contains("one-time code") {
+        "one-time code"
+    } else if lower.contains("one time code") {
+        "one time code"
+    } else {
+        return None;
+    };
+    let idx = lower.find(marker)?;
+    let after = line[idx + marker.len()..].trim_start_matches([':', ' ', '\t']);
+    let code = after
+        .split_whitespace()
+        .next()?
+        .trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-')
+        .to_string();
+    if code.len() >= 6 {
+        Some(code)
+    } else {
+        None
+    }
+}
+
+fn extract_github_verification_uri(line: &str) -> Option<String> {
+    for token in line.split_whitespace() {
+        let cleaned = token.trim_matches(|c: char| matches!(c, ')' | '(' | '"' | '\'' | ',' | '.'));
+        if cleaned.starts_with("https://github.com/login/device")
+            || cleaned.starts_with("https://github.com/login/oauth")
+        {
+            return Some(cleaned.to_string());
+        }
+    }
+    None
 }

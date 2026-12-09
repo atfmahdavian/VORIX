@@ -7,6 +7,8 @@ export const branding = {
   internalId: "gitmanager",
   /** Public GitHub repository name. */
   repositoryName: "VORIX",
+  /** Public GitHub repository URL. */
+  repositoryUrl: "https://github.com/atfmahdavian/VORIX",
   /** Bundle / Tauri identifier. */
   appIdentifier: "app.gitmanager.desktop",
   /** User-facing product name. */

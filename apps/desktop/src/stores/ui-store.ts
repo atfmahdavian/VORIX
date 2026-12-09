@@ -28,6 +28,8 @@ interface UiState {
   activeWorkspaceId: string | null;
   activeRepositoryId: string | null;
   repositoryMode: RepositoryMode;
+  /** When opening History from elsewhere (e.g. Home activity), select this commit. */
+  pendingHistoryCommitHash: string | null;
   guidedTourActive: boolean;
   guidedTourStep: number;
   setView: (view: AppView) => void;
@@ -40,14 +42,19 @@ interface UiState {
   setActiveWorkspaceId: (id: string | null) => void;
   setActiveRepositoryId: (id: string | null) => void;
   setRepositoryMode: (mode: RepositoryMode) => void;
-  openRepository: (repositoryId: string, mode?: RepositoryMode) => void;
+  openRepository: (
+    repositoryId: string,
+    mode?: RepositoryMode,
+    commitHash?: string | null,
+  ) => void;
+  consumePendingHistoryCommit: () => string | null;
   startGuidedTour: () => void;
   endGuidedTour: () => void;
   nextGuidedTourStep: (totalSteps: number) => void;
   prevGuidedTourStep: () => void;
 }
 
-export const useUiStore = create<UiState>((set) => ({
+export const useUiStore = create<UiState>((set, get) => ({
   currentView: "welcome",
   commandPaletteOpen: false,
   searchOpen: false,
@@ -57,6 +64,7 @@ export const useUiStore = create<UiState>((set) => ({
   activeWorkspaceId: null,
   activeRepositoryId: null,
   repositoryMode: "changes",
+  pendingHistoryCommitHash: null,
   guidedTourActive: false,
   guidedTourStep: 0,
   setView: (view) => set({ currentView: view }),
@@ -71,12 +79,19 @@ export const useUiStore = create<UiState>((set) => ({
   setActiveWorkspaceId: (id) => set({ activeWorkspaceId: id }),
   setActiveRepositoryId: (id) => set({ activeRepositoryId: id }),
   setRepositoryMode: (mode) => set({ repositoryMode: mode }),
-  openRepository: (repositoryId, mode = "changes") =>
+  openRepository: (repositoryId, mode = "changes", commitHash = null) =>
     set({
       activeRepositoryId: repositoryId,
       currentView: "repository",
       repositoryMode: mode,
+      pendingHistoryCommitHash:
+        mode === "history" && commitHash ? commitHash : null,
     }),
+  consumePendingHistoryCommit: () => {
+    const hash = get().pendingHistoryCommitHash;
+    if (hash) set({ pendingHistoryCommitHash: null });
+    return hash;
+  },
   startGuidedTour: () =>
     set({
       guidedTourActive: true,
