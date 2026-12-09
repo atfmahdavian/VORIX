@@ -1,6 +1,6 @@
 [package]
 name = "vorix"
-version = "0.2.1"
+version = "0.2.2"
 description = "VORIX — refined Git management desktop application"
 authors = ["atfmahdavian"]
 edition = "2021"
