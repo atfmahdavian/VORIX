@@ -46,10 +46,13 @@ impl DiffService {
         progress: Option<StderrProgressCallback>,
     ) -> AppResult<FileDiff> {
         let max_bytes = max_bytes.unwrap_or(DEFAULT_MAX_BYTES);
+        let path = path.map(str::trim).filter(|v| !v.is_empty());
+        let fallback = path.unwrap_or("").to_string();
+
         let mut args = vec!["diff".into(), "--no-color".into(), "--find-renames".into()];
         match kind {
             "staged" => args.push("--cached".into()),
-            "unstaged" => {}
+            "unstaged" | "untracked" => {}
             "commit" => {
                 let hash = commit_hash
                     .map(str::trim)
@@ -57,7 +60,14 @@ impl DiffService {
                     .ok_or_else(|| AppError::Validation {
                         details: "commitHash is required for commit diffs.".into(),
                     })?;
-                args.push(format!("{hash}^!"));
+                // `show` works for root commits; `{hash}^!` can yield an empty diff.
+                args = vec![
+                    "show".into(),
+                    "--format=".into(),
+                    "--no-color".into(),
+                    "--find-renames".into(),
+                    hash.to_string(),
+                ];
             }
             other => {
                 return Err(AppError::Validation {
@@ -66,7 +76,7 @@ impl DiffService {
             }
         }
         args.push("--".into());
-        if let Some(path) = path.map(str::trim).filter(|v| !v.is_empty()) {
+        if let Some(path) = path {
             args.push(path.to_string());
         }
 
@@ -75,14 +85,68 @@ impl DiffService {
                 args,
                 cwd: Some(repo_path.to_path_buf()),
                 timeout: default_timeout(),
-                cancel,
-                on_stderr_progress: progress,
+                cancel: cancel.clone(),
+                on_stderr_progress: progress.clone(),
             })
             .await?;
 
-        // Non-zero can occur for binary diffs with certain configs; still parse stdout.
-        parse_unified_diff(&output.stdout, path.unwrap_or("").to_string(), max_bytes)
+        // Untracked files produce an empty `git diff -- path`. Fall back to
+        // `--no-index` against /dev/null so the UI can show the new content.
+        let needs_untracked = (kind == "unstaged" || kind == "untracked")
+            && path.is_some()
+            && output.stdout.trim().is_empty()
+            && !is_tracked_path(runner, repo_path, path.unwrap(), cancel.clone()).await?;
+
+        let raw = if needs_untracked {
+            let null_device = if cfg!(windows) { "NUL" } else { "/dev/null" };
+            let untracked_args = vec![
+                "diff".into(),
+                "--no-color".into(),
+                "--no-index".into(),
+                "--".into(),
+                null_device.into(),
+                path.unwrap().to_string(),
+            ];
+            let untracked_output = runner
+                .run(GitCommandSpec {
+                    args: untracked_args,
+                    cwd: Some(repo_path.to_path_buf()),
+                    timeout: default_timeout(),
+                    cancel,
+                    on_stderr_progress: progress,
+                })
+                .await?;
+            untracked_output.stdout
+        } else {
+            output.stdout
+        };
+
+        // Non-zero can occur for binary diffs / --no-index; still parse stdout.
+        parse_unified_diff(&raw, fallback, max_bytes)
     }
+}
+
+async fn is_tracked_path(
+    runner: &GitRunner,
+    repo_path: &Path,
+    path: &str,
+    cancel: Option<Arc<AtomicBool>>,
+) -> AppResult<bool> {
+    let output = runner
+        .run(GitCommandSpec {
+            args: vec![
+                "ls-files".into(),
+                "--error-unmatch".into(),
+                "--".into(),
+                path.to_string(),
+            ],
+            cwd: Some(repo_path.to_path_buf()),
+            timeout: default_timeout(),
+            cancel,
+            on_stderr_progress: None,
+        })
+        .await?;
+    Ok(output.exit_code == 0)
 }
 
 fn parse_unified_diff(raw: &str, fallback_path: String, max_bytes: usize) -> AppResult<FileDiff> {
