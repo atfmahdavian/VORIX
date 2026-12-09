@@ -7,6 +7,7 @@ import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
 import { VorixMotionArt } from "@/components/art/VorixMotionArt";
 import { GitProfileCard } from "@/components/repository/GitProfileCard";
 import { GithubAuthPanel } from "@/components/settings/GithubAuthPanel";
+import { SettingsAccountPanel } from "@/components/settings/SettingsAccountPanel";
 import {
   queryKeys,
   useDiagnosticsQuery,
@@ -200,11 +201,11 @@ export function SettingsScreen() {
       <header className="relative shrink-0 px-6 pb-2 pt-7">
         <VorixMotionArt
           variant="eclipse"
-          className="pointer-events-none absolute end-4 top-0 h-32 w-32 opacity-75 sm:end-10"
+          className="pointer-events-none absolute end-4 top-0 h-32 w-32 opacity-40 sm:end-10"
           title="Eclipse — appearance and identity"
         />
         <div
-          className="gm-rise relative mx-auto w-full max-w-2xl"
+          className="gm-rise relative mx-auto w-full max-w-5xl"
           style={{ "--gm-rise-delay": "0ms" } as CSSProperties}
         >
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)] backdrop-blur-md">
@@ -228,7 +229,8 @@ export function SettingsScreen() {
         </div>
       </header>
 
-      <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-4 px-6 pb-10 pt-4">
+      <div className="relative mx-auto grid w-full max-w-5xl gap-5 px-6 pb-10 pt-4 lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4">
         <SettingsSection
           index={1}
           eyebrow={t("settings.language.eyebrow")}
@@ -657,6 +659,18 @@ export function SettingsScreen() {
             </dl>
           ) : null}
         </SettingsSection>
+        </div>
+
+        <SettingsAccountPanel
+          className="order-first lg:order-none lg:sticky lg:top-4"
+          identity={
+            identityQuery.data ?? {
+              name: identityName || null,
+              email: identityEmail || null,
+              scope: !activeRepositoryId || identityGlobal ? "global" : "local",
+            }
+          }
+        />
       </div>
     </div>
   );

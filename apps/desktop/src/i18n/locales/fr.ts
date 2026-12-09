@@ -211,6 +211,16 @@ export const fr: TranslationSchema = {
       failedDetails: "Impossible d’enregistrer le chemin Git.",
     },
 
+    account: {
+      panelAria: "Signed-in user panel",
+      guest: "Guest",
+      loading: "Loading account…",
+      noGithub: "GitHub not connected",
+      signedIn: "GitHub connected",
+      signedOut: "Not signed in",
+      openGithub: "Open profile",
+      connect: "Connect GitHub",
+    },
     github: {
       eyebrow: "GitHub",
       title: "GitHub account",

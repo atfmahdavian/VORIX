@@ -4,6 +4,8 @@ import { EVENTS } from "@gitmanager/git-contracts";
 import type { GithubAuthStatus, GithubLoginProgressEvent } from "@gitmanager/shared-types";
 import { Button, cn } from "@gitmanager/ui";
 import { listen } from "@tauri-apps/api/event";
+import { GithubPersonCard } from "@/components/repository/GitProfileCard";
+import { useGithubProfileQuery } from "@/hooks/queries";
 import { InvokeError, isTauriRuntime } from "@/lib/invoke";
 import { nativeApi } from "@/services/native";
 import { useFeedbackStore } from "@/stores/feedback-store";
@@ -121,6 +123,10 @@ export function GithubAuthPanel({ className }: { className?: string }) {
 
   const cliMissing = auth?.cliInstalled === false;
   const signedIn = Boolean(auth?.loggedIn);
+  const viewerQuery = useGithubProfileQuery({
+    login: auth?.account,
+    enabled: signedIn && Boolean(auth?.account),
+  });
 
   return (
     <div
@@ -171,11 +177,13 @@ export function GithubAuthPanel({ className }: { className?: string }) {
       </div>
 
       {signedIn ? (
-        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/70 px-3 py-2.5">
-          <p className="text-sm font-semibold text-[var(--color-text)]">
-            {auth?.account ?? t("settings.github.unknownAccount")}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[var(--color-text-subtle)]">
+        <div className="space-y-2">
+          <GithubPersonCard
+            profile={viewerQuery.data}
+            fallbackName={auth?.account}
+            fallbackEmail={null}
+          />
+          <p className="px-0.5 text-[11px] text-[var(--color-text-subtle)]">
             {auth?.protocol
               ? t("settings.github.protocol", { protocol: auth.protocol })
               : t("settings.github.ready")}
