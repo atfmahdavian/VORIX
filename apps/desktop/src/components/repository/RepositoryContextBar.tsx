@@ -63,6 +63,9 @@ export function RepositoryContextBar({
   onForcePush,
   onOpenInSystem,
   onCheckout,
+  dirty = false,
+  conflictCount = 0,
+  failingChecks = 0,
 }: RepositoryContextBarProps) {
   const { t } = useTranslation();
   const localBranches = branches.filter((b) => !b.isRemote);
@@ -72,26 +75,10 @@ export function RepositoryContextBar({
   const behind = branch && !branch.detached ? branch.behind : 0;
   const toolMode = TOOL_MODES.includes(mode);
 
-  const primarySync = (() => {
-    if (needsUpstream) {
-      return { label: t("common.publish"), onClick: onPublish, emphasize: true };
-    }
-    if (behind > 0 && ahead === 0) {
-      return {
-        label: `${t("common.pull")} ${behind}`,
-        onClick: onPull,
-        emphasize: true,
-      };
-    }
-    if (ahead > 0) {
-      return {
-        label: `${t("common.push")} ${ahead}`,
-        onClick: onPush,
-        emphasize: true,
-      };
-    }
-    return { label: t("common.fetch"), onClick: onFetch, emphasize: false };
-  })();
+  const emphasizePull = behind > 0;
+  const emphasizePush = ahead > 0 || needsUpstream;
+  /** Fetch stays bold whenever there is nothing more urgent. */
+  const emphasizeFetch = !emphasizePull && !emphasizePush;
 
   const overflowItems = [
     ...TOOL_MODES.map((id, index) => ({
@@ -108,29 +95,12 @@ export function RepositoryContextBar({
       disabled: busy,
       onSelect: onRefresh,
     },
-    {
-      id: "fetch",
-      label: t("common.fetch"),
-      disabled: busy,
-      onSelect: onFetch,
-    },
-    {
-      id: "pull",
-      label: t("common.pull"),
-      disabled: busy,
-      onSelect: onPull,
-    },
-    {
-      id: "push",
-      label: needsUpstream ? t("common.publish") : t("common.push"),
-      disabled: busy,
-      onSelect: needsUpstream ? onPublish : onPush,
-    },
     ...(onForcePush && ahead > 0 && !needsUpstream
       ? [
           {
             id: "force-push",
-            label: `${t("common.push")}…`,
+            label: "Force push…",
+            hint: "push --force-with-lease",
             disabled: busy,
             danger: true,
             separatorBefore: true,
@@ -169,10 +139,10 @@ export function RepositoryContextBar({
   ];
 
   return (
-    <header className="flex shrink-0 flex-col border-b border-[var(--color-border)] bg-[var(--color-bg)]">
+    <header className="gm-glass-chrome flex shrink-0 flex-col border-b">
       <div className="flex min-h-10 items-center gap-2 px-3 py-1.5">
         <p
-          className="min-w-0 truncate text-sm font-medium"
+          className="min-w-0 truncate text-sm font-semibold tracking-tight"
           title={path ?? undefined}
         >
           {name}
@@ -189,16 +159,104 @@ export function RepositoryContextBar({
           }))}
         />
 
-        <div className="ms-auto flex shrink-0 items-center gap-1.5" data-tour="tour-sync-actions">
-          <Button
-            size="sm"
-            variant={primarySync.emphasize ? "secondary" : "ghost"}
-            onClick={primarySync.onClick}
-            disabled={busy}
-            loading={busy}
+        {(dirty || conflictCount > 0 || ahead > 0 || behind > 0 || failingChecks > 0) && (
+          <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
+            {conflictCount > 0 ? (
+              <span className="rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-danger)_14%,transparent)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-danger)]">
+                {conflictCount} conflict{conflictCount === 1 ? "" : "s"}
+              </span>
+            ) : dirty ? (
+              <span className="rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-warning)_14%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-warning)]">
+                dirty
+              </span>
+            ) : null}
+            {behind > 0 ? (
+              <span className="rounded-[var(--radius-sm)] bg-[var(--color-bg-muted)] px-1.5 py-0.5 forge-mono text-[10px] text-[var(--color-neon)]">
+                ↓{behind}
+              </span>
+            ) : null}
+            {ahead > 0 ? (
+              <span className="rounded-[var(--radius-sm)] bg-[var(--color-bg-muted)] px-1.5 py-0.5 forge-mono text-[10px] text-[var(--color-accent)]">
+                ↑{ahead}
+              </span>
+            ) : null}
+            {failingChecks > 0 ? (
+              <span className="rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-danger)_12%,transparent)] px-1.5 py-0.5 text-[10px] text-[var(--color-danger)]">
+                CI {failingChecks}
+              </span>
+            ) : null}
+          </div>
+        )}
+
+        <div
+          className="ms-auto flex shrink-0 items-center gap-1"
+          data-tour="tour-sync-actions"
+        >
+          <div
+            className="gm-sync-cluster inline-flex items-center gap-0.5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]/70 p-0.5 shadow-[var(--shadow-sm)]"
+            role="group"
+            aria-label="Remote sync"
           >
-            {primarySync.label}
-          </Button>
+            <Button
+              size="sm"
+              variant={emphasizeFetch ? "primary" : "ghost"}
+              className={cn(
+                "min-w-[4.25rem] font-semibold",
+                emphasizeFetch && "shadow-[var(--shadow-sm)]",
+              )}
+              onClick={onFetch}
+              disabled={busy}
+              title={t("common.fetch")}
+            >
+              {t("common.fetch")}
+            </Button>
+            <Button
+              size="sm"
+              variant={emphasizePull ? "primary" : "ghost"}
+              className={cn(
+                "min-w-[4.25rem] font-semibold",
+                emphasizePull && "shadow-[var(--shadow-sm)]",
+              )}
+              onClick={onPull}
+              disabled={busy}
+              title={
+                behind > 0
+                  ? `${t("common.pull")} · ${behind} behind`
+                  : t("common.pull")
+              }
+            >
+              {t("common.pull")}
+              {behind > 0 ? (
+                <span className="ms-1 forge-mono text-[10px] opacity-90">
+                  {behind}
+                </span>
+              ) : null}
+            </Button>
+            <Button
+              size="sm"
+              variant={emphasizePush ? "primary" : "ghost"}
+              className={cn(
+                "min-w-[4.25rem] font-semibold",
+                emphasizePush && "shadow-[var(--shadow-sm)]",
+              )}
+              onClick={needsUpstream ? onPublish : onPush}
+              disabled={busy}
+              title={
+                needsUpstream
+                  ? t("common.publish")
+                  : ahead > 0
+                    ? `${t("common.push")} · ${ahead} ahead`
+                    : t("common.push")
+              }
+            >
+              {needsUpstream ? t("common.publish") : t("common.push")}
+              {!needsUpstream && ahead > 0 ? (
+                <span className="ms-1 forge-mono text-[10px] opacity-90">
+                  {ahead}
+                </span>
+              ) : null}
+            </Button>
+          </div>
           <Dropdown
             label="⋯"
             ariaLabel="More actions and views"
