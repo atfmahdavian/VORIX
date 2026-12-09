@@ -9,6 +9,7 @@ import type {
   SubmoduleInfo,
 } from "@gitmanager/shared-types";
 import { Button, EmptyState, Input, LoadingState } from "@gitmanager/ui";
+import { GithubAuthPanel } from "@/components/settings/GithubAuthPanel";
 
 export interface PullRequestsModeProps {
   loading: boolean;
@@ -42,7 +43,7 @@ export interface PullRequestsModeProps {
   onPullLfs?: () => void;
   onFetchLfs?: () => void;
   onFork: () => void;
-  onLoginHelper: () => void;
+  onLoginHelper?: () => void;
   onGitignoreChange: (value: string) => void;
   onSaveGitignore: () => void;
 }
@@ -74,7 +75,6 @@ export function PullRequestsMode({
   onPullLfs,
   onFetchLfs,
   onFork,
-  onLoginHelper,
   onGitignoreChange,
   onSaveGitignore,
 }: PullRequestsModeProps) {
@@ -101,28 +101,7 @@ export function PullRequestsMode({
         </Button>
       </div>
 
-      <section className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] p-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">
-          GitHub CLI auth
-        </h3>
-        {auth?.loggedIn ? (
-          <p className="text-[12px] text-[var(--color-text-muted)]">
-            Signed in
-            {auth.account ? ` as ${auth.account}` : ""}
-            {auth.protocol ? ` · ${auth.protocol}` : ""}
-          </p>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[12px] text-[var(--color-text-muted)]">
-              Not signed in. Run <span className="forge-mono">gh auth login</span> in a
-              terminal.
-            </p>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={onLoginHelper}>
-              Open terminal
-            </Button>
-          </div>
-        )}
-      </section>
+      <GithubAuthPanel />
 
       <section className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border)] p-3">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">
