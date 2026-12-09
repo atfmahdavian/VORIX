@@ -83,191 +83,6 @@ select {
   font-variant-ligatures: none;
 }
 
-/* —— Remote sync cluster (Fetch / Pull / Push) —— */
-.gm-sync-cluster {
-  backdrop-filter: blur(10px) saturate(1.2);
-  -webkit-backdrop-filter: blur(10px) saturate(1.2);
-}
-
-.gm-sync-cluster > button {
-  letter-spacing: 0.01em;
-}
-
-.gm-sync-cluster > button:not(:disabled):hover {
-  transform: translateY(-1px);
-}
-
-/* —— Liquid glass (use sparingly) —— */
-.gm-glass {
-  border: 1px solid var(--glass-border);
-  background:
-    linear-gradient(
-      165deg,
-      var(--glass-highlight),
-      transparent 42%
-    ),
-    var(--glass-bg);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-}
-
-.gm-glass-strong {
-  border: 1px solid var(--glass-border);
-  background:
-    linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--color-accent) 10%, var(--glass-highlight)),
-      transparent 48%
-    ),
-    var(--glass-bg-strong);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(calc(var(--glass-blur) + 4px)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 4px)) saturate(var(--glass-saturate));
-}
-
-.gm-glass-chrome {
-  border-color: color-mix(in srgb, var(--glass-border) 70%, transparent);
-  background:
-    linear-gradient(
-      180deg,
-      var(--glass-highlight),
-      transparent 70%
-    ),
-    color-mix(in srgb, var(--glass-bg) 88%, transparent);
-  box-shadow: inset 0 1px 0 var(--glass-highlight);
-  backdrop-filter: blur(12px) saturate(1.25);
-  -webkit-backdrop-filter: blur(12px) saturate(1.25);
-}
-
-.gm-glass-chip {
-  border: 1px solid var(--glass-border);
-  background: color-mix(in srgb, var(--glass-bg) 80%, transparent);
-  box-shadow: inset 0 1px 0 var(--glass-highlight);
-  backdrop-filter: blur(10px) saturate(1.2);
-  -webkit-backdrop-filter: blur(10px) saturate(1.2);
-}
-
-/* —— Micro motion —— */
-@keyframes gm-soft-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes gm-pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes gm-glow-breathe {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 0%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 18px 0 color-mix(in srgb, var(--color-accent) 22%, transparent);
-  }
-}
-
-@keyframes gm-status-glow {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 0 transparent);
-  }
-  50% {
-    filter: drop-shadow(0 0 3px currentColor);
-  }
-}
-
-.gm-soft-in {
-  animation: gm-soft-in 420ms var(--motion-ease) both;
-}
-
-.gm-pop-in {
-  animation: gm-pop-in 280ms var(--motion-ease) both;
-}
-
-.gm-stagger > * {
-  animation: gm-soft-in 480ms var(--motion-ease) both;
-}
-
-.gm-stagger > *:nth-child(1) { animation-delay: 0ms; }
-.gm-stagger > *:nth-child(2) { animation-delay: 40ms; }
-.gm-stagger > *:nth-child(3) { animation-delay: 80ms; }
-.gm-stagger > *:nth-child(4) { animation-delay: 120ms; }
-.gm-stagger > *:nth-child(5) { animation-delay: 160ms; }
-.gm-stagger > *:nth-child(6) { animation-delay: 200ms; }
-.gm-stagger > *:nth-child(7) { animation-delay: 240ms; }
-.gm-stagger > *:nth-child(8) { animation-delay: 280ms; }
-
-.gm-press {
-  transition:
-    transform var(--motion-fast) var(--motion-ease),
-    box-shadow var(--motion-fast) var(--motion-ease),
-    background-color var(--motion-fast) var(--motion-ease),
-    border-color var(--motion-fast) var(--motion-ease),
-    color var(--motion-fast) var(--motion-ease);
-}
-
-.gm-press:hover {
-  transform: translateY(-1px);
-}
-
-.gm-press:active {
-  transform: translateY(0) scale(0.97);
-}
-
-.gm-interactive {
-  transition:
-    transform var(--motion-normal) var(--motion-ease),
-    background-color var(--motion-normal) var(--motion-ease),
-    border-color var(--motion-normal) var(--motion-ease),
-    box-shadow var(--motion-normal) var(--motion-ease),
-    color var(--motion-normal) var(--motion-ease),
-    opacity var(--motion-normal) var(--motion-ease);
-}
-
-.gm-interactive:hover {
-  transform: translateY(-1px);
-}
-
-.gm-interactive:active {
-  transform: scale(0.985);
-}
-
-@keyframes gm-bar-rise {
-  from {
-    transform: scaleY(0.15);
-    opacity: 0.35;
-  }
-  to {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-}
-
-.gm-dash-bar {
-  transform-origin: bottom center;
-  animation: gm-bar-rise 520ms var(--motion-ease) both;
-  transition: height 280ms var(--motion-ease), filter 180ms var(--motion-ease);
-}
-
-.gm-dash-bar:hover {
-  filter: brightness(1.12);
-}
-
 /* —— Collapsed sidebar rail —— */
 .gm-sidebar-rail {
   display: flex;
@@ -351,18 +166,12 @@ select {
   transition:
     color var(--motion-fast) var(--motion-ease),
     background var(--motion-fast) var(--motion-ease),
-    box-shadow var(--motion-fast) var(--motion-ease),
-    transform var(--motion-fast) var(--motion-ease);
+    box-shadow var(--motion-fast) var(--motion-ease);
 }
 
 .gm-sidebar-rail-item:hover:not(:disabled) {
   color: var(--color-text);
   background: color-mix(in srgb, var(--color-bg-subtle) 92%, transparent);
-  transform: translateY(-1px) scale(1.04);
-}
-
-.gm-sidebar-rail-item:active:not(:disabled) {
-  transform: scale(0.96);
 }
 
 .gm-sidebar-rail-item--active {
@@ -373,9 +182,7 @@ select {
       color-mix(in srgb, var(--color-accent) 16%, transparent),
       color-mix(in srgb, var(--color-neon) 8%, transparent)
     );
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 28%, transparent),
-    0 0 16px color-mix(in srgb, var(--color-accent) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 28%, transparent);
 }
 
 .gm-sidebar-rail-item--active::before {
@@ -650,19 +457,26 @@ select {
 
 .gm-tree-panel {
   border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  background: transparent;
+  border: 1px solid var(--color-border);
+  background:
+    radial-gradient(
+      ellipse 80% 50% at 0% 0%,
+      color-mix(in srgb, var(--color-accent) 8%, transparent),
+      transparent 55%
+    ),
+    color-mix(in srgb, var(--color-bg) 55%, transparent);
 }
 
 .gm-tree-icon {
   position: relative;
   display: inline-flex;
-  width: 1.35rem;
-  height: 1.35rem;
+  size: 1.55rem;
+  width: 1.55rem;
+  height: 1.55rem;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 0.4rem;
+  border-radius: 0.45rem;
   transition:
     background 160ms var(--motion-ease),
     color 160ms var(--motion-ease),
@@ -716,20 +530,14 @@ select {
 
 .gm-tree-status--dirty {
   background: var(--color-warning);
-  color: var(--color-warning);
-  animation: gm-status-glow 2.4s var(--motion-ease) infinite;
 }
 
 .gm-tree-status--behind {
   background: var(--color-neon);
-  color: var(--color-neon);
-  animation: gm-status-glow 2.4s var(--motion-ease) infinite;
 }
 
 .gm-tree-status--conflict {
   background: var(--color-danger);
-  color: var(--color-danger);
-  animation: gm-status-glow 1.8s var(--motion-ease) infinite;
 }
 
 .gm-tree-status--clean {
@@ -789,17 +597,11 @@ html[dir="rtl"] .gm-tree-chevron[data-open="true"] {
 .gm-tree-repo {
   transition:
     background 140ms var(--motion-ease),
-    box-shadow 140ms var(--motion-ease),
-    transform 140ms var(--motion-ease);
+    box-shadow 140ms var(--motion-ease);
 }
 
 .gm-tree-repo:hover {
   background: color-mix(in srgb, var(--color-bg-subtle) 92%, transparent);
-  transform: translateX(1px);
-}
-
-html[dir="rtl"] .gm-tree-repo:hover {
-  transform: translateX(-1px);
 }
 
 .gm-tree-repo--active {
@@ -818,6 +620,24 @@ html[dir="rtl"] .gm-tree-repo--active {
 .gm-tree-repo--selected {
   background: color-mix(in srgb, var(--color-bg-subtle) 95%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.gm-tree-repo--behind {
+  background: color-mix(in srgb, var(--color-neon) 10%, transparent);
+  box-shadow: inset 2px 0 0 var(--color-neon);
+}
+
+html[dir="rtl"] .gm-tree-repo--behind {
+  box-shadow: inset -2px 0 0 var(--color-neon);
+}
+
+.gm-tree-repo--conflict {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--color-danger);
+}
+
+html[dir="rtl"] .gm-tree-repo--conflict {
+  box-shadow: inset -2px 0 0 var(--color-danger);
 }
 
 .gm-tree-sync {
@@ -848,17 +668,14 @@ html[dir="rtl"] .gm-tree-repo--active {
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--color-border);
   background:
     linear-gradient(
       180deg,
-      var(--glass-highlight),
-      transparent 38%
-    ),
-    color-mix(in srgb, var(--color-bg-elevated) 78%, transparent);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+      color-mix(in srgb, var(--color-bg-elevated) 92%, transparent),
+      color-mix(in srgb, var(--color-bg) 88%, transparent)
+    );
+  box-shadow: var(--shadow-sm);
 }
 
 .gm-repo-rail::before {
@@ -951,11 +768,16 @@ html[dir="rtl"] .gm-tree-repo--active {
   display: inline-flex;
   max-width: 100%;
   align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.25rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-bg-muted) 72%, transparent);
   color: var(--color-text-subtle);
   font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1.2;
-  opacity: 0.72;
+  font-size: 9px;
+  line-height: 1.3;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-border) 55%, transparent);
 }
 
 .gm-repo-action-icon svg {
@@ -1417,14 +1239,6 @@ html[dir="rtl"] .gm-import-folder-row--active {
   position: relative;
   z-index: 2;
   flex-shrink: 0;
-  opacity: 0;
-  transition: opacity 140ms var(--motion-ease);
-}
-
-.group:hover .gm-tree-more,
-.gm-tree-more:focus-within,
-.gm-tree-more:has([data-open="true"]),
-.gm-tree-more:has([aria-expanded="true"]) {
   opacity: 1;
 }
 
@@ -1439,18 +1253,16 @@ html[dir="rtl"] .gm-import-folder-row--active {
   overflow-x: hidden;
   overflow-y: auto;
   border-radius: 0.7rem;
-  border: 1px solid color-mix(in srgb, var(--glass-border) 80%, var(--color-accent));
+  border: 1px solid color-mix(in srgb, var(--color-border) 75%, var(--color-accent));
   background:
     linear-gradient(
       165deg,
-      color-mix(in srgb, var(--color-accent) 10%, var(--glass-highlight)),
-      transparent 46%
+      color-mix(in srgb, var(--color-accent) 6%, transparent),
+      transparent 42%
     ),
-    var(--glass-bg-strong);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  animation: gm-menu-in 160ms var(--motion-ease);
+    var(--color-bg-elevated);
+  box-shadow: var(--shadow-md);
+  animation: gm-menu-in 140ms var(--motion-ease);
 }
 
 .gm-menu-header {
@@ -1641,6 +1453,10 @@ html[dir="rtl"] .gm-import-folder-row--active {
 
 .gm-dash-arc {
   transition: stroke-dasharray 320ms var(--motion-ease);
+}
+
+.gm-dash-bar {
+  transition: height 280ms var(--motion-ease);
 }
 
 @keyframes gm-art-orbit {
@@ -2529,10 +2345,6 @@ html[dir="rtl"] .gm-import-folder-row--active {
 
 @media (prefers-reduced-motion: reduce) {
   .gm-rise,
-  .gm-soft-in,
-  .gm-pop-in,
-  .gm-stagger > *,
-  .gm-dash-bar,
   .gm-pulse-dot,
   .gm-settings-orb-a,
   .gm-settings-orb-b,
@@ -2567,9 +2379,6 @@ html[dir="rtl"] .gm-import-folder-row--active {
   .gm-web-ray,
   .gm-web-rings path,
   .gm-menu,
-  .gm-tree-status--dirty,
-  .gm-tree-status--behind,
-  .gm-tree-status--conflict,
   .gm-spider--crawl,
   .gm-spider--orbit,
   .gm-spider--corner,
@@ -2582,16 +2391,6 @@ html[dir="rtl"] .gm-import-folder-row--active {
   .gm-spider-leg--r3,
   .gm-spider-leg--r4 {
     animation: none !important;
-  }
-
-  .gm-press:hover,
-  .gm-press:active,
-  .gm-interactive:hover,
-  .gm-interactive:active,
-  .gm-tree-repo:hover,
-  .gm-sidebar-rail-item:hover:not(:disabled),
-  .gm-sidebar-rail-item:active:not(:disabled) {
-    transform: none !important;
   }
 
   .gm-spider--crawl {

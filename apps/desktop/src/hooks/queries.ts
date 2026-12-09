@@ -40,8 +40,6 @@ export const queryKeys = {
     path: string | null | undefined,
     commitHash?: string | null,
   ) => ["repository-diff", repositoryId, kind, path ?? "", commitHash ?? ""] as const,
-  githubProfile: (login?: string | null, email?: string | null) =>
-    ["github-profile", login?.trim().toLowerCase() ?? "", email?.trim().toLowerCase() ?? ""] as const,
 };
 
 export function useSettingsQuery() {
@@ -275,23 +273,6 @@ export function useRepositoryDiffQuery(
   });
 }
 
-export function useGithubProfileQuery(input: {
-  login?: string | null;
-  email?: string | null;
-  enabled?: boolean;
-}) {
-  const login = input.login?.trim() || null;
-  const email = input.email?.trim() || null;
-  return useQuery({
-    queryKey: queryKeys.githubProfile(login, email),
-    queryFn: () => nativeApi.lookupGithubProfile({ login, email }),
-    enabled: (input.enabled ?? true) && Boolean(login || email),
-    staleTime: 60 * 60 * 1000,
-    gcTime: 6 * 60 * 60 * 1000,
-    retry: false,
-  });
-}
-
 export function useInvalidateRepositoryQueries() {
   const client = useQueryClient();
   return async (repositoryId: string, workspaceId?: string | null) => {
@@ -303,8 +284,6 @@ export function useInvalidateRepositoryQueries() {
       client.invalidateQueries({ queryKey: queryKeys.repositoryHistory(repositoryId) }),
       client.invalidateQueries({ queryKey: queryKeys.repositoryUnpushed(repositoryId) }),
       client.invalidateQueries({ queryKey: queryKeys.repositoryStashes(repositoryId) }),
-      client.invalidateQueries({ queryKey: ["repository-diff", repositoryId] }),
-      client.invalidateQueries({ queryKey: ["commit-files", repositoryId] }),
       client.invalidateQueries({ queryKey: queryKeys.repositories(workspaceId) }),
       client.invalidateQueries({ queryKey: queryKeys.recent }),
     ]);

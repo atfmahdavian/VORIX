@@ -3,7 +3,7 @@ use std::process::Command;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::error::{AppError, AppResult};
 use crate::git::runner::{default_timeout, long_timeout, GitCommandSpec, GitRunner, StderrProgressCallback};
@@ -64,17 +64,6 @@ pub struct GithubAuthStatus {
     pub protocol: Option<String>,
     pub detail: Option<String>,
     pub cli_installed: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GithubProfile {
-    pub login: String,
-    pub name: Option<String>,
-    pub bio: Option<String>,
-    pub avatar_url: String,
-    pub html_url: String,
-    pub email: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -363,105 +352,8 @@ impl IntegrationService {
         Ok(())
     }
 
-    /// Append ignore patterns to `.gitignore` and untrack matching paths (keep on disk).
-    pub async fn ignore_paths(
-        runner: &GitRunner,
-        repo_path: &Path,
-        patterns: &[String],
-        untrack_paths: &[String],
-        cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
-    ) -> AppResult<()> {
-        let cleaned: Vec<String> = patterns
-            .iter()
-            .map(|p| p.trim().replace('\\', "/"))
-            .filter(|p| !p.is_empty())
-            .collect();
-        if cleaned.is_empty() {
-            return Err(AppError::Validation {
-                details: "No ignore patterns provided.".into(),
-            });
-        }
-
-        let existing = Self::read_gitignore(repo_path).await?;
-        let existing_set: std::collections::HashSet<&str> = existing
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty() && !line.starts_with('#'))
-            .collect();
-
-        let mut additions = Vec::new();
-        for pattern in &cleaned {
-            if !existing_set.contains(pattern.as_str()) {
-                additions.push(pattern.clone());
-            }
-        }
-
-        if !additions.is_empty() {
-            let mut next = existing;
-            if !next.is_empty() && !next.ends_with('\n') {
-                next.push('\n');
-            }
-            if next.is_empty() {
-                next.push_str("# Added by VORIX\n");
-            } else if !next.contains("Added by VORIX") {
-                next.push_str("\n# Added by VORIX\n");
-            }
-            for pattern in &additions {
-                next.push_str(pattern);
-                next.push('\n');
-            }
-            Self::write_gitignore(repo_path, &next).await?;
-        }
-
-        let mut tracked = Vec::new();
-        for path in untrack_paths {
-            let relative = path.trim().trim_start_matches("./").replace('\\', "/");
-            if relative.is_empty() || relative.contains("..") {
-                continue;
-            }
-            let tracked_check = runner
-                .run(crate::git::runner::GitCommandSpec {
-                    args: vec![
-                        "ls-files".into(),
-                        "--error-unmatch".into(),
-                        "--".into(),
-                        relative.clone(),
-                    ],
-                    cwd: Some(repo_path.to_path_buf()),
-                    timeout: crate::git::runner::default_timeout(),
-                    cancel: cancel.clone(),
-                    on_stderr_progress: None,
-                })
-                .await?;
-            if tracked_check.exit_code == 0 {
-                tracked.push(relative);
-            }
-        }
-
-        if !tracked.is_empty() {
-            let mut args = vec!["rm".into(), "--cached".into(), "-q".into(), "--".into()];
-            args.extend(tracked);
-            runner
-                .run_checked(crate::git::runner::GitCommandSpec {
-                    args,
-                    cwd: Some(repo_path.to_path_buf()),
-                    timeout: crate::git::runner::default_timeout(),
-                    cancel,
-                    on_stderr_progress: None,
-                })
-                .await?;
-        }
-
-        Ok(())
-    }
-
     /// Read a worktree file for image/text preview (repo-relative path).
-    pub async fn read_file_preview(
-        runner: &GitRunner,
-        repo_path: &Path,
-        relative: &str,
-        commit_hash: Option<&str>,
-    ) -> AppResult<FilePreview> {
+    pub async fn read_file_preview(repo_path: &Path, relative: &str) -> AppResult<FilePreview> {
         let relative = relative.trim().trim_start_matches("./");
         if relative.is_empty() || relative.contains('\0') || Path::new(relative).is_absolute() {
             return Err(AppError::Validation {
@@ -476,35 +368,10 @@ impl IntegrationService {
                 details: "Paths must not contain parent-directory segments.".into(),
             });
         }
-        let bytes = if let Some(hash) = commit_hash.map(str::trim).filter(|v| !v.is_empty()) {
-            let output = runner
-                .run(GitCommandSpec {
-                    args: vec![
-                        "show".into(),
-                        format!("{hash}:{relative}"),
-                    ],
-                    cwd: Some(repo_path.to_path_buf()),
-                    timeout: default_timeout(),
-                    cancel: None,
-                    on_stderr_progress: None,
-                })
-                .await?;
-            if output.exit_code != 0 {
-                return Err(AppError::Validation {
-                    details: format!(
-                        "Could not read {} at {}.",
-                        relative,
-                        &hash[..hash.len().min(7)]
-                    ),
-                });
-            }
-            output.stdout.into_bytes()
-        } else {
-            let full = repo_path.join(relative);
-            tokio::fs::read(&full).await.map_err(|err| AppError::Internal {
-                details: format!("Could not read file: {err}"),
-            })?
-        };
+        let full = repo_path.join(relative);
+        let bytes = tokio::fs::read(&full).await.map_err(|err| AppError::Internal {
+            details: format!("Could not read file: {err}"),
+        })?;
         let size = bytes.len() as u64;
         let ext = Path::new(relative)
             .extension()
@@ -1174,29 +1041,27 @@ impl IntegrationService {
         Ok(())
     }
 
-    /// Reveal repo/file, open Terminal, or open in configured/default editor.
+    /// Reveal repo folder, open Terminal, or open in configured/default editor.
     pub fn open_in_system(
         repo_path: &Path,
         action: &str,
         editor: Option<&str>,
-        relative_path: Option<&str>,
     ) -> AppResult<()> {
         if !repo_path.exists() {
             return Err(AppError::Validation {
                 details: "Repository path does not exist.".into(),
             });
         }
-        let target = resolve_optional_relative(repo_path, relative_path)?;
         match action {
             "reveal" => {
-                tauri_plugin_opener::reveal_item_in_dir(&target).map_err(|err| {
+                tauri_plugin_opener::reveal_item_in_dir(repo_path).map_err(|err| {
                     AppError::Internal {
-                        details: format!("Could not reveal path: {err}"),
+                        details: format!("Could not reveal folder: {err}"),
                     }
                 })?;
             }
-            "terminal" => open_terminal(if target.is_dir() { &target } else { repo_path })?,
-            "editor" => open_editor(&target, editor)?,
+            "terminal" => open_terminal(repo_path)?,
+            "editor" => open_editor(repo_path, editor)?,
             _ => {
                 return Err(AppError::Validation {
                     details: "Open action must be reveal, terminal, or editor.".into(),
@@ -1205,125 +1070,6 @@ impl IntegrationService {
         }
         Ok(())
     }
-
-    /// Resolve a GitHub profile by login and/or commit email (noreply or search).
-    pub async fn lookup_github_profile(
-        login: Option<&str>,
-        email: Option<&str>,
-    ) -> AppResult<Option<GithubProfile>> {
-        let login = login.map(str::trim).filter(|v| !v.is_empty());
-        let email = email.map(str::trim).filter(|v| !v.is_empty());
-
-        if let Some(login) = login {
-            if let Some(profile) = fetch_github_user(login).await? {
-                return Ok(Some(profile));
-            }
-        }
-
-        if let Some(email) = email {
-            if let Some(parsed) = login_from_noreply_email(email) {
-                if let Some(profile) = fetch_github_user(&parsed).await? {
-                    return Ok(Some(profile));
-                }
-            }
-            if let Some(profile) = search_github_user_by_email(email).await? {
-                return Ok(Some(profile));
-            }
-        }
-
-        Ok(None)
-    }
-}
-
-async fn fetch_github_user(login: &str) -> AppResult<Option<GithubProfile>> {
-    let Some(gh) = resolve_gh_cli() else {
-        return Ok(None);
-    };
-    let output = tokio::process::Command::new(&gh)
-        .args(["api", &format!("users/{login}")])
-        .output()
-        .await
-        .map_err(|err| AppError::Validation {
-            details: format!("Could not query GitHub user: {err}"),
-        })?;
-    if !output.status.success() {
-        return Ok(None);
-    }
-    #[derive(Deserialize)]
-    struct Raw {
-        login: String,
-        name: Option<String>,
-        bio: Option<String>,
-        avatar_url: String,
-        html_url: String,
-        email: Option<String>,
-    }
-    let raw: Raw = match serde_json::from_slice(&output.stdout) {
-        Ok(value) => value,
-        Err(_) => return Ok(None),
-    };
-    Ok(Some(GithubProfile {
-        login: raw.login,
-        name: raw.name.filter(|v| !v.trim().is_empty()),
-        bio: raw.bio.filter(|v| !v.trim().is_empty()),
-        avatar_url: raw.avatar_url,
-        html_url: raw.html_url,
-        email: raw.email.filter(|v| !v.trim().is_empty()),
-    }))
-}
-
-async fn search_github_user_by_email(email: &str) -> AppResult<Option<GithubProfile>> {
-    let Some(gh) = resolve_gh_cli() else {
-        return Ok(None);
-    };
-    let query = format!("{email} in:email");
-    let output = tokio::process::Command::new(&gh)
-        .args([
-            "api",
-            "-X",
-            "GET",
-            "search/users",
-            "-f",
-            &format!("q={query}"),
-            "-q",
-            ".items[0].login",
-        ])
-        .output()
-        .await
-        .map_err(|err| AppError::Validation {
-            details: format!("Could not search GitHub users: {err}"),
-        })?;
-    if !output.status.success() {
-        return Ok(None);
-    }
-    let login = String::from_utf8_lossy(&output.stdout).trim().trim_matches('"').to_string();
-    if login.is_empty() || login == "null" {
-        return Ok(None);
-    }
-    fetch_github_user(&login).await
-}
-
-fn login_from_noreply_email(email: &str) -> Option<String> {
-    let email = email.trim().to_lowercase();
-    let Some((local, host)) = email.split_once('@') else {
-        return None;
-    };
-    if host != "users.noreply.github.com" {
-        return None;
-    }
-    let login = local
-        .split_once('+')
-        .map(|(_, rest)| rest)
-        .unwrap_or(local)
-        .trim();
-    if login.is_empty()
-        || !login
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-')
-    {
-        return None;
-    }
-    Some(login.to_string())
 }
 
 async fn run_gh(repo_path: &Path, args: &[String]) -> AppResult<String> {
@@ -1351,37 +1097,6 @@ async fn run_gh(repo_path: &Path, args: &[String]) -> AppResult<String> {
         });
     }
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
-}
-
-fn resolve_optional_relative(
-    repo_path: &Path,
-    relative_path: Option<&str>,
-) -> AppResult<std::path::PathBuf> {
-    let Some(relative) = relative_path.map(str::trim).filter(|v| !v.is_empty()) else {
-        return Ok(repo_path.to_path_buf());
-    };
-    let relative = relative.trim_start_matches("./");
-    let candidate = Path::new(relative);
-    if candidate.is_absolute()
-        || candidate
-            .components()
-            .any(|c| matches!(c, std::path::Component::ParentDir))
-    {
-        return Err(AppError::Validation {
-            details: "Path must be repository-relative.".into(),
-        });
-    }
-    let joined = repo_path.join(candidate);
-    if !joined.exists() {
-        // Fall back to parent folder for deleted/missing paths.
-        if let Some(parent) = joined.parent() {
-            if parent.starts_with(repo_path) && parent.exists() {
-                return Ok(parent.to_path_buf());
-            }
-        }
-        return Ok(repo_path.to_path_buf());
-    }
-    Ok(joined)
 }
 
 fn open_terminal(repo_path: &Path) -> AppResult<()> {

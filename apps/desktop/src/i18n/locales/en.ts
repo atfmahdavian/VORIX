@@ -207,16 +207,6 @@ export const en = {
       failed: "Git path failed",
       failedDetails: "Could not save Git path.",
     },
-    account: {
-      panelAria: "Signed-in user panel",
-      guest: "Guest",
-      loading: "Loading account…",
-      noGithub: "GitHub not connected",
-      signedIn: "GitHub connected",
-      signedOut: "Not signed in",
-      openGithub: "Open profile",
-      connect: "Connect GitHub",
-    },
     github: {
       eyebrow: "GitHub",
       title: "GitHub account",

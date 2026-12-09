@@ -1,8 +1,5 @@
 import type { ContributorActivity as ContributorRow } from "@gitmanager/shared-types";
 import { LoadingState, cn } from "@gitmanager/ui";
-import { ResolvedGitAvatar } from "@/components/repository/GitProfileCard";
-import { profileFromLoginOrEmail } from "@/lib/github-profile";
-import { openExternal } from "@/lib/app-update";
 
 type ContributorActivityProps = {
   contributors: ContributorRow[];
@@ -72,42 +69,15 @@ export function ContributorActivityPanel({
               className="rounded-[var(--radius-md)] border border-[var(--color-border)]/80 bg-[var(--color-bg)]/40 px-3 py-2.5"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <ResolvedGitAvatar
-                    name={person.name}
-                    email={person.email}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-[var(--color-text)]">
-                      {person.name || "Unknown"}
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[var(--color-text)]">
+                    {person.name || "Unknown"}
+                  </p>
+                  {person.email ? (
+                    <p className="mt-0.5 truncate forge-mono text-[10px] text-[var(--color-text-subtle)]">
+                      {person.email}
                     </p>
-                    {(() => {
-                      const gh = profileFromLoginOrEmail({
-                        email: person.email,
-                        name: person.name,
-                      });
-                      if (gh) {
-                        return (
-                          <button
-                            type="button"
-                            className="mt-0.5 truncate text-[10px] text-[var(--color-accent)] hover:underline"
-                            onClick={() => void openExternal(gh.htmlUrl)}
-                          >
-                            @{gh.login}
-                          </button>
-                        );
-                      }
-                      if (person.email) {
-                        return (
-                          <p className="mt-0.5 truncate forge-mono text-[10px] text-[var(--color-text-subtle)]">
-                            {person.email}
-                          </p>
-                        );
-                      }
-                      return null;
-                    })()}
-                  </div>
+                  ) : null}
                 </div>
                 <div className="shrink-0 text-end forge-mono text-[10px] text-[var(--color-text-muted)]">
                   <p>

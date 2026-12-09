@@ -9,10 +9,7 @@ import type {
   SubmoduleInfo,
 } from "@gitmanager/shared-types";
 import { Button, EmptyState, Input, LoadingState } from "@gitmanager/ui";
-import { ResolvedGitAvatar } from "@/components/repository/GitProfileCard";
 import { GithubAuthPanel } from "@/components/settings/GithubAuthPanel";
-import { githubProfileUrl } from "@/lib/github-profile";
-import { openExternal } from "@/lib/app-update";
 
 export interface PullRequestsModeProps {
   loading: boolean;
@@ -190,48 +187,23 @@ export function PullRequestsMode({
                     onSelectPr(selectedPrNumber === pr.number ? null : pr.number)
                   }
                 >
-                  <span className="flex items-start gap-2">
-                    <ResolvedGitAvatar login={pr.author} name={pr.author} size="sm" />
-                    <span className="min-w-0 flex-1">
-                      <p className="truncate text-sm text-[var(--color-text)]">
-                        #{pr.number} {pr.title}
-                        {pr.isDraft ? (
-                          <span className="ms-2 text-[10px] text-[var(--color-text-subtle)]">
-                            draft
-                          </span>
-                        ) : null}
-                        {selectedPrNumber === pr.number ? (
-                          <span className="ms-2 text-[10px] text-[var(--color-accent)]">
-                            checks
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="truncate text-[11px] text-[var(--color-text-muted)]">
-                        {pr.author ? (
-                          <span
-                            role="link"
-                            tabIndex={0}
-                            className="cursor-pointer text-[var(--color-accent)] hover:underline"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              void openExternal(githubProfileUrl(pr.author!));
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key !== "Enter" && event.key !== " ") return;
-                              event.preventDefault();
-                              event.stopPropagation();
-                              void openExternal(githubProfileUrl(pr.author!));
-                            }}
-                          >
-                            @{pr.author}
-                          </span>
-                        ) : (
-                          "unknown"
-                        )}
-                        {pr.headRef && pr.baseRef ? ` · ${pr.headRef} → ${pr.baseRef}` : ""}
-                      </p>
-                    </span>
-                  </span>
+                  <p className="truncate text-sm text-[var(--color-text)]">
+                    #{pr.number} {pr.title}
+                    {pr.isDraft ? (
+                      <span className="ms-2 text-[10px] text-[var(--color-text-subtle)]">
+                        draft
+                      </span>
+                    ) : null}
+                    {selectedPrNumber === pr.number ? (
+                      <span className="ms-2 text-[10px] text-[var(--color-accent)]">
+                        checks
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+                    {pr.author ?? "unknown"}
+                    {pr.headRef && pr.baseRef ? ` · ${pr.headRef} → ${pr.baseRef}` : ""}
+                  </p>
                 </button>
                 <div className="flex shrink-0 gap-1">
                   <Button

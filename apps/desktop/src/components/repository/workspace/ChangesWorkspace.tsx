@@ -6,13 +6,10 @@ import type {
   FilePreview,
   StashEntry,
 } from "@gitmanager/shared-types";
-import { Button, Dialog, LoadingState, cn } from "@gitmanager/ui";
+import { Button, Dialog, LoadingState, Tabs, cn } from "@gitmanager/ui";
 import { DiffViewer } from "@/components/repository/DiffViewer";
 import { FileChangeList } from "@/components/repository/FileChangeList";
-import {
-  StashPanel,
-  type StashCreateOptions,
-} from "@/components/repository/StashPanel";
+import { StashPanel } from "@/components/repository/StashPanel";
 import { UnpushedCommitsPanel } from "@/components/repository/UnpushedCommitsPanel";
 import { ResizableColumns } from "@/components/shell/ResizableColumns";
 import { generateCommitMessage } from "@/lib/generate-commit-message";
@@ -21,7 +18,6 @@ import {
   CONVENTIONAL_TYPES,
   isProtectedBranch,
 } from "@/lib/protect-branch";
-import { isPathLocked } from "@/lib/locked-paths";
 import type { GroupedStatusEntries } from "@/lib/repository-status";
 import type { TodoHit } from "@/lib/todo-scan";
 
@@ -75,12 +71,6 @@ export interface ChangesWorkspaceProps {
   onDiscardPaths: (paths: string[]) => void;
   onResolveOurs?: (paths: string[]) => void;
   onResolveTheirs?: (paths: string[]) => void;
-  onIgnorePaths?: (patterns: string[], paths: string[]) => void;
-  onRevealPath?: (path: string) => void;
-  onOpenPathInEditor?: (path: string) => void;
-  lockedPaths?: string[];
-  onLockPaths?: (paths: string[]) => void;
-  onUnlockPaths?: (paths: string[]) => void;
   /** Optional Co-authored-by lines appended to the commit message. */
   coAuthors?: string;
   onCoAuthors?: (value: string) => void;
@@ -90,7 +80,7 @@ export interface ChangesWorkspaceProps {
   busy: boolean;
   stashes?: StashEntry[];
   stashesLoading?: boolean;
-  onStash?: (message: string, options?: StashCreateOptions) => void;
+  onStash?: (message: string) => void;
   onStashApply?: (stashRef: string) => void;
   onStashPop?: (stashRef: string) => void;
   onStashDrop?: (stashRef: string) => void;
@@ -103,7 +93,6 @@ export interface ChangesWorkspaceProps {
   blame?: BlameSummary | null;
   blameLoading?: boolean;
   onLoadBlame?: () => void;
-  repositoryId?: string | null;
 }
 
 export function ChangesWorkspace({
@@ -149,12 +138,6 @@ export function ChangesWorkspace({
   onDiscardPaths,
   onResolveOurs,
   onResolveTheirs,
-  onIgnorePaths,
-  onRevealPath,
-  onOpenPathInEditor,
-  lockedPaths = [],
-  onLockPaths,
-  onUnlockPaths,
   coAuthors = "",
   onCoAuthors,
   canAmendSafely = true,
@@ -174,7 +157,6 @@ export function ChangesWorkspace({
   blame = null,
   blameLoading = false,
   onLoadBlame,
-  repositoryId = null,
 }: ChangesWorkspaceProps) {
   const onProtectedBranch = isProtectedBranch(branchName);
   const [confirmDiscardAll, setConfirmDiscardAll] = useState(false);
@@ -185,19 +167,20 @@ export function ChangesWorkspace({
   const subjectLine = commitMessage.split("\n")[0] ?? "";
   const subjectLen = subjectLine.trimEnd().length;
   const unstagedCount = grouped.unstaged.length + grouped.untracked.length;
-  const unlockedPendingCount = useMemo(() => {
-    const locked = new Set(lockedPaths);
-    const paths = new Set<string>();
-    for (const entry of [...grouped.unstaged, ...grouped.untracked]) {
-      if (!isPathLocked(locked, entry.path)) paths.add(entry.path);
-    }
-    return paths.size;
-  }, [grouped.unstaged, grouped.untracked, lockedPaths]);
   const conflictCount = grouped.conflicted.length;
   const changedCount = stagedCount + unstagedCount + conflictCount;
   const hasMessage = commitMessage.trim().length > 0;
   const canCommitStaged =
     !busy && !messageInvalid && hasMessage && (stagedCount > 0 || amend) && conflictCount === 0;
+  const canCommitAll =
+    !busy &&
+    !messageInvalid &&
+    hasMessage &&
+    !amend &&
+    conflictCount === 0 &&
+    stagedCount === 0 &&
+    unstagedCount > 0 &&
+    Boolean(onStageAllAndCommit);
   const commitTarget =
     branchName && branchName.trim()
       ? `Commit to ${branchName}`
@@ -206,20 +189,18 @@ export function ChangesWorkspace({
     ? "Amend commit"
     : stagedCount > 0
       ? `${commitTarget} · ${stagedCount}`
-      : commitTarget;
-  const primaryCommitHint =
-    stagedCount === 0 && unstagedCount > 0 && !amend
-      ? "Select files with the checkboxes, then commit"
-      : stagedCount > 0
-        ? `${stagedCount} selected file${stagedCount === 1 ? "" : "s"} will be committed`
-        : undefined;
+      : unstagedCount > 0 && canCommitAll
+        ? `${commitTarget} · ${unstagedCount}`
+        : commitTarget;
+  const primaryCommitHint = canCommitAll
+    ? `Will stage ${unstagedCount} file${unstagedCount === 1 ? "" : "s"}, then commit`
+    : undefined;
   const canShip =
-    Boolean(onCommitAndPush) && !amend && conflictCount === 0 && canCommitStaged;
+    Boolean(onCommitAndPush) &&
+    !amend &&
+    conflictCount === 0 &&
+    (canCommitStaged || canCommitAll);
   const shipLabel = needsPublish ? "Commit & Publish" : "Commit & Push";
-  const includedPreview = useMemo(() => {
-    const paths = new Set(grouped.staged.map((entry) => entry.path));
-    return [...paths].slice(0, 8);
-  }, [grouped.staged]);
 
   const preview = useMemo(() => generateCommitMessage(grouped), [grouped]);
   const autoSuggestedRef = useRef(false);
@@ -244,7 +225,8 @@ export function ChangesWorkspace({
   };
 
   const runPrimaryCommit = () => {
-    onCommit();
+    if (canCommitAll && onStageAllAndCommit) onStageAllAndCommit();
+    else onCommit();
   };
 
   if (loading) {
@@ -281,12 +263,6 @@ export function ChangesWorkspace({
                     onRequestDiscardAll={() => setConfirmDiscardAll(true)}
                     onResolveOurs={onResolveOurs}
                     onResolveTheirs={onResolveTheirs}
-                    onIgnorePaths={onIgnorePaths}
-                    onRevealPath={onRevealPath}
-                    onOpenPathInEditor={onOpenPathInEditor}
-                    lockedPaths={lockedPaths}
-                    onLockPaths={onLockPaths}
-                    onUnlockPaths={onUnlockPaths}
                     busy={busy}
                   />
                 </div>
@@ -296,12 +272,10 @@ export function ChangesWorkspace({
                 onStashDrop &&
                 (stashes.length > 0 || (changedCount > 0 && conflictCount === 0)) ? (
                   <StashPanel
-                    repositoryId={repositoryId}
                     stashes={stashes}
                     loading={stashesLoading}
                     busy={busy}
                     canStash={changedCount > 0 && conflictCount === 0}
-                    currentBranch={branchName}
                     onStash={onStash}
                     onApply={onStashApply}
                     onPop={onStashPop}
@@ -318,54 +292,21 @@ export function ChangesWorkspace({
             minSize: 240,
             children: (
               <div data-tour="tour-diff-panel" className="flex h-full min-h-0 flex-col">
-                <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--color-border)] px-2.5 py-1.5">
-                  {selectedPath ? (
-                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-[var(--color-text-muted)]">
-                        {diffKind === "staged" ? "Staged diff" : "Working tree"}
-                      </span>
-                      {(() => {
-                        const inStaged = grouped.staged.some((e) => e.path === selectedPath);
-                        const inWorktree =
-                          grouped.unstaged.some((e) => e.path === selectedPath) ||
-                          grouped.untracked.some((e) => e.path === selectedPath) ||
-                          grouped.conflicted.some((e) => e.path === selectedPath);
-                        if (!inStaged || !inWorktree) return null;
-                        return (
-                          <div className="inline-flex rounded-[var(--radius-sm)] border border-[var(--color-border)] p-0.5">
-                            <button
-                              type="button"
-                              className={cn(
-                                "rounded-[calc(var(--radius-sm)-1px)] px-1.5 py-0.5 text-[10px]",
-                                diffKind === "unstaged"
-                                  ? "bg-[var(--color-selection)] text-[var(--color-text)]"
-                                  : "text-[var(--color-text-subtle)] hover:text-[var(--color-text)]",
-                              )}
-                              onClick={() => onDiffKindChange("unstaged")}
-                            >
-                              Working tree
-                            </button>
-                            <button
-                              type="button"
-                              className={cn(
-                                "rounded-[calc(var(--radius-sm)-1px)] px-1.5 py-0.5 text-[10px]",
-                                diffKind === "staged"
-                                  ? "bg-[var(--color-selection)] text-[var(--color-text)]"
-                                  : "text-[var(--color-text-subtle)] hover:text-[var(--color-text)]",
-                              )}
-                              onClick={() => onDiffKindChange("staged")}
-                            >
-                              Staged
-                            </button>
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  ) : (
-                    <span className="flex-1 text-[11px] text-[var(--color-text-subtle)]">
-                      Select a file to review its diff
-                    </span>
-                  )}
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[var(--color-border)] px-2 py-1">
+                  <Tabs
+                    items={[
+                      {
+                        id: "unstaged",
+                        label: unstagedCount ? `Changes ${unstagedCount}` : "Changes",
+                      },
+                      {
+                        id: "staged",
+                        label: stagedCount ? `Staged ${stagedCount}` : "Staged",
+                      },
+                    ]}
+                    value={diffKind}
+                    onChange={(id) => onDiffKindChange(id as "staged" | "unstaged")}
+                  />
                   <div className="ms-auto flex items-center gap-1">
                     <Button
                       size="sm"
@@ -397,7 +338,6 @@ export function ChangesWorkspace({
                     busy={busy}
                     onStageHunk={onStageHunk}
                     onUnstageHunk={onUnstageHunk}
-                    repositoryId={repositoryId}
                   />
                   {(todoHits.length > 0 || selectedPath) && showExtras ? (
                     <div className="shrink-0 space-y-2 border-t border-[var(--color-border)] px-3 py-2">
@@ -518,7 +458,7 @@ export function ChangesWorkspace({
                             onCommitAndPush();
                             return;
                           }
-                          if (canCommitStaged) runPrimaryCommit();
+                          if (canCommitStaged || canCommitAll) runPrimaryCommit();
                         }}
                       />
                     </div>
@@ -579,37 +519,12 @@ export function ChangesWorkspace({
 
                   {(changedCount > 0 || amend) && (
                     <div className="mt-auto flex flex-col gap-2 border-t border-[var(--color-border)] pt-3">
-                      {stagedCount > 0 ? (
-                        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]/60 px-2.5 py-2">
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-                            In this commit · {stagedCount}
-                          </p>
-                          <ul className="mt-1.5 flex flex-wrap gap-1">
-                            {includedPreview.map((path) => (
-                              <li
-                                key={path}
-                                className="max-w-[9.5rem] truncate rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-accent)_12%,transparent)] px-1.5 py-0.5 forge-mono text-[9px] text-[var(--color-accent)]"
-                                title={path}
-                              >
-                                {path.split(/[/\\]/).at(-1)}
-                              </li>
-                            ))}
-                            {stagedCount > includedPreview.length ? (
-                              <li className="px-1 py-0.5 text-[9px] text-[var(--color-text-subtle)]">
-                                +{stagedCount - includedPreview.length} more
-                              </li>
-                            ) : null}
-                          </ul>
-                        </div>
-                      ) : unstagedCount > 0 && !amend ? (
-                        <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] px-2.5 py-2 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
-                          Tick files on the left to choose what goes into this commit.
-                          Unticked files stay out.
-                        </p>
-                      ) : null}
-
                       <Button
-                        disabled={!canCommitStaged && !canShip}
+                        disabled={
+                          canShip
+                            ? !canShip
+                            : !(canCommitStaged || canCommitAll)
+                        }
                         loading={busy}
                         onClick={() => {
                           if (canShip && onCommitAndPush) onCommitAndPush();
@@ -620,17 +535,21 @@ export function ChangesWorkspace({
                             ? "Resolve conflicts first"
                             : !hasMessage
                               ? "Write a commit message"
-                              : stagedCount === 0 && !amend
-                                ? "Select at least one file"
-                                : canShip
-                                  ? primaryCommitHint
-                                    ? `${primaryCommitHint}, then ${needsPublish ? "publish" : "push"}`
-                                    : shipLabel
-                                  : primaryCommitHint
+                              : canShip
+                                ? primaryCommitHint
+                                  ? `${primaryCommitHint}, then ${needsPublish ? "publish" : "push"}`
+                                  : shipLabel
+                                : primaryCommitHint
                         }
                       >
                         {canShip
-                          ? `${shipLabel}${stagedCount > 0 ? ` · ${stagedCount}` : ""}`
+                          ? `${shipLabel}${
+                              stagedCount > 0
+                                ? ` · ${stagedCount}`
+                                : unstagedCount > 0
+                                  ? ` · ${unstagedCount}`
+                                  : ""
+                            }`
                           : primaryCommitLabel}
                       </Button>
 
@@ -638,28 +557,11 @@ export function ChangesWorkspace({
                         <button
                           type="button"
                           className="text-center text-[11px] text-[var(--color-text-subtle)] hover:text-[var(--color-text-muted)]"
-                          disabled={!canCommitStaged || busy}
+                          disabled={!(canCommitStaged || canCommitAll) || busy}
                           onClick={runPrimaryCommit}
                         >
                           Commit without pushing
                         </button>
-                      ) : null}
-
-                      {stagedCount === 0 &&
-                      unlockedPendingCount > 0 &&
-                      !amend &&
-                      onStageAllAndCommit &&
-                      hasMessage &&
-                      !messageInvalid &&
-                      conflictCount === 0 ? (
-                        <Button
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={onStageAllAndCommit}
-                          title="Include every unlocked file, then commit"
-                        >
-                          Select all & commit · {unlockedPendingCount}
-                        </Button>
                       ) : null}
 
                       <button

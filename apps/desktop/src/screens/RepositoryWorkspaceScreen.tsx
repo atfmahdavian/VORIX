@@ -30,13 +30,6 @@ import {
 import { pullWithStash } from "@/lib/bulk-remote";
 import { explainGitFailure, isLocalChangesBlockingPull } from "@/lib/git-error";
 import {
-  isPathLocked,
-  lockPaths,
-  readLockedPaths,
-  unlockPaths,
-} from "@/lib/locked-paths";
-import { stashMetaKey, upsertStashMeta } from "@/lib/stash-spaces";
-import {
   groupStatusEntries,
   isWorkingTreeClean,
   validateCommitMessage,
@@ -55,9 +48,6 @@ export function RepositoryWorkspaceScreen() {
   const setView = useUiStore((s) => s.setView);
   const mode = useUiStore((s) => s.repositoryMode) as RepositoryWorkspaceMode;
   const setRepositoryMode = useUiStore((s) => s.setRepositoryMode);
-  const consumePendingHistoryCommit = useUiStore(
-    (s) => s.consumePendingHistoryCommit,
-  );
 
   const workspacesQuery = useWorkspacesQuery();
   const workspaceId = activeWorkspaceId ?? workspacesQuery.data?.[0]?.id ?? null;
@@ -117,7 +107,6 @@ export function RepositoryWorkspaceScreen() {
   >(null);
   const [gitignore, setGitignore] = useState("");
   const [gitignoreSaved, setGitignoreSaved] = useState("");
-  const [lockedPaths, setLockedPaths] = useState<string[]>([]);
   const [filePreview, setFilePreview] = useState<
     Awaited<ReturnType<typeof nativeApi.readRepositoryFilePreview>> | null
   >(null);
@@ -180,85 +169,6 @@ export function RepositoryWorkspaceScreen() {
     () => groupStatusEntries(statusQuery.data?.entries ?? []),
     [statusQuery.data?.entries],
   );
-
-  useEffect(() => {
-    if (!repositoryId) {
-      setLockedPaths([]);
-      return;
-    }
-    setLockedPaths(readLockedPaths(repositoryId));
-  }, [repositoryId]);
-
-  useEffect(() => {
-    if (mode !== "history") return;
-    const hash = consumePendingHistoryCommit();
-    if (hash) {
-      setSelectedCommit(hash);
-      setSelectedPath(null);
-    }
-  }, [mode, repositoryId, consumePendingHistoryCommit]);
-
-  const unlockedPendingPaths = useMemo(() => {
-    const locked = new Set(lockedPaths);
-    return [...grouped.unstaged, ...grouped.untracked]
-      .map((entry) => entry.path)
-      .filter((path, index, all) => all.indexOf(path) === index)
-      .filter((path) => !isPathLocked(locked, path));
-  }, [grouped.unstaged, grouped.untracked, lockedPaths]);
-
-  const unlockedStagedPaths = useMemo(() => {
-    const locked = new Set(lockedPaths);
-    return grouped.staged
-      .map((entry) => entry.path)
-      .filter((path, index, all) => all.indexOf(path) === index)
-      .filter((path) => !isPathLocked(locked, path));
-  }, [grouped.staged, lockedPaths]);
-
-  // Keep selection + diff kind aligned with live status (avoids empty +0/−0 panes).
-  useEffect(() => {
-    if (mode !== "changes") return;
-    const ordered = [
-      ...grouped.conflicted,
-      ...grouped.unstaged,
-      ...grouped.untracked,
-      ...grouped.staged,
-    ];
-    if (ordered.length === 0) {
-      if (selectedPath) setSelectedPath(null);
-      return;
-    }
-    const stillPresent = ordered.some((entry) => entry.path === selectedPath);
-    if (!selectedPath || !stillPresent) {
-      const nextPath = ordered[0]!.path;
-      setSelectedPath(nextPath);
-      const hasWorktree =
-        grouped.conflicted.some((entry) => entry.path === nextPath) ||
-        grouped.unstaged.some((entry) => entry.path === nextPath) ||
-        grouped.untracked.some((entry) => entry.path === nextPath);
-      setDiffKind(hasWorktree ? "unstaged" : "staged");
-      return;
-    }
-    const inStaged = grouped.staged.some((entry) => entry.path === selectedPath);
-    const inWorktree =
-      grouped.unstaged.some((entry) => entry.path === selectedPath) ||
-      grouped.untracked.some((entry) => entry.path === selectedPath) ||
-      grouped.conflicted.some((entry) => entry.path === selectedPath);
-    if (diffKind === "staged" && !inStaged && inWorktree) setDiffKind("unstaged");
-    if (diffKind === "unstaged" && !inWorktree && inStaged) setDiffKind("staged");
-  }, [mode, grouped, selectedPath, diffKind]);
-
-  // History: auto-select the first changed file so the diff pane is never blank.
-  useEffect(() => {
-    if (mode !== "history" || !selectedCommit) return;
-    const files = commitFilesQuery.data ?? [];
-    if (files.length === 0) {
-      if (selectedPath) setSelectedPath(null);
-      return;
-    }
-    if (!selectedPath || !files.some((file) => file.path === selectedPath)) {
-      setSelectedPath(files[0]!.path);
-    }
-  }, [mode, selectedCommit, commitFilesQuery.data, selectedPath]);
 
   const currentBranch = statusQuery.data?.branch.head ?? null;
   const branchStatus = statusQuery.data?.branch;
@@ -447,7 +357,7 @@ export function RepositoryWorkspaceScreen() {
 
   const defaultRemote = remotesQuery.data?.[0]?.name ?? "origin";
   const commitValidation = validateCommitMessage(commitMessage);
-  const stagedCount = unlockedStagedPaths.length;
+  const stagedCount = grouped.staged.length;
 
   useEffect(() => {
     setExtraCommits([]);
@@ -748,7 +658,6 @@ export function RepositoryWorkspaceScreen() {
 
       {mode === "changes" ? (
         <ChangesWorkspace
-          repositoryId={repositoryId}
           loading={statusQuery.isLoading}
           grouped={grouped}
           selectedPath={selectedPath}
@@ -792,13 +701,6 @@ export function RepositoryWorkspaceScreen() {
             }, count === 1 ? "Undid last commit" : `Undid ${count} commits`)
           }
           onOpenUnpushedCommit={(hash) => {
-            const commit = (unpushedQuery.data ?? []).find((row) => row.hash === hash);
-            if (commit) {
-              setExtraCommits((prev) =>
-                prev.some((row) => row.hash === hash) ? prev : [commit, ...prev],
-              );
-            }
-            setSelectedPath(null);
             setSelectedCommit(hash);
             setRepositoryMode("history");
           }}
@@ -811,27 +713,8 @@ export function RepositoryWorkspaceScreen() {
             ) {
               return;
             }
-            const lockedStaged = grouped.staged
-              .map((entry) => entry.path)
-              .filter((path) => isPathLocked(lockedPaths, path));
-            if (unlockedStagedPaths.length === 0 && !amend) {
-              showFeedback(
-                "error",
-                "Nothing to commit",
-                lockedStaged.length > 0
-                  ? "Staged files are locked. Unlock them or leave them out."
-                  : "Select unlocked files to include in the commit.",
-              );
-              return;
-            }
             void runMutation(
               async () => {
-                if (lockedStaged.length > 0) {
-                  await nativeApi.unstageRepositoryPaths(
-                    repositoryId,
-                    lockedStaged,
-                  );
-                }
                 await nativeApi.commitRepository(
                   repositoryId,
                   buildCommitMessage(),
@@ -854,24 +737,9 @@ export function RepositoryWorkspaceScreen() {
             ) {
               return;
             }
-            if (unlockedPendingPaths.length === 0 && unlockedStagedPaths.length === 0) {
-              showFeedback(
-                "error",
-                "Nothing to commit",
-                lockedPaths.length > 0
-                  ? "Unlock files first, or leave locked files out of the commit."
-                  : "Select files to include in the commit.",
-              );
-              return;
-            }
             void runMutation(
               async () => {
-                if (unlockedPendingPaths.length > 0) {
-                  await nativeApi.stageRepositoryPaths(
-                    repositoryId,
-                    unlockedPendingPaths,
-                  );
-                }
+                await nativeApi.stageAllRepositoryPaths(repositoryId);
                 await nativeApi.commitRepository(
                   repositoryId,
                   buildCommitMessage(),
@@ -884,34 +752,6 @@ export function RepositoryWorkspaceScreen() {
               "Committed",
               commitSuccessOptions,
             );
-          }}
-          lockedPaths={lockedPaths}
-          onLockPaths={(paths) => {
-            if (!repositoryId) return;
-            const stagedLocked = paths.filter((path) =>
-              grouped.staged.some((entry) => entry.path === path),
-            );
-            void (async () => {
-              if (stagedLocked.length > 0) {
-                try {
-                  await nativeApi.unstageRepositoryPaths(repositoryId, stagedLocked);
-                } catch {
-                  // Still lock locally even if unstage fails.
-                }
-              }
-              setLockedPaths(lockPaths(repositoryId, paths));
-              await invalidateRepo(repositoryId);
-              showFeedback(
-                "success",
-                "Locked from commit",
-                "Hidden until you unlock — safe from accidental commits.",
-              );
-            })();
-          }}
-          onUnlockPaths={(paths) => {
-            if (!repositoryId) return;
-            setLockedPaths(unlockPaths(repositoryId, paths));
-            showFeedback("success", "Unlocked", "You can include these files again.");
           }}
           onCommitAndPush={() => {
             if (!currentBranch) {
@@ -946,16 +786,14 @@ export function RepositoryWorkspaceScreen() {
               );
               if (!ok) return;
             }
-            if (grouped.staged.length === 0) {
-              showFeedback(
-                "error",
-                "Nothing selected",
-                "Tick files in Changes to include them in this commit.",
-              );
-              return;
-            }
+            const shouldStageAll =
+              grouped.staged.length === 0 &&
+              grouped.unstaged.length + grouped.untracked.length > 0;
             void runMutation(
               async () => {
+                if (shouldStageAll) {
+                  await nativeApi.stageAllRepositoryPaths(repositoryId);
+                }
                 await nativeApi.commitRepository(
                   repositoryId,
                   buildCommitMessage(),
@@ -983,22 +821,12 @@ export function RepositoryWorkspaceScreen() {
               setCommitMessage(result.message);
             }, "Undid last commit")
           }
-          onStage={(paths) => {
-            const locked = new Set(lockedPaths);
-            const allowed = paths.filter((path) => !isPathLocked(locked, path));
-            if (allowed.length === 0) {
-              showFeedback(
-                "error",
-                "File is locked",
-                "Unlock it from the Locked section before including it in a commit.",
-              );
-              return;
-            }
+          onStage={(paths) =>
             void runMutation(
-              () => nativeApi.stageRepositoryPaths(repositoryId, allowed),
+              () => nativeApi.stageRepositoryPaths(repositoryId, paths),
               "Staged",
-            );
-          }}
+            )
+          }
           onStageHunk={(patch) =>
             void runMutation(
               () => nativeApi.applyRepositoryPatch(repositoryId, patch, true, false),
@@ -1011,23 +839,12 @@ export function RepositoryWorkspaceScreen() {
               "Hunk unstaged",
             )
           }
-          onStageAll={() => {
-            if (unlockedPendingPaths.length === 0) {
-              showFeedback(
-                "error",
-                "Nothing to select",
-                lockedPaths.length > 0
-                  ? "Remaining files are locked. Unlock them first."
-                  : "No pending files to include.",
-              );
-              return;
-            }
+          onStageAll={() =>
             void runMutation(
-              () =>
-                nativeApi.stageRepositoryPaths(repositoryId, unlockedPendingPaths),
-              "Staged unlocked files",
-            );
-          }}
+              () => nativeApi.stageAllRepositoryPaths(repositoryId),
+              "Staged all changes",
+            )
+          }
           onUnstage={(paths) =>
             void runMutation(
               () => nativeApi.unstageRepositoryPaths(repositoryId, paths),
@@ -1066,55 +883,16 @@ export function RepositoryWorkspaceScreen() {
               "Resolved using theirs",
             )
           }
-          onIgnorePaths={(patterns, paths) =>
-            void runMutation(async () => {
-              await nativeApi.ignoreRepositoryPaths(
-                repositoryId,
-                patterns,
-                paths,
-              );
-              const next = await nativeApi.getRepositoryGitignore(repositoryId);
-              setGitignore(next);
-              setGitignoreSaved(next);
-            }, "Added to .gitignore")
-          }
-          onRevealPath={(path) =>
-            void runMutation(
-              () =>
-                nativeApi.openRepositoryInSystem(repositoryId, "reveal", path),
-              "Revealed on disk",
-            )
-          }
-          onOpenPathInEditor={(path) =>
-            void runMutation(
-              () =>
-                nativeApi.openRepositoryInSystem(repositoryId, "editor", path),
-              "Opened in editor",
-            )
-          }
           busy={busy}
-
           stashes={stashesQuery.data ?? []}
           stashesLoading={stashesQuery.isPending}
-          onStash={(message, options) =>
+          onStash={(message) =>
             void runMutation(
-              async () => {
-                await nativeApi.stashPushRepository(
+              () =>
+                nativeApi.stashPushRepository(
                   repositoryId,
                   message || "VORIX: stash",
-                );
-                if (options?.spaceId || options?.pin) {
-                  const listed =
-                    await nativeApi.listRepositoryStashes(repositoryId);
-                  const newest = listed[0];
-                  if (newest) {
-                    upsertStashMeta(repositoryId, stashMetaKey(newest), {
-                      spaceId: options.spaceId ?? null,
-                      pinned: Boolean(options.pin),
-                    });
-                  }
-                }
-              },
+                ),
               "Changes stashed",
             )
           }
@@ -1140,13 +918,6 @@ export function RepositoryWorkspaceScreen() {
           sinceYouLeft={sinceYouLeft}
           sinceYouLeftLoading={sinceYouLeftLoading}
           onOpenSinceCommit={(hash) => {
-            const commit = sinceYouLeft.find((row) => row.hash === hash);
-            if (commit) {
-              setExtraCommits((prev) =>
-                prev.some((row) => row.hash === hash) ? prev : [commit, ...prev],
-              );
-            }
-            setSelectedPath(null);
             setSelectedCommit(hash);
             setRepositoryMode("history");
           }}
@@ -1166,7 +937,6 @@ export function RepositoryWorkspaceScreen() {
 
       {mode === "history" ? (
         <HistoryMode
-          repositoryId={repositoryId}
           search={historySearch}
           onSearch={(value) => {
             setHistorySearch(value);
@@ -1219,10 +989,8 @@ export function RepositoryWorkspaceScreen() {
           selectedPath={selectedPath}
           onSelectPath={setSelectedPath}
           commitFiles={commitFilesQuery.data}
-          commitFilesLoading={commitFilesQuery.isPending || commitFilesQuery.isFetching}
           diff={diffQuery.data}
           diffLoading={diffQuery.isLoading}
-          diffError={diffError}
           onLoadMore={async () => {
             if (!repositoryId || !historyNextCursor || historyLoadingMore) return;
             setHistoryLoadingMore(true);

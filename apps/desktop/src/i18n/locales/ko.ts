@@ -209,16 +209,6 @@ export const ko: TranslationSchema = {
       failedDetails: "Git 경로를 저장할 수 없습니다.",
     },
 
-    account: {
-      panelAria: "Signed-in user panel",
-      guest: "Guest",
-      loading: "Loading account…",
-      noGithub: "GitHub not connected",
-      signedIn: "GitHub connected",
-      signedOut: "Not signed in",
-      openGithub: "Open profile",
-      connect: "Connect GitHub",
-    },
     github: {
       eyebrow: "GitHub",
       title: "GitHub account",

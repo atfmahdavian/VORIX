@@ -18,10 +18,10 @@ export function ActionFeedback() {
 
   const toneClass =
     current.tone === "success"
-      ? "border-[var(--color-success)]/40 text-[var(--color-success)]"
+      ? "border-[var(--color-success)]/40 bg-[var(--color-success-muted)] text-[var(--color-success)]"
       : current.tone === "error"
-        ? "border-[var(--color-danger)]/40 text-[var(--color-danger)]"
-        : "text-[var(--color-text)]";
+        ? "border-[var(--color-danger)]/40 bg-[var(--color-danger-muted)] text-[var(--color-danger)]"
+        : "border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[var(--color-text)]";
 
   return (
     <div
@@ -30,7 +30,7 @@ export function ActionFeedback() {
       aria-live="polite"
     >
       <div
-        className={`gm-glass-strong gm-pop-in pointer-events-auto rounded-[var(--radius-md)] px-3 py-2 ${toneClass}`}
+        className={`pointer-events-auto rounded-[var(--radius-md)] border px-3 py-2 shadow-[var(--shadow-md)] ${toneClass}`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

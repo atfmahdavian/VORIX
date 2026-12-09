@@ -28,7 +28,7 @@ export function StatusBar() {
   const updateReady = updatePhase === "available";
 
   return (
-    <footer className="gm-glass-chrome flex h-[var(--statusbar-height)] shrink-0 items-center justify-between border-t px-3 forge-mono text-[11px] text-[var(--color-text-subtle)]">
+    <footer className="flex h-[var(--statusbar-height)] shrink-0 items-center justify-between border-t border-[var(--color-border)] bg-[var(--color-statusbar)] px-3 forge-mono text-[11px] text-[var(--color-text-subtle)]">
       <div className="flex min-w-0 items-center gap-2.5 truncate">
         <span>
           {runtime === "web"

@@ -16,8 +16,8 @@ export class GitError extends Error {
 export async function runGit(
   cwd: string,
   args: string[],
-  opts?: { env?: Record<string, string>; allowExitCodes?: number[] },
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+  opts?: { env?: Record<string, string> },
+): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn("git", args, {
       cwd,
@@ -33,12 +33,11 @@ export async function runGit(
     });
     child.on("error", (err) => reject(new GitError("Failed to run git", err.message)));
     child.on("close", (code) => {
-      const exitCode = code ?? -1;
-      if (exitCode === 0 || opts?.allowExitCodes?.includes(exitCode)) {
-        resolve({ stdout, stderr, exitCode });
+      if (code === 0) {
+        resolve({ stdout, stderr });
         return;
       }
-      reject(new GitError(stderr.trim() || stdout.trim() || `git exited with ${exitCode}`, stderr.trim()));
+      reject(new GitError(stderr.trim() || stdout.trim() || `git exited with ${code}`, stderr.trim()));
     });
   });
 }

@@ -85,10 +85,6 @@ export const StashEntrySchema = z.object({
   reflogSelector: z.string(),
   message: z.string(),
   createdAt: z.string(),
-  /** Stable stash commit hash — used for pins/spaces metadata. */
-  commitHash: z.string().optional().default(""),
-  /** Branch the stash was created on, when Git embeds it in the message. */
-  branch: z.string().optional().nullable(),
 });
 export type StashEntry = z.infer<typeof StashEntrySchema>;
 
@@ -218,16 +214,6 @@ export const GithubLoginProgressEventSchema = z.object({
   message: z.string(),
 });
 export type GithubLoginProgressEvent = z.infer<typeof GithubLoginProgressEventSchema>;
-
-export const GithubProfileSchema = z.object({
-  login: z.string(),
-  name: z.string().nullable().optional(),
-  bio: z.string().nullable().optional(),
-  avatarUrl: z.string(),
-  htmlUrl: z.string(),
-  email: z.string().nullable().optional(),
-});
-export type GithubProfile = z.infer<typeof GithubProfileSchema>;
 
 export const CiCheckSchema = z.object({
   name: z.string(),

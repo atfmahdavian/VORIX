@@ -211,7 +211,7 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "relative flex shrink-0 flex-col border-e border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-sidebar)_88%,transparent)] backdrop-blur-[10px]",
+        "relative flex shrink-0 flex-col border-e border-[var(--color-border)] bg-[var(--color-sidebar)]",
         collapsed &&
           "w-[var(--sidebar-collapsed-width)] transition-[width] duration-[var(--motion-normal)] ease-[var(--motion-ease)]",
       )}
@@ -226,7 +226,7 @@ export function Sidebar() {
         disabled={collapsed}
       />
       {!collapsed ? (
-        <div className="gm-glass-chrome flex h-9 shrink-0 items-center justify-between gap-2 border-b px-2.5">
+        <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[var(--color-border)] px-2.5">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <BrandLogo

@@ -738,30 +738,12 @@ export const nativeApi = {
     return invokeCommand(COMMANDS.setRepositoryGitignore, { repositoryId, contents });
   },
 
-  async ignoreRepositoryPaths(
-    repositoryId: string,
-    patterns: string[],
-    paths?: string[],
-  ) {
-    if (!isNativeBackendAvailable()) requireBackend("Updating .gitignore");
-    return invokeCommand(COMMANDS.ignoreRepositoryPaths, {
-      repositoryId,
-      patterns,
-      paths: paths ?? null,
-    });
-  },
-
   async openRepositoryInSystem(
     repositoryId: string,
     action: "reveal" | "terminal" | "editor",
-    path?: string | null,
   ) {
     if (!isNativeBackendAvailable()) requireBackend("Opening repository");
-    return invokeCommand(COMMANDS.openRepositoryInSystem, {
-      repositoryId,
-      action,
-      path: path ?? null,
-    });
+    return invokeCommand(COMMANDS.openRepositoryInSystem, { repositoryId, action });
   },
 
   async mergeRepositoryBranch(
@@ -853,17 +835,9 @@ export const nativeApi = {
     });
   },
 
-  async readRepositoryFilePreview(
-    repositoryId: string,
-    path: string,
-    commitHash?: string | null,
-  ) {
+  async readRepositoryFilePreview(repositoryId: string, path: string) {
     if (!isNativeBackendAvailable()) requireBackend("Reading file");
-    return invokeCommand(COMMANDS.readRepositoryFilePreview, {
-      repositoryId,
-      path,
-      commitHash: commitHash ?? null,
-    });
+    return invokeCommand(COMMANDS.readRepositoryFilePreview, { repositoryId, path });
   },
 
   async listRepositorySubmodules(repositoryId: string) {
@@ -902,18 +876,6 @@ export const nativeApi = {
   async logoutGithub() {
     if (!isNativeBackendAvailable()) requireBackend("Signing out of GitHub");
     return invokeCommand(COMMANDS.logoutGithub, {});
-  },
-
-  async lookupGithubProfile(input: { login?: string | null; email?: string | null }) {
-    if (!isNativeBackendAvailable()) return null;
-    try {
-      return await invokeCommand(COMMANDS.lookupGithubProfile, {
-        login: input.login ?? null,
-        email: input.email ?? null,
-      });
-    } catch {
-      return null;
-    }
   },
 
   async createRepositoryPullRequest(

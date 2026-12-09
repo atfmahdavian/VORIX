@@ -160,7 +160,6 @@ impl HistoryService {
                     "--no-commit-id".into(),
                     "--name-status".into(),
                     "-r".into(),
-                    "--root".into(),
                     "-z".into(),
                     hash.into(),
                 ],

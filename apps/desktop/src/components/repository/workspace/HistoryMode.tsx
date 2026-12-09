@@ -4,11 +4,9 @@ import { Button, Dialog, EmptyState, Input, LoadingState } from "@gitmanager/ui"
 import { DiffViewer } from "@/components/repository/DiffViewer";
 import { VorixMotionArt } from "@/components/art/VorixMotionArt";
 import {
+  GitProfileAvatar,
   GitProfileCard,
-  GithubPersonCard,
-  ResolvedGitAvatar,
 } from "@/components/repository/GitProfileCard";
-import { useGithubProfileQuery } from "@/hooks/queries";
 import { ResizableColumns } from "@/components/shell/ResizableColumns";
 import { formatDualCalendarDate } from "@/lib/commit-date";
 import { nativeApi } from "@/services/native";
@@ -35,11 +33,8 @@ export interface HistoryModeProps {
   selectedPath: string | null;
   onSelectPath: (path: string) => void;
   commitFiles: { path: string; status: string }[] | undefined;
-  commitFilesLoading?: boolean;
   diff: FileDiff | undefined;
   diffLoading: boolean;
-  diffError?: string | null;
-  repositoryId?: string | null;
   onLoadMore: () => void;
   hasMore: boolean;
   loadingMore?: boolean;
@@ -65,11 +60,8 @@ export function HistoryMode({
   selectedPath,
   onSelectPath,
   commitFiles,
-  commitFilesLoading = false,
   diff,
   diffLoading,
-  diffError = null,
-  repositoryId = null,
   onLoadMore,
   hasMore,
   loadingMore = false,
@@ -88,10 +80,8 @@ export function HistoryMode({
     ? formatDualCalendarDate(activeCommit.authoredAt)
     : null;
   const isUnpushed = Boolean(
-    selectedCommit && unpushedHashes?.has(selectedCommit),
+    activeCommit && unpushedHashes?.has(activeCommit.hash),
   );
-  const files = commitFiles ?? [];
-  const shortHash = selectedCommit ? selectedCommit.slice(0, 7) : "";
 
   return (
     <>
@@ -174,7 +164,7 @@ export function HistoryMode({
                           onClick={() => onSelectCommit(commit.hash)}
                         >
                           <div className="flex items-start gap-2">
-                            <ResolvedGitAvatar
+                            <GitProfileAvatar
                               name={commit.authorName}
                               email={commit.authorEmail}
                               size="sm"
@@ -239,15 +229,15 @@ export function HistoryMode({
           defaultSize: 560,
           flex: true,
           minSize: 280,
-          children: selectedCommit ? (
+          children: selectedCommit && activeCommit && activeDates ? (
             <>
               <div className="shrink-0 space-y-2 border-b border-[var(--color-border)] px-3 py-2.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[13px] font-semibold leading-snug text-[var(--color-text)]">
-                      {activeCommit?.subject ?? `Commit ${shortHash}`}
+                      {activeCommit.subject}
                     </p>
-                    {activeCommit?.body ? (
+                    {activeCommit.body ? (
                       <p className="mt-1 whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--color-text-muted)]">
                         {activeCommit.body}
                       </p>
@@ -258,117 +248,123 @@ export function HistoryMode({
                     className="shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 forge-mono text-[10px] text-[var(--color-accent)] hover:border-[var(--color-accent)]"
                     title="Copy full SHA"
                     onClick={() => {
-                      void navigator.clipboard.writeText(selectedCommit);
+                      void navigator.clipboard.writeText(activeCommit.hash);
                     }}
                   >
-                    {(activeCommit?.shortHash ?? shortHash)} · copy
+                    {activeCommit.shortHash} · copy
                   </button>
                 </div>
 
-                {activeCommit ? (
-                  <div className="flex flex-wrap gap-1">
-                    {onCherryPick ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => onCherryPick(activeCommit.hash)}
-                      >
-                        Cherry-pick
-                      </Button>
-                    ) : null}
-                    {onRevert ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => onRevert(activeCommit.hash)}
-                      >
-                        Revert
-                      </Button>
-                    ) : null}
-                    {onReset && isUnpushed ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setResetTarget(activeCommit.hash)}
-                      >
-                        Reset to…
-                      </Button>
-                    ) : null}
-                    {onSquash && unpushedCount >= 2 ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          setSquashCount(Math.min(unpushedCount, Math.max(2, unpushedCount)));
-                          setSquashMessage(activeCommit.subject);
-                          setSquashOpen(true);
-                        }}
-                      >
-                        Squash unpushed
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
+                <div className="flex flex-wrap gap-1">
+                  {onCherryPick ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onCherryPick(activeCommit.hash)}
+                    >
+                      Cherry-pick
+                    </Button>
+                  ) : null}
+                  {onRevert ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onRevert(activeCommit.hash)}
+                    >
+                      Revert
+                    </Button>
+                  ) : null}
+                  {onReset && isUnpushed ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setResetTarget(activeCommit.hash)}
+                    >
+                      Reset to…
+                    </Button>
+                  ) : null}
+                  {onSquash && unpushedCount >= 2 ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setSquashCount(Math.min(unpushedCount, Math.max(2, unpushedCount)));
+                        setSquashMessage(activeCommit.subject);
+                        setSquashOpen(true);
+                      }}
+                    >
+                      Squash unpushed
+                    </Button>
+                  ) : null}
+                </div>
 
-                {activeCommit && activeDates ? (
-                  <CommitAuthorDetail
+                <div className="flex items-start gap-2">
+                  <GitProfileAvatar
                     name={activeCommit.authorName}
                     email={activeCommit.authorEmail}
-                    gregorian={activeDates.gregorian}
-                    jalali={activeDates.jalali}
-                    detail={activeDates.detail}
+                    size="sm"
                   />
-                ) : (
-                  <p className="text-[11px] text-[var(--color-text-muted)]">
-                    Commit is outside the loaded history page — file changes still load below.
-                  </p>
-                )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="truncate text-[11px] text-[var(--color-text)]">
+                      {activeCommit.authorName}
+                      {activeCommit.authorEmail ? (
+                        <span className="text-[var(--color-text-subtle)]">
+                          {" "}
+                          &lt;{activeCommit.authorEmail}&gt;
+                        </span>
+                      ) : null}
+                    </p>
+                    <div className="grid gap-1 text-[10px] leading-relaxed text-[var(--color-text-muted)] sm:grid-cols-2">
+                      <p>
+                        <span className="font-semibold uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
+                          Gregorian
+                        </span>
+                        <span className="mt-0.5 block text-[var(--color-text)]">
+                          {activeDates.gregorian}
+                        </span>
+                      </p>
+                      <p>
+                        <span className="font-semibold uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
+                          شمسی
+                        </span>
+                        <span dir="rtl" className="mt-0.5 block text-[var(--color-text)]">
+                          {activeDates.jalali}
+                        </span>
+                      </p>
+                    </div>
+                    <p
+                      className="truncate text-[10px] text-[var(--color-text-subtle)]"
+                      title={activeDates.detail}
+                    >
+                      {activeDates.detail}
+                    </p>
+                  </div>
+                </div>
               </div>
 
               <div className="shrink-0 border-b border-[var(--color-border)] px-2 py-1.5 text-xs text-[var(--color-text-muted)]">
                 Files in commit
-                {files.length > 0 ? (
-                  <span className="ms-1.5 forge-mono text-[10px] text-[var(--color-text-subtle)]">
-                    {files.length}
-                  </span>
-                ) : null}
               </div>
-              {commitFilesLoading ? (
-                <div className="flex max-h-40 shrink-0 items-center justify-center border-b border-[var(--color-border)] py-6">
-                  <LoadingState label="Loading files…" />
-                </div>
-              ) : files.length === 0 ? (
-                <div className="shrink-0 border-b border-[var(--color-border)] px-3 py-4 text-[12px] text-[var(--color-text-muted)]">
-                  No file changes in this commit.
-                </div>
-              ) : (
-                <ul className="forge-scroll max-h-40 shrink-0 overflow-auto border-b border-[var(--color-border)] lg:max-h-48">
-                  {files.map((file) => (
-                    <li key={file.path}>
-                      <button
-                        type="button"
-                        className={`flex w-full gap-2 px-2 py-1 text-start text-[12px] ${
-                          selectedPath === file.path
-                            ? "bg-[var(--color-selection)] text-[var(--color-text)]"
-                            : "hover:bg-[var(--color-bg-subtle)]"
-                        }`}
-                        onClick={() => onSelectPath(file.path)}
-                      >
-                        <span className="text-[var(--color-text-subtle)]">{file.status}</span>
-                        <span className="min-w-0 truncate">{file.path}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <ul className="forge-scroll max-h-40 shrink-0 overflow-auto border-b border-[var(--color-border)] lg:max-h-48">
+                {(commitFiles ?? []).map((file) => (
+                  <li key={file.path}>
+                    <button
+                      type="button"
+                      className={`flex w-full gap-2 px-2 py-1 text-start text-[12px] ${
+                        selectedPath === file.path
+                          ? "bg-[var(--color-selection)] text-[var(--color-text)]"
+                          : "hover:bg-[var(--color-bg-subtle)]"
+                      }`}
+                      onClick={() => onSelectPath(file.path)}
+                    >
+                      <span className="text-[var(--color-text-subtle)]">{file.status}</span>
+                      <span className="min-w-0 truncate">{file.path}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
               <div className="min-h-0 flex-1">
-                <DiffViewer
-                  diff={diff}
-                  isLoading={diffLoading}
-                  error={diffError}
-                  repositoryId={repositoryId}
-                  commitHash={selectedCommit}
-                />
+                <DiffViewer diff={diff} isLoading={diffLoading} error={null} />
               </div>
             </>
           ) : (
@@ -480,52 +476,5 @@ export function HistoryMode({
       </div>
     </Dialog>
     </>
-  );
-}
-
-function CommitAuthorDetail({
-  name,
-  email,
-  gregorian,
-  jalali,
-  detail,
-}: {
-  name: string;
-  email: string;
-  gregorian: string;
-  jalali: string;
-  detail: string;
-}) {
-  const profileQuery = useGithubProfileQuery({ email, enabled: Boolean(email) });
-  const profile = profileQuery.data;
-
-  return (
-    <div className="space-y-2">
-      <GithubPersonCard
-        profile={profile}
-        fallbackName={name}
-        fallbackEmail={email}
-        compact
-      />
-      <div className="grid gap-1 px-0.5 text-[10px] leading-relaxed text-[var(--color-text-muted)] sm:grid-cols-2">
-        <p>
-          <span className="font-semibold uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
-            Gregorian
-          </span>
-          <span className="mt-0.5 block text-[var(--color-text)]">{gregorian}</span>
-        </p>
-        <p>
-          <span className="font-semibold uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
-            شمسی
-          </span>
-          <span dir="rtl" className="mt-0.5 block text-[var(--color-text)]">
-            {jalali}
-          </span>
-        </p>
-      </div>
-      <p className="truncate px-0.5 text-[10px] text-[var(--color-text-subtle)]" title={detail}>
-        {detail}
-      </p>
-    </div>
   );
 }

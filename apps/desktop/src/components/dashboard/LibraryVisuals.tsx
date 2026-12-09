@@ -191,7 +191,7 @@ function VisualPanel({
   return (
     <div
       className={cn(
-        "gm-glass gm-soft-in rounded-[var(--radius-lg)] px-4 py-3.5",
+        "rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-4 py-3.5 shadow-[var(--shadow-sm)]",
         className,
       )}
     >

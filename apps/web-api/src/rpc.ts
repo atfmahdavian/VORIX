@@ -855,7 +855,6 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
           "--no-commit-id",
           "--name-status",
           "-r",
-          "--root",
           hash,
         ]);
         const files = stdout
@@ -947,26 +946,7 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
             : kind === "commit"
               ? ["show", "--format=", String(args.commitHash), "--", path]
               : ["diff", "--", path];
-        let stdout = (await runGit(repo.path, gitArgs, { allowExitCodes: [1] })).stdout;
-        if (
-          !stdout.trim() &&
-          (kind === "unstaged" || kind === "untracked") &&
-          path
-        ) {
-          const tracked = await runGit(repo.path, ["ls-files", "--error-unmatch", "--", path], {
-            allowExitCodes: [1],
-          });
-          if (tracked.exitCode !== 0) {
-            const nullDevice = process.platform === "win32" ? "NUL" : "/dev/null";
-            stdout = (
-              await runGit(
-                repo.path,
-                ["diff", "--no-color", "--no-index", "--", nullDevice, path],
-                { allowExitCodes: [1] },
-              )
-            ).stdout;
-          }
-        }
+        const { stdout } = await runGit(repo.path, gitArgs);
         let additions = 0;
         let deletions = 0;
         const lines = stdout.split("\n").map((text) => {

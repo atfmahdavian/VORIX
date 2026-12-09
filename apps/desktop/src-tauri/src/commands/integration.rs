@@ -165,33 +165,10 @@ pub async fn set_repository_gitignore(
 }
 
 #[tauri::command]
-pub async fn ignore_repository_paths(
-    state: State<'_, AppState>,
-    repository_id: String,
-    patterns: Vec<String>,
-    paths: Option<Vec<String>>,
-) -> Result<(), AppError> {
-    let ctx = prepare_repo_operation(&state, &repository_id, None, None).await?;
-    let untrack = paths.unwrap_or_else(|| patterns.clone());
-    with_repo_lock(&state, &ctx.repo_path, || async {
-        IntegrationService::ignore_paths(
-            &ctx.runner,
-            &ctx.repo_path,
-            &patterns,
-            &untrack,
-            ctx.cancel,
-        )
-        .await
-    })
-    .await
-}
-
-#[tauri::command]
 pub async fn open_repository_in_system(
     state: State<'_, AppState>,
     repository_id: String,
     action: String,
-    path: Option<String>,
 ) -> Result<(), AppError> {
     let ctx = prepare_repo_operation(&state, &repository_id, None, None).await?;
     let settings = SettingsService::get(&state.pool).await?;
@@ -199,7 +176,6 @@ pub async fn open_repository_in_system(
         &ctx.repo_path,
         &action,
         settings.external_editor_path.as_deref(),
-        path.as_deref(),
     )
 }
 
@@ -208,17 +184,10 @@ pub async fn read_repository_file_preview(
     state: State<'_, AppState>,
     repository_id: String,
     path: String,
-    commit_hash: Option<String>,
 ) -> Result<FilePreview, AppError> {
     let ctx = prepare_repo_operation(&state, &repository_id, None, None).await?;
     with_repo_lock(&state, &ctx.repo_path, || async {
-        IntegrationService::read_file_preview(
-            &ctx.runner,
-            &ctx.repo_path,
-            &path,
-            commit_hash.as_deref(),
-        )
-        .await
+        IntegrationService::read_file_preview(&ctx.repo_path, &path).await
     })
     .await
 }
@@ -271,14 +240,6 @@ pub async fn start_github_web_login(
 #[tauri::command]
 pub async fn logout_github() -> Result<GithubAuthStatus, AppError> {
     IntegrationService::logout_github().await
-}
-
-#[tauri::command]
-pub async fn lookup_github_profile(
-    login: Option<String>,
-    email: Option<String>,
-) -> Result<Option<crate::services::integration_service::GithubProfile>, AppError> {
-    IntegrationService::lookup_github_profile(login.as_deref(), email.as_deref()).await
 }
 
 #[tauri::command]
