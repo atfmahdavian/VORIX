@@ -33,6 +33,12 @@ describe("bucketStatusEntry", () => {
       "unstaged",
     ]);
   });
+
+  it("treats the porcelain-v2 dot as unmodified", () => {
+    expect(bucketStatusEntry(entry({ xy: ".M", path: "worktree.ts" }))).toEqual(["unstaged"]);
+    expect(bucketStatusEntry(entry({ xy: "M.", path: "index.ts" }))).toEqual(["staged"]);
+    expect(bucketStatusEntry(entry({ xy: "..", path: "clean.ts" }))).toEqual([]);
+  });
 });
 
 describe("groupStatusEntries", () => {

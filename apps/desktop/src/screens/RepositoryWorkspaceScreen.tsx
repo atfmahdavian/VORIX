@@ -42,7 +42,6 @@ import {
   validateCommitMessage,
 } from "@/lib/repository-status";
 import { InvokeError, isNativeBackendAvailable } from "@/lib/invoke";
-import { isProtectedBranch } from "@/lib/protect-branch";
 import { computeSafeShip } from "@/lib/safe-ship";
 import { scanDiffTodos } from "@/lib/todo-scan";
 import { nativeApi } from "@/services/native";
@@ -604,16 +603,14 @@ export function RepositoryWorkspaceScreen() {
           !statusQuery.data.branch.upstream,
       ),
     });
-    if (ship.tone === "blocked") {
-      const ok = window.confirm(
-        `Safe Ship blocked (${ship.score}/100)\n\n${ship.reasons.join("\n")}\n\nPush anyway?`,
+    if (ship.tone === "blocked" || ship.tone === "caution") {
+      // Never block the push with a native dialog: the Tauri webview cannot
+      // show it, so the action looked dead. Report the score instead.
+      showFeedback(
+        ship.tone === "blocked" ? "error" : "info",
+        `Safe Ship ${ship.tone} (${ship.score}/100)`,
+        ship.reasons.join(" · "),
       );
-      if (!ok) return;
-    } else if (ship.tone === "caution" && !forceWithLease) {
-      const ok = window.confirm(
-        `Safe Ship caution (${ship.score}/100)\n\n${ship.reasons.join("\n")}\n\nContinue push?`,
-      );
-      if (!ok) return;
     }
     void runMutation(
       () =>
@@ -803,14 +800,7 @@ export function RepositoryWorkspaceScreen() {
             setRepositoryMode("history");
           }}
           onCommit={() => {
-            if (
-              isProtectedBranch(currentBranch) &&
-              !window.confirm(
-                `Commit directly on ${currentBranch}? Prefer a feature branch when you can.`,
-              )
-            ) {
-              return;
-            }
+
             const lockedStaged = grouped.staged
               .map((entry) => entry.path)
               .filter((path) => isPathLocked(lockedPaths, path));
@@ -846,14 +836,7 @@ export function RepositoryWorkspaceScreen() {
             );
           }}
           onStageAllAndCommit={() => {
-            if (
-              isProtectedBranch(currentBranch) &&
-              !window.confirm(
-                `Commit directly on ${currentBranch}? Prefer a feature branch when you can.`,
-              )
-            ) {
-              return;
-            }
+
             if (unlockedPendingPaths.length === 0 && unlockedStagedPaths.length === 0) {
               showFeedback(
                 "error",
@@ -918,14 +901,7 @@ export function RepositoryWorkspaceScreen() {
               showFeedback("error", "Commit failed", "Check out a branch first.");
               return;
             }
-            if (
-              isProtectedBranch(currentBranch) &&
-              !window.confirm(
-                `Commit directly on ${currentBranch}? Prefer a feature branch when you can.`,
-              )
-            ) {
-              return;
-            }
+
             const publish = Boolean(
               branchStatus?.head && !branchStatus.detached && !branchStatus.upstream,
             );
@@ -935,16 +911,12 @@ export function RepositoryWorkspaceScreen() {
               conflictCount: grouped.conflicted.length,
               needsPublish: publish,
             });
-            if (ship.tone === "blocked") {
-              const ok = window.confirm(
-                `Safe Ship blocked (${ship.score}/100)\n\n${ship.reasons.join("\n")}\n\nCommit & push anyway?`,
+            if (ship.tone === "blocked" || ship.tone === "caution") {
+              showFeedback(
+                ship.tone === "blocked" ? "error" : "info",
+                `Safe Ship ${ship.tone} (${ship.score}/100)`,
+                ship.reasons.join(" · "),
               );
-              if (!ok) return;
-            } else if (ship.tone === "caution") {
-              const ok = window.confirm(
-                `Safe Ship caution (${ship.score}/100)\n\n${ship.reasons.join("\n")}\n\nContinue Commit & Push?`,
-              );
-              if (!ok) return;
             }
             if (grouped.staged.length === 0) {
               showFeedback(

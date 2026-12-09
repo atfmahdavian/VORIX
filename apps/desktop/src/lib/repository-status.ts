@@ -22,9 +22,13 @@ export function bucketStatusEntry(entry: StatusEntry): FileChangeBucket[] {
     return ["conflicted"];
   }
 
+  // `git status --porcelain=v2` writes `.` for an unmodified side, and older
+  // callers send a space. Both mean "no change here".
+  const modified = (flag: string) => flag !== " " && flag !== "." && flag !== "?";
+
   const buckets: FileChangeBucket[] = [];
-  if (index !== " " && index !== "?") buckets.push("staged");
-  if (worktree !== " " && worktree !== "?") buckets.push("unstaged");
+  if (modified(index)) buckets.push("staged");
+  if (modified(worktree)) buckets.push("unstaged");
   return buckets;
 }
 
