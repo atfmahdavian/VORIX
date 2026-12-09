@@ -46,7 +46,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-black/45 p-4"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-black/40 p-4 backdrop-blur-[6px]"
       role="presentation"
       onClick={onClose}
       onKeyDown={onBackdropKeyDown}
@@ -57,7 +57,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          "w-full max-w-lg rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] shadow-[var(--shadow-md)]",
+          "gm-glass-strong gm-pop-in w-full max-w-lg rounded-[var(--radius-lg)]",
           className,
         )}
         onClick={(event) => event.stopPropagation()}
