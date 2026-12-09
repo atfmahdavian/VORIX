@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BranchStatus, GitBranch } from "@gitmanager/shared-types";
-import { Button, Dropdown, Tabs, cn } from "@gitmanager/ui";
+import { Button, Dialog, Dropdown, Input, Tabs, cn } from "@gitmanager/ui";
 
 export type RepositoryWorkspaceMode =
   | "changes"
@@ -10,8 +11,11 @@ export type RepositoryWorkspaceMode =
   | "tags"
   | "github";
 
-const PRIMARY_MODES: RepositoryWorkspaceMode[] = ["changes", "history"];
-const TOOL_MODES: RepositoryWorkspaceMode[] = [
+// Every view is a visible tab. Tools such as merge or conflict resolution used
+// to hide behind “More”, which made them look missing.
+const MODES: RepositoryWorkspaceMode[] = [
+  "changes",
+  "history",
   "branches",
   "remotes",
   "tags",
@@ -35,6 +39,7 @@ export interface RepositoryContextBarProps {
   onForcePush?: () => void;
   onOpenInSystem?: (action: "reveal" | "terminal" | "editor") => void;
   onCheckout: (name: string) => void;
+  onCreateBranch?: (name: string, checkout: boolean) => void;
   dirty?: boolean;
   conflictCount?: number;
   failingChecks?: number;
@@ -63,17 +68,21 @@ export function RepositoryContextBar({
   onForcePush,
   onOpenInSystem,
   onCheckout,
+  onCreateBranch,
   dirty = false,
   conflictCount = 0,
   failingChecks = 0,
 }: RepositoryContextBarProps) {
   const { t } = useTranslation();
+  const [createOpen, setCreateOpen] = useState(false);
+  const [branchName, setBranchName] = useState("");
+  const [checkoutAfterCreate, setCheckoutAfterCreate] = useState(true);
+  const [forceOpen, setForceOpen] = useState(false);
   const localBranches = branches.filter((b) => !b.isRemote);
   const needsUpstream =
     Boolean(branch?.head) && !branch?.detached && !branch?.upstream;
   const ahead = branch && !branch.detached ? branch.ahead : 0;
   const behind = branch && !branch.detached ? branch.behind : 0;
-  const toolMode = TOOL_MODES.includes(mode);
 
   const emphasizePull = behind > 0;
   const emphasizePush = ahead > 0 || needsUpstream;
@@ -81,17 +90,9 @@ export function RepositoryContextBar({
   const emphasizeFetch = !emphasizePull && !emphasizePush;
 
   const overflowItems = [
-    ...TOOL_MODES.map((id, index) => ({
-      id: `mode-${id}`,
-      label: t(`workspace.${id}`),
-      hint: t("common.openView"),
-      separatorBefore: index === 0,
-      onSelect: () => onModeChange(id),
-    })),
     {
       id: "refresh",
       label: t("common.refresh"),
-      separatorBefore: true,
       disabled: busy,
       onSelect: onRefresh,
     },
@@ -104,15 +105,7 @@ export function RepositoryContextBar({
             disabled: busy,
             danger: true,
             separatorBefore: true,
-            onSelect: () => {
-              if (
-                window.confirm(
-                  "Force-push with lease? Prefer a normal Push when you can.",
-                )
-              ) {
-                onForcePush();
-              }
-            },
+            onSelect: () => setForceOpen(true),
           },
         ]
       : []),
@@ -140,7 +133,7 @@ export function RepositoryContextBar({
 
   return (
     <header className="gm-glass-chrome flex shrink-0 flex-col border-b">
-      <div className="flex min-h-10 items-center gap-2 px-3 py-1.5">
+      <div className="flex min-h-9 items-center gap-2 px-3 py-1">
         <p
           className="min-w-0 truncate text-sm font-semibold tracking-tight"
           title={path ?? undefined}
@@ -158,6 +151,22 @@ export function RepositoryContextBar({
             onSelect: () => onCheckout(b.name),
           }))}
         />
+        {onCreateBranch ? (
+          <button
+            type="button"
+            className="gm-glass-chip gm-press flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-sm font-semibold text-[var(--color-text-subtle)] hover:text-[var(--color-text)]"
+            title="New branch"
+            aria-label="New branch"
+            disabled={busy}
+            onClick={() => {
+              setBranchName("");
+              setCheckoutAfterCreate(true);
+              setCreateOpen(true);
+            }}
+          >
+            +
+          </button>
+        ) : null}
 
         {(dirty || conflictCount > 0 || ahead > 0 || behind > 0 || failingChecks > 0) && (
           <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
@@ -267,32 +276,93 @@ export function RepositoryContextBar({
       </div>
 
       <div
-        className="flex flex-wrap items-center gap-2 px-3 pb-2"
+        className="flex flex-wrap items-center gap-2 px-3 pb-1.5"
         data-tour="tour-repo-modes"
       >
         <Tabs
-          items={PRIMARY_MODES.map((id) => ({
+          items={MODES.map((id) => ({
             id,
             label: t(`workspace.${id}`),
           }))}
-          value={PRIMARY_MODES.includes(mode) ? mode : ""}
+          value={mode}
           onChange={(id) => onModeChange(id as RepositoryWorkspaceMode)}
         />
-        {toolMode ? (
-          <span
-            className={cn(
-              "inline-flex h-7 items-center rounded-[var(--radius-sm)] bg-[var(--color-accent-muted)] px-2 text-xs font-medium text-[var(--color-accent)]",
-            )}
-          >
-            {t(`workspace.${mode}`)}
-          </span>
-        ) : null}
         {error ? (
           <p className="min-w-0 flex-1 truncate text-xs text-[var(--color-danger)]" role="alert">
             {error}
           </p>
         ) : null}
       </div>
+
+      <Dialog
+        open={createOpen}
+        title="New branch"
+        description={`Create a branch from ${branchLabel(branch)}.`}
+        onClose={() => setCreateOpen(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!branchName.trim() || !onCreateBranch}
+              onClick={() => {
+                const name = branchName.trim();
+                if (!name || !onCreateBranch) return;
+                onCreateBranch(name, checkoutAfterCreate);
+                setCreateOpen(false);
+              }}
+            >
+              Create branch
+            </Button>
+          </>
+        }
+      >
+        <Input
+          autoFocus
+          label="Branch name"
+          value={branchName}
+          placeholder="feature/login"
+          onChange={(event) => setBranchName(event.target.value)}
+          onKeyDown={(event) => {
+            const name = branchName.trim();
+            if (event.key !== "Enter" || !name || !onCreateBranch) return;
+            onCreateBranch(name, checkoutAfterCreate);
+            setCreateOpen(false);
+          }}
+        />
+        <label className="mt-2.5 flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
+          <input
+            type="checkbox"
+            checked={checkoutAfterCreate}
+            onChange={(event) => setCheckoutAfterCreate(event.target.checked)}
+          />
+          Switch to the new branch
+        </label>
+      </Dialog>
+
+      <Dialog
+        open={forceOpen}
+        title="Force push this branch?"
+        description="Sends the branch with --force-with-lease. Use a normal Push when you can."
+        onClose={() => setForceOpen(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setForceOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setForceOpen(false);
+                onForcePush?.();
+              }}
+            >
+              Force push
+            </Button>
+          </>
+        }
+      />
     </header>
   );
 }

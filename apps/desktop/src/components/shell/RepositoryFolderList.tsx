@@ -44,6 +44,14 @@ import {
 
 type DragItem = { kind: "repository" | "group"; id: string; label: string };
 
+/** Where a drag would land. `blocked` means the move is not allowed. */
+type DropSite = {
+  /** Folder id, or null for the library root. */
+  id: string | null;
+  label: string;
+  blocked: boolean;
+};
+
 type PointerDragState = {
   item: DragItem;
   x: number;
@@ -55,14 +63,10 @@ type PointerDragState = {
 
 const DROP_ATTR = "data-gm-drop";
 
-function readDropTarget(clientX: number, clientY: number): string | null {
+function readDropElement(clientX: number, clientY: number): Element | null {
   const el = document.elementFromPoint(clientX, clientY);
   if (!el) return null;
-  const node = el.closest(`[${DROP_ATTR}]`);
-  if (!node) return null;
-  const value = node.getAttribute(DROP_ATTR);
-  if (value === null) return null;
-  return value === "root" ? "root" : value;
+  return el.closest(`[${DROP_ATTR}]`);
 }
 
 export interface RepositoryFolderListProps {
@@ -110,8 +114,9 @@ export function RepositoryFolderList({
   const dragRef = useRef<PointerDragState | null>(null);
   const suppressClickRef = useRef(false);
 
+  const treeRef = useRef<HTMLDivElement | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [dropSite, setDropSite] = useState<DropSite | null>(null);
   const [pointerDrag, setPointerDrag] = useState<PointerDragState | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
@@ -249,28 +254,40 @@ export function RepositoryFolderList({
     }
     setBusy(true);
     try {
+      let changed = false;
       if (movingGroupId) {
         if (movingGroupId === parentId) return;
         const group = groups.find((entry) => entry.id === movingGroupId);
         if ((group?.parentGroupId ?? null) !== parentId) {
           await nativeApi.moveRepositoryGroup(movingGroupId, parentId);
+          changed = true;
         }
       }
       for (const repositoryId of repositoryIds) {
         const repo = repositories.find((entry) => entry.id === repositoryId);
         if ((repo?.groupId ?? null) === parentId) continue;
         await nativeApi.assignRepositoryGroup(repositoryId, parentId);
+        changed = true;
+      }
+      if (!changed) {
+        const folderLabel =
+          parentId === null
+            ? t("library.libraryRoot")
+            : groups.find((g) => g.id === parentId)?.name ?? t("library.folderKind");
+        showFeedback("info", t("library.alreadyInFolder"), folderLabel);
+        setMoveDialog(null);
+        return;
       }
       await refresh();
       const folderLabel =
         parentId === null
-          ? "library root"
-          : groups.find((g) => g.id === parentId)?.name ?? "folder";
+          ? t("library.libraryRoot")
+          : groups.find((g) => g.id === parentId)?.name ?? t("library.folderKind");
       const movedCount = repositoryIds.length;
       showFeedback(
         "success",
         movedCount > 1 ? t("library.movedMany", { count: movedCount }) : t("library.movedOne"),
-        `To ${folderLabel}`,
+        t("library.movedInto", { folder: folderLabel }),
       );
       setMoveDialog(null);
       setSelected(new Set());
@@ -284,7 +301,58 @@ export function RepositoryFolderList({
   const moveItemsRef = useRef(moveItems);
   moveItemsRef.current = moveItems;
 
+  /** True when `nodeId` is `ancestorId` or sits below it in the folder tree. */
+  const groupIsInside = (nodeId: string, ancestorId: string): boolean => {
+    let current: string | null = nodeId;
+    const seen = new Set<string>();
+    while (current) {
+      if (current === ancestorId) return true;
+      if (seen.has(current)) return false;
+      seen.add(current);
+      current = groups.find((group) => group.id === current)?.parentGroupId ?? null;
+    }
+    return false;
+  };
+
+  /**
+   * Resolve the folder under the pointer. Returns null when the pointer is
+   * outside the library tree, so a drop there cancels the move instead of
+   * silently sending the item to the library root.
+   */
+  const resolveDropSite = (
+    item: DragItem,
+    clientX: number,
+    clientY: number,
+  ): DropSite | null => {
+    const tree = treeRef.current;
+    const hit = document.elementFromPoint(clientX, clientY);
+    if (!tree || !hit || !tree.contains(hit)) return null;
+    const node = readDropElement(clientX, clientY);
+    if (!node) return null;
+    const raw = node.getAttribute(DROP_ATTR);
+    if (raw === null) return null;
+    const id = raw === "root" ? null : raw;
+    const label =
+      id === null
+        ? t("library.libraryRoot")
+        : groups.find((group) => group.id === id)?.name ?? t("library.folderKind");
+    const blocked = item.kind === "group" && id !== null && groupIsInside(id, item.id);
+    return { id, label, blocked };
+  };
+
+  const resolveDropSiteRef = useRef(resolveDropSite);
+  resolveDropSiteRef.current = resolveDropSite;
+  const tRef = useRef(t);
+  tRef.current = t;
+
   useEffect(() => {
+    const endDrag = () => {
+      dragRef.current = null;
+      setPointerDrag(null);
+      setDropSite(null);
+      document.body.style.removeProperty("user-select");
+    };
+
     const onMove = (event: PointerEvent) => {
       const current = dragRef.current;
       if (!current) return;
@@ -294,6 +362,7 @@ export function RepositoryFolderList({
       if (!active) return;
       if (!current.active) {
         suppressClickRef.current = true;
+        document.body.style.userSelect = "none";
       }
       const next: PointerDragState = {
         ...current,
@@ -303,35 +372,59 @@ export function RepositoryFolderList({
       };
       dragRef.current = next;
       setPointerDrag(next);
-      setDropTarget(readDropTarget(event.clientX, event.clientY));
+      setDropSite(resolveDropSiteRef.current(current.item, event.clientX, event.clientY));
     };
 
     const onUp = (event: PointerEvent) => {
       const current = dragRef.current;
-      dragRef.current = null;
-      setPointerDrag(null);
-      setDropTarget(null);
-      if (!current?.active) return;
+      const wasActive = Boolean(current?.active);
+      endDrag();
+      if (!current || !wasActive) return;
 
-      const raw = readDropTarget(event.clientX, event.clientY);
-      const parentId = raw === null || raw === "root" ? null : raw;
-      if (current.item.kind === "group" && current.item.id === parentId) return;
+      const site = resolveDropSiteRef.current(current.item, event.clientX, event.clientY);
+      // Released outside the library tree: cancel, do not move.
+      if (!site) return;
+      if (site.blocked) {
+        showFeedback("error", tRef.current("library.moveBlocked"));
+        return;
+      }
+      if (current.item.kind === "group" && current.item.id === site.id) return;
       void moveItemsRef.current(
         current.item.kind === "repository" ? [current.item.id] : [],
         current.item.kind === "group" ? current.item.id : null,
-        parentId,
+        site.id,
       );
+    };
+
+    // Escape or a lost pointer cancels without moving anything.
+    const onCancel = () => endDrag();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && dragRef.current) endDrag();
     };
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.removeProperty("user-select");
     };
-  }, []);
+  }, [showFeedback]);
+
+  // Hover a collapsed folder during a drag: open it so nested folders are reachable.
+  useEffect(() => {
+    if (!dropSite || dropSite.blocked || dropSite.id === null) return;
+    const groupId = dropSite.id;
+    if (collapsed[groupId] !== true) return;
+    const timer = window.setTimeout(() => {
+      setCollapsed((current) => (current[groupId] ? { ...current, [groupId]: false } : current));
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [dropSite, collapsed]);
 
   const beginPointerDrag = (
     event: ReactPointerEvent,
@@ -340,6 +433,8 @@ export function RepositoryFolderList({
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
+    // Start from a clean drop state, even after a previous interrupted drag.
+    setDropSite(null);
     // Keep pending drag in a ref only — avoid re-rendering the whole tree on press.
     dragRef.current = {
       item,
@@ -543,6 +638,13 @@ export function RepositoryFolderList({
     (byParent.get(groupId) ?? []).length + (reposByGroup.get(groupId) ?? []).length;
 
   const draggingId = pointerDrag?.active ? pointerDrag.item.id : null;
+  // Keep the drag chip on screen, clear of the pointer.
+  const ghostX = pointerDrag
+    ? Math.max(8, Math.min(pointerDrag.x + 14, window.innerWidth - 260))
+    : 0;
+  const ghostY = pointerDrag
+    ? Math.max(8, Math.min(pointerDrag.y + 16, window.innerHeight - 56))
+    : 0;
 
   const renderRepos = (groupId: string | null) =>
     (reposByGroup.get(groupId) ?? []).map((repo) => (
@@ -606,7 +708,8 @@ export function RepositoryFolderList({
   const renderFolders = (parentId: string | null) =>
     (byParent.get(parentId) ?? []).map((group) => {
       const isCollapsed = collapsed[group.id] === true;
-      const highlighted = dropTarget === group.id;
+      const highlighted = dropSite?.id === group.id && !dropSite.blocked;
+      const dropBlocked = dropSite?.id === group.id && dropSite.blocked;
       const count = childCount(group.id);
       const folderRepos = reposInGroupTree(group.id);
       const folderRepoIds = folderRepos.map((repo) => repo.id);
@@ -621,6 +724,7 @@ export function RepositoryFolderList({
             className={cn(
               "gm-tree-folder group flex min-h-7 items-center gap-0.5 rounded-[var(--radius-md)] py-0 pe-0.5 ps-0.5",
               highlighted && "gm-tree-drop",
+              dropBlocked && "gm-tree-drop--blocked",
               draggingId === group.id && "opacity-40",
             )}
           >
@@ -974,7 +1078,10 @@ export function RepositoryFolderList({
 
       {bulkBar}
 
-      <div className={cn("gm-repo-rail-body forge-scroll", !libraryChrome && "px-0")}>
+      <div
+        ref={treeRef}
+        className={cn("gm-repo-rail-body forge-scroll", !libraryChrome && "px-0")}
+      >
         {repositories.length === 0 && groups.length === 0 ? (
           <div className="mx-0.5 mt-1 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] bg-[var(--color-bg)]/35 px-3 py-3">
             <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
@@ -985,7 +1092,7 @@ export function RepositoryFolderList({
           <ul
             className={cn(
               "forge-tree gm-tree-panel min-h-12 border-0 bg-transparent p-0.5 shadow-none",
-              dropTarget === "root" && "gm-tree-drop",
+              dropSite && dropSite.id === null && !dropSite.blocked && "gm-tree-drop",
             )}
             {...{ [DROP_ATTR]: "root" }}
           >
@@ -997,13 +1104,24 @@ export function RepositoryFolderList({
 
       {pointerDrag?.active ? (
         <div
-          className="pointer-events-none fixed z-[var(--z-toast)] flex max-w-[14rem] items-center gap-2 truncate rounded-[var(--radius-md)] border border-[var(--color-neon)] bg-[var(--color-bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text)] shadow-[var(--shadow-md)]"
-          style={{ left: pointerDrag.x + 12, top: pointerDrag.y + 12 }}
+          className={cn(
+            "gm-library-drag-ghost",
+            dropSite?.blocked && "gm-library-drag-ghost--blocked",
+          )}
+          style={{ left: ghostX, top: ghostY }}
         >
           <span className="gm-tree-icon gm-tree-icon--brand text-white">
             {pointerDrag.item.kind === "group" ? <FolderIcon open /> : <RepoIcon />}
           </span>
-          <span className="truncate">{pointerDrag.item.label}</span>
+          <span className="truncate text-[var(--color-text)]">{pointerDrag.item.label}</span>
+          {dropSite ? (
+            <>
+              <span className="gm-library-drag-ghost__arrow" aria-hidden>
+                →
+              </span>
+              <span className="min-w-0 truncate">{dropSite.label}</span>
+            </>
+          ) : null}
         </div>
       ) : null}
 

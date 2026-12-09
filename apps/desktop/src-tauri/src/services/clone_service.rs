@@ -29,10 +29,19 @@ impl CloneService {
         cancel: Option<Arc<AtomicBool>>,
         progress: Option<StderrProgressCallback>,
     ) -> AppResult<InitRepositoryResult> {
-        if path.exists() && std::fs::read_dir(path)?.next().is_some() {
-            return Err(AppError::AlreadyExists {
-                details: "Target directory is not empty.".into(),
-            });
+        if path.exists() {
+            if path.join(".git").exists() {
+                return Err(AppError::AlreadyExists {
+                    details: "This folder already contains a Git repository.".into(),
+                });
+            }
+            // An existing project folder is the normal case: `git init` keeps the files.
+            // A bare repository has no working tree, so it needs an empty folder.
+            if bare && std::fs::read_dir(path)?.next().is_some() {
+                return Err(AppError::Validation {
+                    details: "A bare repository needs an empty folder.".into(),
+                });
+            }
         }
         std::fs::create_dir_all(path)?;
 

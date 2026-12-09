@@ -1,9 +1,17 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, LoadingState, cn } from "@gitmanager/ui";
 import type { Repository } from "@gitmanager/shared-types";
+import { CartoonSpider } from "@/components/art/CartoonSpider";
 import { ActivityDashboard } from "@/components/dashboard/ActivityDashboard";
 import { WorkspacePulse } from "@/components/dashboard/WorkspacePulse";
+import {
+  CloneActionIcon,
+  ImportManyActionIcon,
+  InitActionIcon,
+  OpenRepoActionIcon,
+} from "@/components/shell/TreeIcons";
 import {
   queryKeys,
   useFavoriteRepositoriesQuery,
@@ -89,10 +97,12 @@ function RepoListItem({
 }
 
 export function DashboardScreen() {
+  const { t } = useTranslation();
   const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
   const setView = useUiStore((s) => s.setView);
   const openRepository = useUiStore((s) => s.openRepository);
   const openAddRepository = useUiStore((s) => s.openAddRepository);
+  const setCreateWorkspaceOpen = useUiStore((s) => s.setCreateWorkspaceOpen);
 
   const workspacesQuery = useWorkspacesQuery();
   const workspaceId = activeWorkspaceId ?? workspacesQuery.data?.[0]?.id ?? null;
@@ -158,9 +168,18 @@ export function DashboardScreen() {
               {activeWorkspace?.name ?? "Home"}
             </h1>
           </div>
-          <Button size="sm" onClick={() => openAddRepository("register")}>
-            Add repository
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setCreateWorkspaceOpen(true)}
+            >
+              New workspace
+            </Button>
+            <Button size="sm" onClick={() => openAddRepository("register")}>
+              Add repository
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -168,22 +187,134 @@ export function DashboardScreen() {
         {repositoriesQuery.isLoading ? (
           <LoadingState label="Loading repositories…" />
         ) : repos.length === 0 ? (
-          <section className="px-1 py-6">
-            <p className="text-base font-semibold text-[var(--color-text)]">
-              Add a repository
-            </p>
-            <p className="mt-2 max-w-md text-sm text-[var(--color-text-muted)]">
-              Open a local repo, clone a URL, or import a folder.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Button onClick={() => openAddRepository("register")}>Open</Button>
-              <Button variant="secondary" onClick={() => openAddRepository("clone")}>
-                Clone
-              </Button>
-              <Button variant="ghost" onClick={() => openAddRepository("discover")}>
-                Import folder
-              </Button>
+          <section className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+            <div className="gm-glass relative overflow-hidden rounded-[var(--radius-lg)] p-4">
+              <CartoonSpider
+                uid="dash-empty"
+                path="perch"
+                size={34}
+                className="absolute end-3 top-3 opacity-60"
+                title=""
+              />
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-accent)]">
+                Start here
+              </p>
+              <h2 className="mt-1 text-base font-semibold tracking-tight text-[var(--color-text)]">
+                This workspace has no repositories yet
+              </h2>
+              <p className="mt-1 max-w-xl text-[12px] leading-relaxed text-[var(--color-text-muted)]">
+                Add one in four ways. VORIX reads the Git history already on your disk —
+                nothing is uploaded.
+              </p>
+              <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
+                {(
+                  [
+                    {
+                      id: "register" as const,
+                      label: t("shell.openOneRepo"),
+                      hint: t("shell.openOneHint"),
+                      icon: <OpenRepoActionIcon />,
+                    },
+                    {
+                      id: "discover" as const,
+                      label: t("shell.importManyRepos"),
+                      hint: t("shell.importManyHint"),
+                      icon: <ImportManyActionIcon />,
+                    },
+                    {
+                      id: "clone" as const,
+                      label: t("shell.cloneFromUrl"),
+                      hint: t("shell.cloneHint"),
+                      icon: <CloneActionIcon />,
+                    },
+                    {
+                      id: "init" as const,
+                      label: t("shell.startNewRepo"),
+                      hint: t("shell.initHint"),
+                      icon: <InitActionIcon />,
+                    },
+                  ]
+                ).map((action) => (
+                  <button
+                    key={action.id}
+                    type="button"
+                    className="flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]/50 px-2.5 py-2 text-start transition-colors hover:border-[var(--color-accent)] hover:bg-[var(--color-bg-subtle)]"
+                    onClick={() => openAddRepository(action.id)}
+                  >
+                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-accent-muted)] text-[var(--color-accent)]">
+                      {action.icon}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-[var(--color-text)]">
+                        {action.label}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
+                        {action.hint}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
+
+            <div className="space-y-3">
+              <div className="gm-glass rounded-[var(--radius-lg)] p-3.5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+                  What happens next
+                </h3>
+                <ol className="mt-2 space-y-2">
+                  {[
+                    "The repository appears in the library on the left.",
+                    "Changes shows staged and unstaged files with diffs.",
+                    "Commit, then Fetch / Pull / Push from the top bar.",
+                  ].map((step, index) => (
+                    <li key={step} className="flex items-start gap-2 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+                      <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-muted)] text-[9px] font-semibold text-[var(--color-accent)]">
+                        {index + 1}
+                      </span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <div className="gm-glass rounded-[var(--radius-lg)] p-3.5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+                  Keyboard
+                </h3>
+                <p className="mt-2 flex items-center justify-between gap-2 text-[11px] text-[var(--color-text-muted)]">
+                  <span>Run any command</span>
+                  <span className="forge-mono text-[10px] text-[var(--color-text-subtle)]">⌘K</span>
+                </p>
+                <p className="mt-1 text-[10px] leading-relaxed text-[var(--color-text-subtle)]">
+                  Switch theme, edit your profile, or jump to a view from there.
+                </p>
+              </div>
+            </div>
+
+            {recent.length > 0 ? (
+              <div className="lg:col-span-2">
+                <div className="mb-2 flex items-baseline justify-between gap-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+                    Recently opened
+                  </h2>
+                  <p className="text-[11px] text-[var(--color-text-subtle)]">
+                    From your other workspaces
+                  </p>
+                </div>
+                <ul className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-1.5">
+                  {recent.slice(0, 5).map((repo) => (
+                    <RepoListItem
+                      key={repo.id}
+                      repo={repo}
+                      favorited={favoriteIds.has(repo.id)}
+                      onOpen={() => void openRepositoryRow(repo)}
+                      onToggleFavorite={invalidateFavorites}
+                    />
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </section>
         ) : (
           <>
@@ -266,7 +397,7 @@ export function DashboardScreen() {
                 <button
                   type="button"
                   className="text-[12px] text-[var(--color-accent)] hover:underline"
-                  onClick={() => setView("welcome")}
+                  onClick={() => setCreateWorkspaceOpen(true)}
                 >
                   New workspace…
                 </button>

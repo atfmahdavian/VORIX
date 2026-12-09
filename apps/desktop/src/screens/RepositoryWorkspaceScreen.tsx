@@ -717,6 +717,12 @@ export function RepositoryWorkspaceScreen() {
             "Branch checked out",
           )
         }
+        onCreateBranch={(name, checkout) =>
+          void runMutation(
+            () => nativeApi.createRepositoryBranch(repositoryId, name, checkout),
+            "Branch created",
+          )
+        }
         onFetch={() =>
           void runMutation(
             () => nativeApi.fetchRepository(repositoryId, null),

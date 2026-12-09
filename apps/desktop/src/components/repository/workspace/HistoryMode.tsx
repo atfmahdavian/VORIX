@@ -1,14 +1,9 @@
 import { useState } from "react";
 import type { FileDiff, GitIdentity } from "@gitmanager/shared-types";
-import { Button, Dialog, EmptyState, Input, LoadingState } from "@gitmanager/ui";
+import { Button, Dialog, EmptyState, Input, LoadingState, Tooltip, cn } from "@gitmanager/ui";
 import { DiffViewer } from "@/components/repository/DiffViewer";
 import { VorixMotionArt } from "@/components/art/VorixMotionArt";
-import {
-  GitProfileCard,
-  GithubPersonCard,
-  ResolvedGitAvatar,
-} from "@/components/repository/GitProfileCard";
-import { useGithubProfileQuery } from "@/hooks/queries";
+import { GitProfileCard, ResolvedGitAvatar } from "@/components/repository/GitProfileCard";
 import { ResizableColumns } from "@/components/shell/ResizableColumns";
 import { formatDualCalendarDate } from "@/lib/commit-date";
 import { nativeApi } from "@/services/native";
@@ -77,6 +72,12 @@ export function HistoryMode({
   identityLoading = false,
 }: HistoryModeProps) {
   const [resetTarget, setResetTarget] = useState<string | null>(null);
+  const [resetMode, setResetMode] = useState<"soft" | "mixed" | "hard">("mixed");
+  const [pendingAction, setPendingAction] = useState<{
+    kind: "cherry-pick" | "revert";
+    hash: string;
+    subject: string;
+  } | null>(null);
   const [squashOpen, setSquashOpen] = useState(false);
   const [squashCount, setSquashCount] = useState(
     Math.min(2, Math.max(2, unpushedCount || 2)),
@@ -241,27 +242,35 @@ export function HistoryMode({
           minSize: 280,
           children: selectedCommit ? (
             <>
-              <div className="shrink-0 space-y-2 border-b border-[var(--color-border)] px-3 py-2.5">
+              <div className="shrink-0 space-y-1.5 border-b border-[var(--color-border)] px-3 py-2">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[13px] font-semibold leading-snug text-[var(--color-text)]">
                       {activeCommit?.subject ?? `Commit ${shortHash}`}
                     </p>
                     {activeCommit?.body ? (
-                      <p className="mt-1 whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--color-text-muted)]">
-                        {activeCommit.body}
-                      </p>
+                      <Tooltip
+                        content={activeCommit.body}
+                        multiline
+                        placement="bottom"
+                        className="mt-1 w-full"
+                      >
+                        <p className="line-clamp-2 cursor-help text-start whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+                          {activeCommit.body}
+                        </p>
+                      </Tooltip>
                     ) : null}
                   </div>
                   <button
                     type="button"
                     className="shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 forge-mono text-[10px] text-[var(--color-accent)] hover:border-[var(--color-accent)]"
-                    title="Copy full SHA"
+                    title="Copy the full commit hash to the clipboard"
+                    aria-label="Copy the full commit hash"
                     onClick={() => {
                       void navigator.clipboard.writeText(selectedCommit);
                     }}
                   >
-                    {(activeCommit?.shortHash ?? shortHash)} · copy
+                    {(activeCommit?.shortHash ?? shortHash)} · Copy SHA
                   </button>
                 </div>
 
@@ -271,24 +280,39 @@ export function HistoryMode({
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => onCherryPick(activeCommit.hash)}
+                        title="Copy this commit onto the current branch as a new commit"
+                        onClick={() =>
+                          setPendingAction({
+                            kind: "cherry-pick",
+                            hash: activeCommit.hash,
+                            subject: activeCommit.subject,
+                          })
+                        }
                       >
-                        Cherry-pick
+                        Cherry-pick…
                       </Button>
                     ) : null}
                     {onRevert ? (
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => onRevert(activeCommit.hash)}
+                        title="Make a new commit that undoes this commit's changes"
+                        onClick={() =>
+                          setPendingAction({
+                            kind: "revert",
+                            hash: activeCommit.hash,
+                            subject: activeCommit.subject,
+                          })
+                        }
                       >
-                        Revert
+                        Revert…
                       </Button>
                     ) : null}
                     {onReset && isUnpushed ? (
                       <Button
                         size="sm"
                         variant="secondary"
+                        title="Move the branch back to this commit (only unpushed commits)"
                         onClick={() => setResetTarget(activeCommit.hash)}
                       >
                         Reset to…
@@ -298,6 +322,7 @@ export function HistoryMode({
                       <Button
                         size="sm"
                         variant="secondary"
+                        title="Combine your newest unpushed commits into one commit"
                         onClick={() => {
                           setSquashCount(Math.min(unpushedCount, Math.max(2, unpushedCount)));
                           setSquashMessage(activeCommit.subject);
@@ -311,13 +336,23 @@ export function HistoryMode({
                 ) : null}
 
                 {activeCommit && activeDates ? (
-                  <CommitAuthorDetail
-                    name={activeCommit.authorName}
-                    email={activeCommit.authorEmail}
-                    gregorian={activeDates.gregorian}
-                    jalali={activeDates.jalali}
-                    detail={activeDates.detail}
-                  />
+                  <div
+                    className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-[var(--color-text-muted)]"
+                    title={activeDates.detail}
+                  >
+                    <ResolvedGitAvatar
+                      name={activeCommit.authorName}
+                      email={activeCommit.authorEmail}
+                      size="sm"
+                    />
+                    <span className="min-w-0 truncate text-[11px] font-medium text-[var(--color-text)]">
+                      {activeCommit.authorName}
+                    </span>
+                    <span className="text-[var(--color-text-subtle)]">·</span>
+                    <span className="truncate">{activeDates.gregorian}</span>
+                    <span className="truncate text-[var(--color-text-subtle)]">·</span>
+                    <span dir="rtl" className="truncate">{activeDates.jalali}</span>
+                  </div>
                 ) : (
                   <p className="text-[11px] text-[var(--color-text-muted)]">
                     Commit is outside the loaded history page — file changes still load below.
@@ -342,7 +377,7 @@ export function HistoryMode({
                   No file changes in this commit.
                 </div>
               ) : (
-                <ul className="forge-scroll max-h-40 shrink-0 overflow-auto border-b border-[var(--color-border)] lg:max-h-48">
+                <ul className="forge-scroll max-h-32 shrink-0 overflow-auto border-b border-[var(--color-border)] lg:max-h-40">
                   {files.map((file) => (
                     <li key={file.path}>
                       <button
@@ -383,9 +418,51 @@ export function HistoryMode({
       ]}
     />
     <Dialog
+      open={Boolean(pendingAction)}
+      title={pendingAction?.kind === "revert" ? "Revert this commit?" : "Cherry-pick this commit?"}
+      description={
+        pendingAction?.kind === "revert"
+          ? "VORIX adds a new commit that undoes this commit. The original stays in history."
+          : "VORIX copies this commit and adds it on top of your current branch as a new commit."
+      }
+      onClose={() => setPendingAction(null)}
+      footer={
+        <>
+          <Button variant="secondary" onClick={() => setPendingAction(null)}>
+            Cancel
+          </Button>
+          <Button
+            onClick={() => {
+              if (!pendingAction) return;
+              if (pendingAction.kind === "revert") onRevert?.(pendingAction.hash);
+              else onCherryPick?.(pendingAction.hash);
+              setPendingAction(null);
+            }}
+          >
+            {pendingAction?.kind === "revert" ? "Revert commit" : "Cherry-pick commit"}
+          </Button>
+        </>
+      }
+    >
+      <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]/50 px-2.5 py-2">
+        <p className="truncate text-xs font-medium text-[var(--color-text)]">
+          {pendingAction?.subject}
+        </p>
+        <p className="mt-0.5 forge-mono text-[10px] text-[var(--color-text-subtle)]">
+          {pendingAction?.hash.slice(0, 12)}
+        </p>
+      </div>
+      <p className="mt-2.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+        {pendingAction?.kind === "revert"
+          ? "Use this when the commit is already shared or pushed. It does not delete history."
+          : "Use this to bring one fix from another branch. Your other commits stay where they are."}
+      </p>
+    </Dialog>
+
+    <Dialog
       open={Boolean(resetTarget)}
-      title="Reset to this commit?"
-      description="Soft keeps changes staged. Mixed unstages them. Hard discards worktree changes."
+      title="Move the branch back to this commit"
+      description="Allowed only for unpushed commits. Choose what happens to your local changes first."
       onClose={() => setResetTarget(null)}
       footer={
         <>
@@ -393,31 +470,13 @@ export function HistoryMode({
             Cancel
           </Button>
           <Button
-            variant="secondary"
+            variant={resetMode === "hard" ? "danger" : "primary"}
             onClick={() => {
-              if (resetTarget && onReset) onReset(resetTarget, "soft");
+              if (resetTarget && onReset) onReset(resetTarget, resetMode);
               setResetTarget(null);
             }}
           >
-            Soft
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              if (resetTarget && onReset) onReset(resetTarget, "mixed");
-              setResetTarget(null);
-            }}
-          >
-            Mixed
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              if (resetTarget && onReset) onReset(resetTarget, "hard");
-              setResetTarget(null);
-            }}
-          >
-            Hard
+            {resetMode === "hard" ? "Reset and delete my changes" : "Reset to this commit"}
           </Button>
         </>
       }
@@ -425,6 +484,67 @@ export function HistoryMode({
       <p className="forge-mono text-xs text-[var(--color-text-muted)]">
         {resetTarget?.slice(0, 12)}
       </p>
+      <div className="mt-2 space-y-1.5" role="radiogroup" aria-label="What happens to local changes">
+        {[
+          {
+            id: "soft" as const,
+            label: "Keep my changes staged",
+            hint: "The branch moves back. Your edits stay and are ready to commit.",
+          },
+          {
+            id: "mixed" as const,
+            label: "Keep my changes unstaged",
+            hint: "The branch moves back. Your edits stay, but nothing is staged.",
+          },
+          {
+            id: "hard" as const,
+            label: "Delete my changes",
+            hint: "The branch moves back and local edits are removed. This cannot be undone.",
+          },
+        ].map((option) => {
+          const active = resetMode === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              className={cn(
+                "flex w-full items-start gap-2 rounded-[var(--radius-md)] border px-2.5 py-2 text-start transition-colors",
+                active
+                  ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)]"
+                  : "border-[var(--color-border)] hover:bg-[var(--color-bg-subtle)]",
+              )}
+              onClick={() => setResetMode(option.id)}
+            >
+              <span
+                className={cn(
+                  "mt-1 size-3 shrink-0 rounded-full border",
+                  active
+                    ? "border-[var(--color-accent)] bg-[var(--color-accent)]"
+                    : "border-[var(--color-border-strong)]",
+                )}
+                aria-hidden
+              />
+              <span className="min-w-0">
+                <span
+                  className={cn(
+                    "block text-xs font-semibold",
+                    option.id === "hard"
+                      ? "text-[var(--color-danger)]"
+                      : "text-[var(--color-text)]",
+                  )}
+                >
+                  {option.label}
+                </span>
+                <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+                  {option.hint}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </Dialog>
     <Dialog
       open={squashOpen}
@@ -483,49 +603,3 @@ export function HistoryMode({
   );
 }
 
-function CommitAuthorDetail({
-  name,
-  email,
-  gregorian,
-  jalali,
-  detail,
-}: {
-  name: string;
-  email: string;
-  gregorian: string;
-  jalali: string;
-  detail: string;
-}) {
-  const profileQuery = useGithubProfileQuery({ email, enabled: Boolean(email) });
-  const profile = profileQuery.data;
-
-  return (
-    <div className="space-y-2">
-      <GithubPersonCard
-        profile={profile}
-        fallbackName={name}
-        fallbackEmail={email}
-        compact
-      />
-      <div className="grid gap-1 px-0.5 text-[10px] leading-relaxed text-[var(--color-text-muted)] sm:grid-cols-2">
-        <p>
-          <span className="font-semibold uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
-            Gregorian
-          </span>
-          <span className="mt-0.5 block text-[var(--color-text)]">{gregorian}</span>
-        </p>
-        <p>
-          <span className="font-semibold uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
-            شمسی
-          </span>
-          <span dir="rtl" className="mt-0.5 block text-[var(--color-text)]">
-            {jalali}
-          </span>
-        </p>
-      </div>
-      <p className="truncate px-0.5 text-[10px] text-[var(--color-text-subtle)]" title={detail}>
-        {detail}
-      </p>
-    </div>
-  );
-}
