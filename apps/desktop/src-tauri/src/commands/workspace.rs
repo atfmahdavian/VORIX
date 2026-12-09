@@ -20,6 +20,14 @@ pub async fn create_workspace(
 }
 
 #[tauri::command]
+pub async fn delete_workspace(
+    state: State<'_, AppState>,
+    workspace_id: String,
+) -> Result<(), AppError> {
+    WorkspaceService::delete(&state.pool, &workspace_id).await
+}
+
+#[tauri::command]
 pub async fn select_directory(
     app: tauri::AppHandle,
     title: Option<String>,

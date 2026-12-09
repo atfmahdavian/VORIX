@@ -4,6 +4,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "../lib/cn";
 import { Button } from "./Button";
 
@@ -44,9 +45,13 @@ export function Dialog({
     if (event.key === "Enter" || event.key === " ") onClose();
   };
 
-  return (
+  // Render at the document root: a dialog must not sit inside a transformed,
+  // clipped or scrollable panel, or it lands in the wrong place.
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-black/40 p-4 backdrop-blur-[6px]"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-black/45 p-4"
       role="presentation"
       onClick={onClose}
       onKeyDown={onBackdropKeyDown}
@@ -57,7 +62,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          "gm-glass-strong gm-pop-in w-full max-w-lg rounded-[var(--radius-lg)]",
+          "gm-dialog-panel gm-pop-in max-h-[min(85vh,46rem)] w-full max-w-lg overflow-auto rounded-[var(--radius-lg)]",
           className,
         )}
         onClick={(event) => event.stopPropagation()}
@@ -90,6 +95,7 @@ export function Dialog({
           </div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

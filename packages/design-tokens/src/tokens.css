@@ -1,8 +1,9 @@
 :root {
   /* Brand-agnostic shell metrics */
-  --font-sans: "IBM Plex Sans", "Segoe UI", sans-serif;
-  --font-display: "Syne", "IBM Plex Sans", sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue",
+    Arial, sans-serif;
+  --font-display: "Syne", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
   --space-0: 0;
   --space-px: 1px;
@@ -47,21 +48,21 @@
 /* Light — cool white canvas, electric blue + neon pink */
 :root,
 [data-theme="light"] {
-  --color-bg: #fbfbfe;
+  --color-bg: #f7f8fc;
   --color-bg-elevated: #ffffff;
   --color-bg-subtle: #f3f4fb;
   --color-bg-muted: #e8eaf6;
   --color-border: #e4e6f2;
   --color-border-strong: #c4c8de;
-  --color-text: #0b1020;
-  --color-text-muted: #4a5168;
+  --color-text: #1a2032;
+  --color-text-muted: #4e556b;
   --color-text-subtle: #6b7290;
-  --color-accent: #2f5bff;
-  --color-accent-hover: #1f46e8;
+  --color-accent: #3a64ea;
+  --color-accent-hover: #2a52d6;
   --color-accent-muted: #e8eeff;
   --color-accent-contrast: #ffffff;
-  --color-neon: #ff2ea6;
-  --color-neon-hover: #e8188f;
+  --color-neon: #e83a9b;
+  --color-neon-hover: #d32a8a;
   --color-neon-muted: #ffe6f4;
   --color-neon-contrast: #ffffff;
   --color-selection: #ebefff;
@@ -78,73 +79,77 @@
   --color-statusbar: #eceef8;
   --color-diff-add-bg: #e8f7f1;
   --color-diff-del-bg: #fdecef;
-  --color-diff-hunk: #ff2ea6;
+  --color-diff-hunk: #d93d92;
   --shadow-sm: 0 1px 2px rgba(15, 18, 40, 0.05);
-  --shadow-md: 0 18px 44px rgba(47, 91, 255, 0.12);
+  --shadow-md: 0 18px 44px rgba(47, 91, 255, 0.08);
   --shadow-focus:
     0 0 0 2px var(--color-bg), 0 0 0 3px var(--color-accent),
     0 0 0 5px color-mix(in srgb, var(--color-neon) 35%, transparent);
-  --gradient-brand: linear-gradient(135deg, #2563eb 0%, #7c3aed 48%, #c026ff 100%);
+  /* Same hues, lower saturation so large fills do not glare. */
+  --gradient-brand: linear-gradient(135deg, #2563eb 0%, #6d5ad4 48%, #c25ba8 100%);
   --gradient-glow:
-    radial-gradient(ellipse at 20% 0%, color-mix(in srgb, #7c3aed 16%, transparent), transparent 55%),
-    radial-gradient(ellipse at 90% 10%, color-mix(in srgb, #c026ff 14%, transparent), transparent 50%);
+    radial-gradient(ellipse at 20% 0%, color-mix(in srgb, #6d5ad4 14%, transparent), transparent 55%),
+    radial-gradient(ellipse at 90% 10%, color-mix(in srgb, #c25ba8 12%, transparent), transparent 50%);
   --glass-bg: color-mix(in srgb, #ffffff 72%, transparent);
   --glass-bg-strong: color-mix(in srgb, #ffffff 86%, transparent);
   --glass-border: color-mix(in srgb, #ffffff 55%, var(--color-border));
   --glass-highlight: color-mix(in srgb, #ffffff 70%, transparent);
   --glass-shadow: 0 10px 28px rgba(47, 91, 255, 0.1), inset 0 1px 0 color-mix(in srgb, #ffffff 75%, transparent);
-  --glass-blur: 16px;
-  --glass-saturate: 1.35;
+  --glass-blur: 14px;
+  --glass-saturate: 1.12;
 }
 
 /* Dark — cool black, luminous blue + neon pink */
 [data-theme="dark"] {
-  --color-bg: #0b0d14;
-  --color-bg-elevated: #12151f;
-  --color-bg-subtle: #171b28;
-  --color-bg-muted: #222738;
+  /* Comfort tuning: same hues as before, lower glare and lower saturation.
+     The canvas sits a little higher and the text a little lower in contrast,
+     so long sessions do not strain the eyes. */
+  --color-bg: #0d0f16;
+  --color-bg-elevated: #141821;
+  --color-bg-subtle: #1a1f2a;
+  --color-bg-muted: #242a38;
   --color-border: #2a3144;
   --color-border-strong: #3d4660;
-  --color-text: #f4f6fb;
-  --color-text-muted: #a7aec4;
-  --color-text-subtle: #757e98;
-  --color-accent: #4c82ff;
-  --color-accent-hover: #6b97ff;
-  --color-accent-muted: #15203d;
+  --color-text: #e4e8f2;
+  --color-text-muted: #9ca4ba;
+  --color-text-subtle: #717a93;
+  --color-accent: #5a88f5;
+  --color-accent-hover: #7aa1ff;
+  --color-accent-muted: #17233c;
   --color-accent-contrast: #ffffff;
-  --color-neon: #ff4fd8;
-  --color-neon-hover: #ff79e3;
-  --color-neon-muted: #3a1833;
-  --color-neon-contrast: #140814;
-  --color-selection: #1a2442;
-  --color-danger: #ff8b9a;
+  --color-neon: #e76cc4;
+  --color-neon-hover: #f189d4;
+  --color-neon-muted: #34182f;
+  --color-neon-contrast: #160a14;
+  --color-selection: #1b2440;
+  --color-danger: #f08c9b;
   --color-danger-muted: #3a2228;
-  --color-warning: #f0b45a;
+  --color-warning: #e0ac68;
   --color-warning-muted: #3a2d1a;
-  --color-success: #5dcea0;
+  --color-success: #5fc79e;
   --color-success-muted: #143028;
-  --color-info: #8eb4ff;
-  --color-info-muted: #15203d;
-  --color-focus: #4c82ff;
-  --color-sidebar: #090b12;
-  --color-statusbar: #070910;
+  --color-info: #86aefa;
+  --color-info-muted: #17233c;
+  --color-focus: #5a88f5;
+  --color-sidebar: #0b0d13;
+  --color-statusbar: #090b10;
   --color-diff-add-bg: #143028;
-  --color-diff-del-bg: #3a2228;
-  --color-diff-hunk: #ff4fd8;
+  --color-diff-del-bg: #38232a;
+  --color-diff-hunk: #e76cc4;
   --shadow-sm: none;
   --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.5);
   --shadow-focus:
     0 0 0 2px var(--color-bg), 0 0 0 3px var(--color-accent),
     0 0 12px color-mix(in srgb, var(--color-neon) 45%, transparent);
-  --gradient-brand: linear-gradient(135deg, #4c82ff 0%, #7c3aed 45%, #c026ff 100%);
+  --gradient-brand: linear-gradient(135deg, #4a78e8 0%, #7a6ad4 45%, #c96bb8 100%);
   --gradient-glow:
-    radial-gradient(ellipse at 15% 0%, color-mix(in srgb, #7c3aed 20%, transparent), transparent 55%),
-    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, #c026ff 16%, transparent), transparent 50%);
+    radial-gradient(ellipse at 15% 0%, color-mix(in srgb, #7a6ad4 16%, transparent), transparent 55%),
+    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, #c96bb8 12%, transparent), transparent 50%);
   --glass-bg: color-mix(in srgb, #12151f 62%, transparent);
   --glass-bg-strong: color-mix(in srgb, #12151f 78%, transparent);
   --glass-border: color-mix(in srgb, #ffffff 10%, var(--color-border));
   --glass-highlight: color-mix(in srgb, #ffffff 14%, transparent);
   --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.4), inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent);
-  --glass-blur: 18px;
-  --glass-saturate: 1.45;
+  --glass-blur: 14px;
+  --glass-saturate: 1.1;
 }

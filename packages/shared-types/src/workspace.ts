@@ -54,7 +54,8 @@ export type FavoriteRepository = z.infer<typeof FavoriteRepositorySchema>;
 
 export const CreateWorkspaceInputSchema = z.object({
   name: z.string().min(1).max(120),
-  rootPath: z.string().min(1),
+  /** Optional folder. A workspace only groups repositories. */
+  rootPath: z.string().min(1).optional(),
 });
 
 export type CreateWorkspaceInput = z.infer<typeof CreateWorkspaceInputSchema>;
