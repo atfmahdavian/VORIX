@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts.css";
 @import "@gitmanager/design-tokens/css";
 @source "../../../../packages/ui/src";
 
@@ -740,18 +741,98 @@ select {
   background: var(--color-border-strong);
 }
 
+/* Network operation lock (fetch / pull / push) */
+.gm-op-spinner {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in srgb, var(--color-accent) 26%, transparent);
+  border-top-color: var(--color-accent);
+  animation: gm-op-spin 0.9s linear infinite;
+}
+
+@keyframes gm-op-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.gm-op-bar {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.gm-op-bar > span {
+  position: absolute;
+  inset-block: 0;
+  width: 40%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--color-accent), var(--color-neon));
+  animation: gm-op-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes gm-op-sweep {
+  0% {
+    inset-inline-start: -40%;
+  }
+  100% {
+    inset-inline-start: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gm-op-spinner,
+  .gm-op-bar > span {
+    animation-duration: 3s;
+  }
+}
+
+/* Drag target: calm solid tint, no dashed neon so it never looks broken. */
 .gm-tree-drop {
-  outline: 1.5px dashed color-mix(in srgb, var(--color-neon) 65%, var(--color-accent));
-  outline-offset: 1px;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--color-accent) 12%, transparent),
-    color-mix(in srgb, var(--color-neon) 10%, transparent)
-  );
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-neon) 22%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 70%, transparent);
+  outline: none;
   transition:
     background 140ms var(--motion-ease),
-    outline-color 140ms var(--motion-ease);
+    box-shadow 140ms var(--motion-ease);
+}
+
+.gm-tree-drop--blocked {
+  background: color-mix(in srgb, var(--color-danger, #f87171) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-danger, #f87171) 60%, transparent);
+}
+
+.gm-library-drag-ghost {
+  position: fixed;
+  z-index: var(--z-toast);
+  display: flex;
+  max-width: 16rem;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 60%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+  padding: 0.3rem 0.55rem;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-accent);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+  user-select: none;
+}
+
+.gm-library-drag-ghost--blocked {
+  border-color: color-mix(in srgb, var(--color-danger, #f87171) 70%, transparent);
+  color: var(--color-danger, #f87171);
+}
+
+.gm-library-drag-ghost__arrow {
+  flex: none;
+  color: var(--color-text-subtle);
 }
 
 .gm-tree-folder {
@@ -1359,17 +1440,13 @@ html[dir="rtl"] .gm-import-folder-row--active {
 }
 
 .gm-theme-preview-system {
-  background: linear-gradient(135deg, #f3f4fb 42%, #0b0d14 42%),
-    linear-gradient(135deg, #2563eb 0%, #c026ff 100%);
+  background: linear-gradient(135deg, #f3f4fb 42%, #0b0d14 42%), var(--gradient-brand);
   background-blend-mode: normal;
 }
 
-.gm-theme-preview-light {
-  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 45%, #c026ff 100%);
-}
-
+.gm-theme-preview-light,
 .gm-theme-preview-dark {
-  background: linear-gradient(135deg, #4c82ff 0%, #7c3aed 40%, #c026ff 100%);
+  background: var(--gradient-brand);
 }
 
 .gm-theme-preview-shine {
@@ -1577,6 +1654,16 @@ html[dir="rtl"] .gm-import-folder-row--active {
   }
 }
 
+/* —— Dialog surface (portaled, so it must stay readable over dense UI) —— */
+.gm-dialog-panel {
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+  box-shadow:
+    0 24px 60px color-mix(in srgb, #05070c 55%, transparent),
+    0 0 0 1px color-mix(in srgb, #ffffff 5%, transparent);
+}
+
 /* —— Guided tour —— */
 .gm-tour {
   position: fixed;
@@ -1588,23 +1675,47 @@ html[dir="rtl"] .gm-import-folder-row--active {
 .gm-tour-scrim {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--color-bg) 55%, transparent);
-  backdrop-filter: blur(1.5px);
+  background: color-mix(in srgb, var(--color-bg) 42%, transparent);
   pointer-events: auto;
+}
+
+/* With a highlighted area the cutout is the only dim; no double veil, no blur. */
+.gm-tour-scrim--spot {
+  background: transparent;
+  backdrop-filter: none;
 }
 
 .gm-tour-spot {
   position: absolute;
-  border-radius: 0.75rem;
+  border-radius: 0.6rem;
   box-shadow:
-    0 0 0 9999px color-mix(in srgb, #0b0d14 62%, transparent),
-    0 0 0 1.5px color-mix(in srgb, var(--color-accent) 70%, transparent);
+    0 0 0 2px var(--color-accent),
+    0 0 0 6px color-mix(in srgb, var(--color-accent) 28%, transparent),
+    0 0 0 9999px rgba(4, 6, 10, 0.62);
   pointer-events: none;
   transition:
     top 180ms var(--motion-ease),
     left 180ms var(--motion-ease),
     width 180ms var(--motion-ease),
     height 180ms var(--motion-ease);
+}
+
+.gm-tour-label {
+  position: absolute;
+  z-index: 1;
+  max-width: min(18rem, 60vw);
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  padding: 0.1rem 0.5rem;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 
 .gm-tour-card {
@@ -1788,17 +1899,98 @@ html[dir="rtl"] .gm-import-folder-row--active {
   overflow: visible;
 }
 
+/* Idle personality: slow bob, calm blinking, a rare wink. Nothing moves fast. */
+.gm-spider-body {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gm-spider-bob 5.6s ease-in-out infinite;
+}
+
+.gm-spider-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.gm-spider-eye--l {
+  animation: gm-spider-blink 8.5s ease-in-out infinite;
+}
+
+.gm-spider-eye--r {
+  animation: gm-spider-wink 13s ease-in-out infinite;
+}
+
+.gm-spider-mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gm-spider-smile 6.8s ease-in-out infinite;
+}
+
+@keyframes gm-spider-bob {
+  0%,
+  100% {
+    transform: translateY(0.7px);
+  }
+  50% {
+    transform: translateY(-0.9px);
+  }
+}
+
+@keyframes gm-spider-blink {
+  0%,
+  86%,
+  100% {
+    transform: scaleY(1);
+  }
+  88% {
+    transform: scaleY(0.12);
+  }
+  90% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes gm-spider-wink {
+  0%,
+  76%,
+  100% {
+    transform: scaleY(1);
+  }
+  78% {
+    transform: scaleY(0.12);
+  }
+  80% {
+    transform: scaleY(1);
+  }
+  83% {
+    transform: scaleY(0.12);
+  }
+  85% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes gm-spider-smile {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.08, 0.88);
+  }
+}
+
 .gm-spider--crawl {
-  animation: gm-spider-crawl 42s var(--motion-ease) infinite;
+  animation: gm-spider-crawl 68s var(--motion-ease) infinite;
+  opacity: 0.9;
 }
 
 .gm-spider--orbit {
-  animation: gm-spider-orbit 36s linear infinite;
+  animation: gm-spider-orbit 52s linear infinite;
   opacity: 0.92;
 }
 
 .gm-spider--corner {
-  animation: gm-spider-corner 28s var(--motion-ease) infinite;
+  animation: gm-spider-corner 44s var(--motion-ease) infinite;
   opacity: 0.85;
 }
 
@@ -1851,114 +2043,111 @@ html[dir="rtl"] .gm-import-folder-row--active {
 .gm-spider-leg--r2,
 .gm-spider-leg--l3,
 .gm-spider-leg--r4 {
-  animation: gm-spider-leg-a 0.55s ease-in-out infinite alternate;
+  animation: gm-spider-leg-a 3.4s ease-in-out infinite alternate;
 }
 
 .gm-spider-leg--r1,
 .gm-spider-leg--l2,
 .gm-spider-leg--r3,
 .gm-spider-leg--l4 {
-  animation: gm-spider-leg-b 0.55s ease-in-out infinite alternate;
+  animation: gm-spider-leg-b 3.9s ease-in-out infinite alternate;
 }
 
 @keyframes gm-spider-leg-a {
   from {
-    transform: rotate(-7deg);
+    transform: rotate(-3.5deg);
   }
   to {
-    transform: rotate(8deg);
+    transform: rotate(4deg);
   }
 }
 
 @keyframes gm-spider-leg-b {
   from {
-    transform: rotate(7deg);
+    transform: rotate(3.5deg);
   }
   to {
-    transform: rotate(-8deg);
+    transform: rotate(-4deg);
   }
 }
 
+/* Long pauses between small strolls: it is present, never busy. */
 @keyframes gm-spider-crawl {
-  0% {
-    transform: translate(6vw, 18vh) rotate(-12deg) scaleX(1);
-  }
-  12% {
-    transform: translate(38vw, 12vh) rotate(6deg) scaleX(1);
+  0%,
+  14% {
+    transform: translate(8vw, 18vh) rotate(-8deg) scaleX(1);
   }
   24% {
-    transform: translate(72vw, 22vh) rotate(18deg) scaleX(1);
+    transform: translate(34vw, 21vh) rotate(4deg) scaleX(1);
   }
-  28% {
-    transform: translate(78vw, 34vh) rotate(95deg) scaleX(1);
+  36%,
+  52% {
+    transform: translate(70vw, 26vh) rotate(9deg) scaleX(-1);
   }
-  40% {
-    transform: translate(68vw, 58vh) rotate(160deg) scaleX(1);
+  62% {
+    transform: translate(72vw, 54vh) rotate(68deg) scaleX(-1);
   }
-  48% {
-    transform: translate(42vw, 70vh) rotate(190deg) scaleX(-1);
+  74%,
+  86% {
+    transform: translate(42vw, 68vh) rotate(174deg) scaleX(-1);
   }
-  60% {
-    transform: translate(14vw, 62vh) rotate(210deg) scaleX(-1);
-  }
-  68% {
-    transform: translate(8vw, 44vh) rotate(280deg) scaleX(-1);
-  }
-  80% {
-    transform: translate(22vw, 28vh) rotate(340deg) scaleX(1);
-  }
-  90% {
-    transform: translate(48vw, 16vh) rotate(8deg) scaleX(1);
+  95% {
+    transform: translate(12vw, 48vh) rotate(238deg) scaleX(1);
   }
   100% {
-    transform: translate(6vw, 18vh) rotate(-12deg) scaleX(1);
+    transform: translate(8vw, 18vh) rotate(-8deg) scaleX(1);
   }
 }
 
 @keyframes gm-spider-orbit {
-  0% {
-    transform: translate(58vw, 8vh) rotate(0deg);
+  0%,
+  16% {
+    transform: translate(60vw, 10vh) rotate(0deg) scaleX(1);
   }
-  25% {
-    transform: translate(86vw, 36vh) rotate(90deg);
+  38% {
+    transform: translate(82vw, 34vh) rotate(90deg) scaleX(1);
   }
-  50% {
-    transform: translate(62vw, 72vh) rotate(180deg);
+  58%,
+  70% {
+    transform: translate(60vw, 64vh) rotate(180deg) scaleX(-1);
   }
-  75% {
-    transform: translate(28vw, 48vh) rotate(270deg);
+  88% {
+    transform: translate(30vw, 42vh) rotate(270deg) scaleX(-1);
   }
   100% {
-    transform: translate(58vw, 8vh) rotate(360deg);
+    transform: translate(60vw, 10vh) rotate(360deg) scaleX(1);
   }
 }
 
 @keyframes gm-spider-corner {
   0%,
-  8% {
-    transform: translate(88vw, 78vh) rotate(-20deg) scale(0.95);
-    opacity: 0.35;
+  20% {
+    transform: translate(88vw, 78vh) rotate(-18deg) scale(0.95);
+    opacity: 0.34;
   }
-  18% {
-    transform: translate(74vw, 64vh) rotate(10deg) scale(1);
-    opacity: 0.9;
+  32% {
+    transform: translate(76vw, 66vh) rotate(6deg) scale(1);
+    opacity: 0.82;
   }
-  35% {
-    transform: translate(52vw, 82vh) rotate(-5deg);
-    opacity: 0.85;
+  52%,
+  68% {
+    transform: translate(58vw, 76vh) rotate(-4deg) scale(1);
+    opacity: 0.8;
   }
-  55% {
-    transform: translate(18vw, 76vh) rotate(15deg);
-    opacity: 0.9;
+  84% {
+    transform: translate(88vw, 78vh) rotate(-16deg) scale(1);
+    opacity: 0.55;
   }
-  72% {
-    transform: translate(10vw, 52vh) rotate(-25deg);
-    opacity: 0.7;
-  }
-  88%,
   100% {
-    transform: translate(88vw, 78vh) rotate(-20deg) scale(0.95);
-    opacity: 0.35;
+    transform: translate(88vw, 78vh) rotate(-18deg) scale(0.95);
+    opacity: 0.34;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gm-spider,
+  .gm-spider * {
+    animation: none !important;
   }
 }
 

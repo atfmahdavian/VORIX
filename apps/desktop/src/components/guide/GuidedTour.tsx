@@ -285,17 +285,33 @@ export function GuidedTour() {
 
   return (
     <div className="gm-tour" role="dialog" aria-modal="true" aria-labelledby="gm-tour-title">
-      <div className="gm-tour-scrim" onClick={endTour} aria-hidden />
+      <div
+        className={cn("gm-tour-scrim", spot && "gm-tour-scrim--spot")}
+        onClick={endTour}
+        aria-hidden
+      />
       {spot ? (
-        <div
-          className="gm-tour-spot"
-          style={{
-            top: spot.top,
-            left: spot.left,
-            width: spot.width,
-            height: spot.height,
-          }}
-        />
+        <>
+          <div
+            className="gm-tour-spot"
+            style={{
+              top: spot.top,
+              left: spot.left,
+              width: spot.width,
+              height: spot.height,
+            }}
+          />
+          <p
+            className="gm-tour-label"
+            style={{
+              top: Math.max(6, spot.top - 22),
+              left: Math.max(6, spot.left),
+              transform: spot.top < 28 ? "translateY(26px)" : undefined,
+            }}
+          >
+            {t(step.titleKey, { name: branding.displayName })}
+          </p>
+        </>
       ) : null}
 
       <div className="gm-tour-card max-h-[min(78vh,36rem)] overflow-auto" style={cardStyle}>
