@@ -8,6 +8,7 @@ import type {
   CloneRepositoryInput,
   CommitHistoryPage,
   CommitInput,
+  CommitSummary,
   CreateWorkspaceInput,
   WorkspaceContributorActivity,
   DiffQuery,
@@ -18,12 +19,27 @@ import type {
   GitIdentity,
   GitInstallation,
   GitRemote,
+  GitTag,
+  FilePreview,
+  GithubAuthStatus,
+  GithubIssue,
+  GithubPullRequest,
+  GitHook,
+  GitWorktree,
+  CleanupBranch,
+  BlameSummary,
+  CiCheck,
+  CreatedPullRequest,
+  LfsStatus,
+  SubmoduleInfo,
   HistoryQuery,
   RecentRepository,
   RegisterRepositoryInput,
   Repository,
   RepositoryGroup,
   RepositoryStatus,
+  StashEntry,
+  UndoCommitResult,
   UpdateSettingsInput,
   Workspace,
 } from "@gitmanager/shared-types";
@@ -60,12 +76,24 @@ export const COMMANDS = {
   unstageAllRepositoryPaths: "unstage_all_repository_paths",
   discardRepositoryPaths: "discard_repository_paths",
   discardAllUnstagedChanges: "discard_all_unstaged_changes",
+  applyRepositoryPatch: "apply_repository_patch",
   commitRepository: "commit_repository",
+  undoLastCommitRepository: "undo_last_commit_repository",
+  undoUnpushedCommitsRepository: "undo_unpushed_commits_repository",
+  revertRepositoryCommit: "revert_repository_commit",
+  resetRepositoryToCommit: "reset_repository_to_commit",
+  squashUnpushedCommitsRepository: "squash_unpushed_commits_repository",
   listRepositoryBranches: "list_repository_branches",
   createRepositoryBranch: "create_repository_branch",
   checkoutRepositoryBranch: "checkout_repository_branch",
   renameRepositoryBranch: "rename_repository_branch",
   deleteRepositoryBranch: "delete_repository_branch",
+  mergeRepositoryBranch: "merge_repository_branch",
+  rebaseRepositoryBranch: "rebase_repository_branch",
+  listRepositoryCleanupBranches: "list_repository_cleanup_branches",
+  listRepositoryWorktrees: "list_repository_worktrees",
+  addRepositoryWorktree: "add_repository_worktree",
+  removeRepositoryWorktree: "remove_repository_worktree",
   listRepositoryRemotes: "list_repository_remotes",
   addRepositoryRemote: "add_repository_remote",
   setRepositoryRemoteUrl: "set_repository_remote_url",
@@ -73,9 +101,15 @@ export const COMMANDS = {
   fetchRepository: "fetch_repository",
   pullRepository: "pull_repository",
   pushRepository: "push_repository",
+  listRepositoryStashes: "list_repository_stashes",
   stashPushRepository: "stash_push_repository",
   stashPopRepository: "stash_pop_repository",
+  stashApplyRepository: "stash_apply_repository",
+  stashDropRepository: "stash_drop_repository",
   listRepositoryCommits: "list_repository_commits",
+  listUnpushedRepositoryCommits: "list_unpushed_repository_commits",
+  listRepositoryCommitsSince: "list_repository_commits_since",
+  getRepositoryBlameSummary: "get_repository_blame_summary",
   listCommitFiles: "list_commit_files",
   listWorkspaceContributorActivity: "list_workspace_contributor_activity",
   diffRepositoryPath: "diff_repository_path",
@@ -83,6 +117,30 @@ export const COMMANDS = {
   cloneRepository: "clone_repository",
   getRepositoryIdentity: "get_repository_identity",
   setRepositoryIdentity: "set_repository_identity",
+  resolveConflictPaths: "resolve_conflict_paths",
+  cherryPickRepositoryCommit: "cherry_pick_repository_commit",
+  listRepositoryTags: "list_repository_tags",
+  createRepositoryTag: "create_repository_tag",
+  deleteRepositoryTag: "delete_repository_tag",
+  pushRepositoryTag: "push_repository_tag",
+  getRepositoryGitignore: "get_repository_gitignore",
+  setRepositoryGitignore: "set_repository_gitignore",
+  openRepositoryInSystem: "open_repository_in_system",
+  readRepositoryFilePreview: "read_repository_file_preview",
+  listRepositorySubmodules: "list_repository_submodules",
+  getRepositoryLfsStatus: "get_repository_lfs_status",
+  listRepositoryPullRequests: "list_repository_pull_requests",
+  getGithubAuthStatus: "get_github_auth_status",
+  createRepositoryPullRequest: "create_repository_pull_request",
+  checkoutRepositoryPullRequest: "checkout_repository_pull_request",
+  listRepositoryCiChecks: "list_repository_ci_checks",
+  forkRepositoryOnGithub: "fork_repository_on_github",
+  listRepositoryIssues: "list_repository_issues",
+  createRepositoryIssue: "create_repository_issue",
+  rerunRepositoryCiChecks: "rerun_repository_ci_checks",
+  listRepositoryHooks: "list_repository_hooks",
+  pullRepositoryLfs: "pull_repository_lfs",
+  fetchRepositoryLfs: "fetch_repository_lfs",
 } as const;
 
 export type CommandName = (typeof COMMANDS)[keyof typeof COMMANDS];
@@ -191,6 +249,16 @@ export interface CommandMap {
     args: { repositoryId: string; operationId?: string };
     result: void;
   };
+  apply_repository_patch: {
+    args: {
+      repositoryId: string;
+      patch: string;
+      cached?: boolean | null;
+      reverse?: boolean | null;
+      operationId?: string;
+    };
+    result: void;
+  };
   commit_repository: {
     args: {
       repositoryId: string;
@@ -199,6 +267,36 @@ export interface CommandMap {
       operationId?: string;
     };
     result: string;
+  };
+  undo_last_commit_repository: {
+    args: { repositoryId: string; operationId?: string };
+    result: UndoCommitResult;
+  };
+  undo_unpushed_commits_repository: {
+    args: { repositoryId: string; count: number; operationId?: string };
+    result: UndoCommitResult;
+  };
+  revert_repository_commit: {
+    args: { repositoryId: string; commitHash: string; operationId?: string };
+    result: void;
+  };
+  reset_repository_to_commit: {
+    args: {
+      repositoryId: string;
+      target: string;
+      mode: "soft" | "mixed" | "hard";
+      operationId?: string;
+    };
+    result: void;
+  };
+  squash_unpushed_commits_repository: {
+    args: {
+      repositoryId: string;
+      count: number;
+      message: string;
+      operationId?: string;
+    };
+    result: { commitSha: string };
   };
   list_repository_branches: {
     args: { repositoryId: string };
@@ -231,6 +329,50 @@ export interface CommandMap {
       repositoryId: string;
       name: string;
       force?: boolean;
+      operationId?: string;
+    };
+    result: void;
+  };
+  merge_repository_branch: {
+    args: {
+      repositoryId: string;
+      source: string;
+      ffOnly?: boolean;
+      operationId?: string;
+    };
+    result: void;
+  };
+  rebase_repository_branch: {
+    args: {
+      repositoryId: string;
+      onto?: string | null;
+      operationId?: string;
+    };
+    result: void;
+  };
+  list_repository_cleanup_branches: {
+    args: { repositoryId: string };
+    result: CleanupBranch[];
+  };
+  list_repository_worktrees: {
+    args: { repositoryId: string };
+    result: GitWorktree[];
+  };
+  add_repository_worktree: {
+    args: {
+      repositoryId: string;
+      path: string;
+      branch?: string | null;
+      createBranch?: boolean | null;
+      operationId?: string;
+    };
+    result: void;
+  };
+  remove_repository_worktree: {
+    args: {
+      repositoryId: string;
+      path: string;
+      force?: boolean | null;
       operationId?: string;
     };
     result: void;
@@ -274,6 +416,7 @@ export interface CommandMap {
       repositoryId: string;
       remote?: string | null;
       branch?: string | null;
+      strategy?: "ff-only" | "merge" | "rebase" | null;
       operationId?: string;
     };
     result: void;
@@ -284,25 +427,63 @@ export interface CommandMap {
       remote: string;
       branch: string;
       setUpstream?: boolean;
+      forceWithLease?: boolean;
       operationId?: string;
     };
     result: void;
+  };
+  list_repository_stashes: {
+    args: { repositoryId: string };
+    result: StashEntry[];
   };
   stash_push_repository: {
     args: {
       repositoryId: string;
       message?: string | null;
+      includeUntracked?: boolean;
       operationId?: string;
     };
     result: void;
   };
   stash_pop_repository: {
-    args: { repositoryId: string; operationId?: string };
+    args: {
+      repositoryId: string;
+      stashRef?: string | null;
+      operationId?: string;
+    };
+    result: void;
+  };
+  stash_apply_repository: {
+    args: {
+      repositoryId: string;
+      stashRef?: string | null;
+      operationId?: string;
+    };
+    result: void;
+  };
+  stash_drop_repository: {
+    args: {
+      repositoryId: string;
+      stashRef: string;
+      operationId?: string;
+    };
     result: void;
   };
   list_repository_commits: {
     args: HistoryQuery & { repositoryId: string };
     result: CommitHistoryPage;
+  };
+  list_unpushed_repository_commits: {
+    args: { repositoryId: string; limit?: number };
+    result: CommitSummary[];
+  };
+  list_repository_commits_since: {
+    args: { repositoryId: string; since: string; limit?: number };
+    result: CommitSummary[];
+  };
+  get_repository_blame_summary: {
+    args: { repositoryId: string; path: string };
+    result: BlameSummary;
   };
   list_commit_files: {
     args: { repositoryId: string; commitHash: string };
@@ -340,6 +521,135 @@ export interface CommandMap {
       input: { name?: string | null; email?: string | null; global: boolean };
     };
     result: GitIdentity;
+  };
+  resolve_conflict_paths: {
+    args: {
+      repositoryId: string;
+      paths: string[];
+      strategy: "ours" | "theirs";
+      operationId?: string;
+    };
+    result: void;
+  };
+  cherry_pick_repository_commit: {
+    args: {
+      repositoryId: string;
+      commitHash: string;
+      operationId?: string;
+    };
+    result: void;
+  };
+  list_repository_tags: {
+    args: { repositoryId: string };
+    result: GitTag[];
+  };
+  create_repository_tag: {
+    args: {
+      repositoryId: string;
+      name: string;
+      message?: string | null;
+      target?: string | null;
+      operationId?: string;
+    };
+    result: void;
+  };
+  delete_repository_tag: {
+    args: { repositoryId: string; name: string; operationId?: string };
+    result: void;
+  };
+  push_repository_tag: {
+    args: {
+      repositoryId: string;
+      remote: string;
+      name: string;
+      operationId?: string;
+    };
+    result: void;
+  };
+  get_repository_gitignore: {
+    args: { repositoryId: string };
+    result: string;
+  };
+  set_repository_gitignore: {
+    args: { repositoryId: string; contents: string };
+    result: void;
+  };
+  open_repository_in_system: {
+    args: {
+      repositoryId: string;
+      action: "reveal" | "terminal" | "editor";
+    };
+    result: void;
+  };
+  read_repository_file_preview: {
+    args: { repositoryId: string; path: string };
+    result: FilePreview;
+  };
+  list_repository_submodules: {
+    args: { repositoryId: string };
+    result: SubmoduleInfo[];
+  };
+  get_repository_lfs_status: {
+    args: { repositoryId: string };
+    result: LfsStatus;
+  };
+  list_repository_pull_requests: {
+    args: { repositoryId: string };
+    result: GithubPullRequest[];
+  };
+  get_github_auth_status: {
+    args: void;
+    result: GithubAuthStatus;
+  };
+  create_repository_pull_request: {
+    args: {
+      repositoryId: string;
+      title: string;
+      body?: string | null;
+      base?: string | null;
+      draft?: boolean | null;
+    };
+    result: CreatedPullRequest;
+  };
+  checkout_repository_pull_request: {
+    args: { repositoryId: string; number: number };
+    result: void;
+  };
+  list_repository_ci_checks: {
+    args: { repositoryId: string; prNumber?: number | null };
+    result: CiCheck[];
+  };
+  fork_repository_on_github: {
+    args: { repositoryId: string };
+    result: string;
+  };
+  list_repository_issues: {
+    args: { repositoryId: string; issueState?: string | null };
+    result: GithubIssue[];
+  };
+  create_repository_issue: {
+    args: {
+      repositoryId: string;
+      title: string;
+      body?: string | null;
+    };
+    result: GithubIssue;
+  };
+  rerun_repository_ci_checks: {
+    args: { repositoryId: string; prNumber?: number | null };
+    result: void;
+  };
+  list_repository_hooks: {
+    args: { repositoryId: string };
+    result: GitHook[];
+  };
+  pull_repository_lfs: {
+    args: { repositoryId: string; operationId?: string };
+    result: void;
+  };
+  fetch_repository_lfs: {
+    args: { repositoryId: string; operationId?: string };
+    result: void;
   };
 }
 

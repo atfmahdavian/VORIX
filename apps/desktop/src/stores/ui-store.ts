@@ -8,7 +8,13 @@ export type AppView =
   | "search"
   | "notifications";
 
-export type RepositoryMode = "changes" | "history" | "branches" | "remotes";
+export type RepositoryMode =
+  | "changes"
+  | "history"
+  | "branches"
+  | "remotes"
+  | "tags"
+  | "github";
 
 export type AddRepositoryAction = "register" | "clone" | "init" | "discover";
 

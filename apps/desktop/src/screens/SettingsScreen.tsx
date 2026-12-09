@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Input, LoadingState, cn } from "@gitmanager/ui";
-import type { AppLocale, ThemePreference } from "@gitmanager/shared-types";
+import type { AppLocale, PullStrategy, ThemePreference } from "@gitmanager/shared-types";
 import { branding } from "@gitmanager/design-tokens";
 import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
 import { VorixMotionArt } from "@/components/art/VorixMotionArt";
@@ -37,6 +37,8 @@ export function SettingsScreen() {
   const [theme, setTheme] = useState<ThemePreference>("system");
   const [locale, setLocale] = useState<AppLocale>("en");
   const [gitPath, setGitPath] = useState("");
+  const [pullStrategy, setPullStrategy] = useState<PullStrategy>("ff-only");
+  const [externalEditor, setExternalEditor] = useState("");
   const [identityName, setIdentityName] = useState("");
   const [identityEmail, setIdentityEmail] = useState("");
   const [identityGlobal, setIdentityGlobal] = useState(false);
@@ -50,6 +52,8 @@ export function SettingsScreen() {
     setTheme(settingsQuery.data.theme);
     setLocale(settingsQuery.data.locale ?? "en");
     setGitPath(settingsQuery.data.gitExecutablePath ?? "");
+    setPullStrategy(settingsQuery.data.pullStrategy ?? "ff-only");
+    setExternalEditor(settingsQuery.data.externalEditorPath ?? "");
   }, [settingsQuery.data]);
 
   useEffect(() => {
@@ -83,6 +87,8 @@ export function SettingsScreen() {
       await updateSettings.mutateAsync({
         theme,
         gitExecutablePath: gitPath.trim() ? gitPath.trim() : null,
+        pullStrategy,
+        externalEditorPath: externalEditor.trim() ? externalEditor.trim() : null,
       });
       await gitQuery.refetch();
       await diagnosticsQuery.refetch();
@@ -294,6 +300,24 @@ export function SettingsScreen() {
           >
             {t("settings.guide.start")}
           </Button>
+          <div className="mt-5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+              {t("settings.guide.handbookTitle")}
+            </p>
+            <ul className="mt-2 space-y-2">
+              {(
+                t("settings.guide.handbook", { returnObjects: true }) as string[]
+              ).map((item) => (
+                <li
+                  key={item.slice(0, 32)}
+                  className="flex gap-2 text-[12px] leading-relaxed text-[var(--color-text-muted)]"
+                >
+                  <span className="mt-1.5 size-1 shrink-0 rounded-full bg-[var(--color-accent)]" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </SettingsSection>
 
         <SettingsSection
@@ -341,6 +365,26 @@ export function SettingsScreen() {
             value={gitPath}
             onChange={(event) => setGitPath(event.target.value)}
             hint={t("settings.git.pathHint")}
+          />
+          <label className="mt-4 block text-[11px] font-medium text-[var(--color-text-muted)]">
+            Pull strategy
+            <select
+              className="mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-2 text-sm text-[var(--color-text)]"
+              value={pullStrategy}
+              onChange={(event) => setPullStrategy(event.target.value as PullStrategy)}
+            >
+              <option value="ff-only">Fast-forward only (safest)</option>
+              <option value="merge">Merge commit when diverged</option>
+              <option value="rebase">Rebase onto upstream</option>
+            </select>
+          </label>
+          <Input
+            className="mt-3"
+            label="External editor command"
+            placeholder="code / cursor / subl / absolute path"
+            value={externalEditor}
+            onChange={(event) => setExternalEditor(event.target.value)}
+            hint="Used by Open → Editor. Leave empty to auto-detect."
           />
           <div className="mt-3">
             <Button size="sm" loading={gitSaveBusy} onClick={() => void saveGitPath()}>

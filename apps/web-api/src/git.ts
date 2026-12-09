@@ -196,6 +196,45 @@ export async function listCommits(
   return { commits, nextCursor };
 }
 
+export async function listUnpushedCommits(path: string, limit = 100) {
+  const capped = Math.min(Math.max(limit, 1), 200);
+  try {
+    await runGit(path, ["rev-parse", "--verify", "--quiet", "@{upstream}"]);
+  } catch {
+    return [];
+  }
+  try {
+    const { stdout } = await runGit(path, [
+      "log",
+      "@{upstream}..HEAD",
+      `--max-count=${capped}`,
+      "--format=%x1e%H%x00%h%x00%s%x00%b%x00%an%x00%ae%x00%aI%x00%P",
+    ]);
+    return stdout
+      .split("\u{1e}")
+      .map((line) => line.replace(/^[\r\n]+|[\r\n]+$/g, ""))
+      .filter(Boolean)
+      .map((line) => {
+        const [hash, shortHash, subject, body, authorName, authorEmail, authoredAt, parents] =
+          line.split("\0");
+        return {
+          hash: hash!,
+          shortHash: shortHash!,
+          subject: subject || "(no subject)",
+          body: body || null,
+          authorName: authorName || "Unknown",
+          authorEmail: authorEmail || "",
+          authoredAt: authoredAt || new Date().toISOString(),
+          parents: parents ? parents.split(" ").filter(Boolean) : [],
+          refs: [] as string[],
+        };
+      })
+      .filter((row) => Boolean(row.hash) && /^[0-9a-f]{7,}$/i.test(row.hash));
+  } catch {
+    return [];
+  }
+}
+
 export type ContributorActivity = {
   name: string;
   email: string;

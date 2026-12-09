@@ -97,6 +97,7 @@ mod tests {
             "origin",
             "feature/test",
             true,
+            false,
             None,
             None,
         )
@@ -245,6 +246,7 @@ mod tests {
             &clone_path,
             Some("origin"),
             Some("main"),
+            None,
             None,
             None,
         )

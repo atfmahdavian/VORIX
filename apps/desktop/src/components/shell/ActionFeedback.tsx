@@ -7,7 +7,9 @@ export function ActionFeedback() {
 
   useEffect(() => {
     if (!current) return;
-    const ms = current.tone === "error" ? 8_000 : 4_000;
+    // Keep action toasts visible longer so Push / Retry is usable.
+    const ms =
+      current.tone === "error" ? 8_000 : current.action ? 10_000 : 4_000;
     const timer = window.setTimeout(() => clear(), ms);
     return () => window.clearTimeout(timer);
   }, [current, clear]);
@@ -23,7 +25,7 @@ export function ActionFeedback() {
 
   return (
     <div
-      className="pointer-events-none absolute bottom-3 end-3 z-[var(--z-toast)] max-w-xs"
+      className="pointer-events-none absolute bottom-3 end-3 z-[var(--z-toast)] max-w-sm"
       role="status"
       aria-live="polite"
     >
@@ -38,17 +40,17 @@ export function ActionFeedback() {
             ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {current.retry ? (
+            {current.action ? (
               <button
                 type="button"
-                className="text-[11px] font-medium underline-offset-2 hover:underline"
+                className="rounded-[var(--radius-sm)] bg-[var(--color-bg)]/50 px-2 py-0.5 text-[11px] font-semibold underline-offset-2 hover:underline"
                 onClick={() => {
-                  const retry = current.retry;
+                  const action = current.action;
                   clear();
-                  retry?.();
+                  action?.();
                 }}
               >
-                Retry
+                {current.actionLabel ?? "Retry"}
               </button>
             ) : null}
             <button

@@ -12,6 +12,9 @@ pub struct ApplicationSettings {
     pub default_workspace_id: Option<String>,
     pub onboarding_completed: bool,
     pub sidebar_collapsed: bool,
+    /// ff-only | merge | rebase
+    pub pull_strategy: String,
+    pub external_editor_path: Option<String>,
 }
 
 impl Default for ApplicationSettings {
@@ -23,6 +26,8 @@ impl Default for ApplicationSettings {
             default_workspace_id: None,
             onboarding_completed: false,
             sidebar_collapsed: false,
+            pull_strategy: "ff-only".into(),
+            external_editor_path: None,
         }
     }
 }
@@ -36,6 +41,8 @@ pub struct UpdateSettingsInput {
     pub default_workspace_id: Option<Option<String>>,
     pub onboarding_completed: Option<bool>,
     pub sidebar_collapsed: Option<bool>,
+    pub pull_strategy: Option<String>,
+    pub external_editor_path: Option<Option<String>>,
 }
 
 pub struct SettingsService;
@@ -65,6 +72,11 @@ impl SettingsService {
                 }
                 "sidebar_collapsed" => {
                     settings.sidebar_collapsed = value == "true";
+                }
+                "pull_strategy" => settings.pull_strategy = value,
+                "external_editor_path" => {
+                    settings.external_editor_path =
+                        if value.is_empty() { None } else { Some(value) };
                 }
                 _ => {}
             }
@@ -110,6 +122,19 @@ impl SettingsService {
         if let Some(value) = patch.sidebar_collapsed {
             settings.sidebar_collapsed = value;
         }
+        if let Some(strategy) = patch.pull_strategy {
+            match strategy.as_str() {
+                "ff-only" | "merge" | "rebase" => settings.pull_strategy = strategy,
+                _ => {
+                    return Err(crate::error::AppError::Validation {
+                        details: "pullStrategy must be ff-only, merge, or rebase".into(),
+                    });
+                }
+            }
+        }
+        if let Some(path) = patch.external_editor_path {
+            settings.external_editor_path = path.filter(|v| !v.trim().is_empty());
+        }
 
         Self::persist(pool, &settings).await?;
         Ok(settings)
@@ -132,6 +157,11 @@ impl SettingsService {
                 settings.onboarding_completed.to_string(),
             ),
             ("sidebar_collapsed", settings.sidebar_collapsed.to_string()),
+            ("pull_strategy", settings.pull_strategy.clone()),
+            (
+                "external_editor_path",
+                settings.external_editor_path.clone().unwrap_or_default(),
+            ),
         ];
 
         for (key, value) in pairs {

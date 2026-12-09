@@ -6,7 +6,10 @@ import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
 import { VorixMotionArt } from "@/components/art/VorixMotionArt";
 import { ContributorActivityPanel } from "@/components/dashboard/ContributorActivity";
 import { LibraryVisuals } from "@/components/dashboard/LibraryVisuals";
+import { WorkspacePulse } from "@/components/dashboard/WorkspacePulse";
+import { WorkspaceTimeline } from "@/components/dashboard/WorkspaceTimeline";
 import { ResizableColumns } from "@/components/shell/ResizableColumns";
+import { formatDualCalendarDate } from "@/lib/commit-date";
 import {
   queryKeys,
   useFavoriteRepositoriesQuery,
@@ -154,6 +157,7 @@ export function DashboardScreen() {
 
   const remoteCount = repos.filter((repo) => Boolean(repo.remoteUrl)).length;
   const folderedCount = repos.filter((repo) => repo.groupId != null).length;
+  const today = formatDualCalendarDate(new Date().toISOString());
 
   return (
     <div className="relative flex h-full flex-col overflow-auto forge-scroll">
@@ -243,11 +247,35 @@ export function DashboardScreen() {
               />
             </section>
 
+            <section className="flex flex-wrap items-end justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-4 py-3 shadow-[var(--shadow-sm)]">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+                  Today · امروز
+                </p>
+                <p className="mt-1 text-sm text-[var(--color-text)]">{today.gregorian}</p>
+              </div>
+              <p dir="rtl" className="text-sm font-medium text-[var(--color-accent)]">
+                {today.jalali}
+              </p>
+            </section>
+
+            <WorkspacePulse
+              repositories={repos}
+              onOpenRepository={(id) => openRepository(id)}
+            />
+
             <LibraryVisuals
               repositories={repos}
               groups={groups}
               recent={recentEntries}
               favoriteCount={favorites.length}
+            />
+
+            <WorkspaceTimeline
+              repositories={repos}
+              onOpenCommit={(repositoryId) => {
+                openRepository(repositoryId, "history");
+              }}
             />
 
             <ContributorActivityPanel

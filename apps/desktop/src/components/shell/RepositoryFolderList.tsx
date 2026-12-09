@@ -450,20 +450,13 @@ export function RepositoryFolderList({
     );
   };
 
-  const runBulk = async (
+  const runForTargets = async (
     action: BulkRemoteAction,
-    scope: "selected" | "all" | string,
-    options?: { stashAndPull?: boolean },
+    targets: { id: string; name: string }[],
+    options?: { stashAndPull?: boolean; emptyMessage?: string; stashScope?: string },
   ) => {
-    const targets = targetsForBulk(scope).map((repo) => ({
-      id: repo.id,
-      name: repo.name,
-    }));
     if (targets.length === 0) {
-      showFeedback(
-        "info",
-        scope === "selected" ? "No repositories selected" : "No repositories to run",
-      );
+      showFeedback("info", options?.emptyMessage ?? "No repositories to run");
       return;
     }
     if (bulkBusy || busy) return;
@@ -490,7 +483,10 @@ export function RepositoryFolderList({
       );
       const needsStash = results.filter((result) => result.needsStash);
       if (action === "pull" && !options?.stashAndPull && needsStash.length > 0) {
-        setStashPrompt({ results: needsStash, scope });
+        setStashPrompt({
+          results: needsStash,
+          scope: options?.stashScope ?? targets.map((t) => t.id).join(","),
+        });
       }
       const summary = summarizeBulkResults(action, results);
       showFeedback(summary.tone, summary.title, summary.detail);
@@ -498,6 +494,31 @@ export function RepositoryFolderList({
     } finally {
       setBulkBusy(false);
     }
+  };
+
+  const runBulk = async (
+    action: BulkRemoteAction,
+    scope: "selected" | "all" | string,
+    options?: { stashAndPull?: boolean },
+  ) => {
+    const targets = targetsForBulk(scope).map((repo) => ({
+      id: repo.id,
+      name: repo.name,
+    }));
+    await runForTargets(action, targets, {
+      ...options,
+      emptyMessage:
+        scope === "selected" ? "No repositories selected" : "No repositories to run",
+      stashScope: scope,
+    });
+  };
+
+  const runRepoRemote = (action: BulkRemoteAction, repo: Repository) => {
+    void runForTargets(
+      action,
+      [{ id: repo.id, name: repo.name }],
+      { stashScope: `repo:${repo.id}` },
+    );
   };
 
   const childCount = (groupId: string) =>
@@ -526,10 +547,37 @@ export function RepositoryFolderList({
           onOpen(repo.id);
         }}
         onMove={() => openMoveDialog([repo.id])}
+        onFetch={() => runRepoRemote("fetch", repo)}
+        onPull={() => runRepoRemote("pull", repo)}
+        onPush={() => runRepoRemote("push", repo)}
+        onOpenInSystem={(action) =>
+          void (async () => {
+            try {
+              await nativeApi.openRepositoryInSystem(repo.id, action);
+              showFeedback(
+                "success",
+                action === "reveal"
+                  ? "Opened in Finder"
+                  : action === "terminal"
+                    ? "Opened in Terminal"
+                    : "Opened in editor",
+              );
+            } catch (err) {
+              const details =
+                err instanceof InvokeError
+                  ? (err.appError.details ?? err.message)
+                  : err instanceof Error
+                    ? err.message
+                    : "Open failed.";
+              showFeedback("error", "Could not open", details);
+            }
+          })()
+        }
         onUnregister={() => onUnregister([repo.id])}
         onPointerDragStart={(event) =>
           beginPointerDrag(event, {
-            kind: "repository",            id: repo.id,
+            kind: "repository",
+            id: repo.id,
             label: repo.name,
           })
         }
@@ -1152,6 +1200,10 @@ const RepoRow = memo(function RepoRow({
   onToggleSelect,
   onOpen,
   onMove,
+  onFetch,
+  onPull,
+  onPush,
+  onOpenInSystem,
   onUnregister,
   onPointerDragStart,
 }: {
@@ -1163,6 +1215,10 @@ const RepoRow = memo(function RepoRow({
   onToggleSelect: () => void;
   onOpen: () => void;
   onMove: () => void;
+  onFetch: () => void;
+  onPull: () => void;
+  onPush: () => void;
+  onOpenInSystem: (action: "reveal" | "terminal" | "editor") => void;
   onUnregister: () => void;
   onPointerDragStart: (event: ReactPointerEvent) => void;
 }) {
@@ -1174,6 +1230,50 @@ const RepoRow = memo(function RepoRow({
         hint: "Focus this repository",
         icon: <MenuOpenIcon />,
         onSelect: onOpen,
+      },
+      {
+        id: "reveal",
+        label: "Show in Finder",
+        hint: "Reveal on disk",
+        separatorBefore: true,
+        onSelect: () => onOpenInSystem("reveal"),
+      },
+      {
+        id: "terminal",
+        label: "Open in Terminal",
+        hint: "Shell at repo root",
+        onSelect: () => onOpenInSystem("terminal"),
+      },
+      {
+        id: "editor",
+        label: "Open in Editor",
+        hint: "External editor",
+        onSelect: () => onOpenInSystem("editor"),
+      },
+      {
+        id: "fetch",
+        label: "Fetch",
+        hint: "Update remote refs",
+        icon: <MenuFetchIcon />,
+        separatorBefore: true,
+        onSelect: onFetch,
+      },
+      {
+        id: "pull",
+        label: "Pull",
+        hint: "Use Settings → pull strategy",
+        icon: <MenuPullIcon />,
+        onSelect: onPull,
+      },
+      {
+        id: "push",
+        label: "Push",
+        hint:
+          status?.ahead && status.ahead > 0
+            ? `${status.ahead} commit${status.ahead === 1 ? "" : "s"} ahead`
+            : "Publish local commits",
+        icon: <MenuPushIcon />,
+        onSelect: onPush,
       },
       {
         id: "move",
@@ -1193,7 +1293,7 @@ const RepoRow = memo(function RepoRow({
         onSelect: onUnregister,
       },
     ],
-    [onOpen, onMove, onUnregister],
+    [onOpen, onOpenInSystem, onFetch, onPull, onPush, onMove, onUnregister, status?.ahead],
   );
 
   return (

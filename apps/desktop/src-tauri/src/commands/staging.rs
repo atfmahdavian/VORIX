@@ -113,3 +113,29 @@ pub async fn discard_all_unstaged_changes(
     })
     .await
 }
+
+#[tauri::command]
+pub async fn apply_repository_patch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    repository_id: String,
+    patch: String,
+    cached: Option<bool>,
+    reverse: Option<bool>,
+    operation_id: Option<String>,
+) -> Result<(), AppError> {
+    let ctx = prepare_repo_operation(&state, &repository_id, operation_id, Some(app)).await?;
+    with_repo_lock(&state, &ctx.repo_path, || async {
+        StagingService::apply_patch(
+            &ctx.runner,
+            &ctx.repo_path,
+            &patch,
+            cached.unwrap_or(true),
+            reverse.unwrap_or(false),
+            ctx.cancel,
+            ctx.progress,
+        )
+        .await
+    })
+    .await
+}

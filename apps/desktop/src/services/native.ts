@@ -24,6 +24,8 @@ const memory: { settings: ApplicationSettings } = {
     defaultWorkspaceId: null,
     onboardingCompleted: false,
     sidebarCollapsed: false,
+    pullStrategy: "ff-only",
+    externalEditorPath: null,
   },
 };
 
@@ -274,6 +276,70 @@ export const nativeApi = {
     });
   },
 
+  async undoLastCommitRepository(repositoryId: string, operationId?: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Undoing commit");
+    return invokeCommand(COMMANDS.undoLastCommitRepository, {
+      repositoryId,
+      operationId,
+    });
+  },
+
+  async undoUnpushedCommitsRepository(
+    repositoryId: string,
+    count: number,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Undoing commits");
+    return invokeCommand(COMMANDS.undoUnpushedCommitsRepository, {
+      repositoryId,
+      count,
+      operationId,
+    });
+  },
+
+  async revertRepositoryCommit(
+    repositoryId: string,
+    commitHash: string,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Reverting commit");
+    return invokeCommand(COMMANDS.revertRepositoryCommit, {
+      repositoryId,
+      commitHash,
+      operationId,
+    });
+  },
+
+  async resetRepositoryToCommit(
+    repositoryId: string,
+    target: string,
+    mode: "soft" | "mixed" | "hard",
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Resetting");
+    return invokeCommand(COMMANDS.resetRepositoryToCommit, {
+      repositoryId,
+      target,
+      mode,
+      operationId,
+    });
+  },
+
+  async squashUnpushedCommitsRepository(
+    repositoryId: string,
+    count: number,
+    message: string,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Squashing commits");
+    return invokeCommand(COMMANDS.squashUnpushedCommitsRepository, {
+      repositoryId,
+      count,
+      message,
+      operationId,
+    });
+  },
+
   async listRepositoryBranches(repositoryId: string) {
     if (!isNativeBackendAvailable()) return [];
     return invokeCommand(COMMANDS.listRepositoryBranches, { repositoryId });
@@ -386,6 +452,7 @@ export const nativeApi = {
     repositoryId: string,
     remote?: string | null,
     branch?: string | null,
+    strategy?: "ff-only" | "merge" | "rebase" | null,
     operationId?: string,
   ) {
     if (!isNativeBackendAvailable()) requireBackend("Pulling");
@@ -393,6 +460,7 @@ export const nativeApi = {
       repositoryId,
       remote,
       branch,
+      strategy,
       operationId,
     });
   },
@@ -402,6 +470,7 @@ export const nativeApi = {
     remote: string,
     branch: string,
     setUpstream?: boolean,
+    forceWithLease?: boolean,
     operationId?: string,
   ) {
     if (!isNativeBackendAvailable()) requireBackend("Pushing");
@@ -410,26 +479,68 @@ export const nativeApi = {
       remote,
       branch,
       setUpstream,
+      forceWithLease,
       operationId,
     });
+  },
+
+  async listRepositoryStashes(repositoryId: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Loading stashes");
+    return invokeCommand(COMMANDS.listRepositoryStashes, { repositoryId });
   },
 
   async stashPushRepository(
     repositoryId: string,
     message?: string | null,
     operationId?: string,
+    includeUntracked = true,
   ) {
     if (!isNativeBackendAvailable()) requireBackend("Stashing");
     return invokeCommand(COMMANDS.stashPushRepository, {
       repositoryId,
       message,
+      includeUntracked,
       operationId,
     });
   },
 
-  async stashPopRepository(repositoryId: string, operationId?: string) {
+  async stashPopRepository(
+    repositoryId: string,
+    operationId?: string,
+    stashRef?: string | null,
+  ) {
     if (!isNativeBackendAvailable()) requireBackend("Applying stash");
-    return invokeCommand(COMMANDS.stashPopRepository, { repositoryId, operationId });
+    return invokeCommand(COMMANDS.stashPopRepository, {
+      repositoryId,
+      stashRef,
+      operationId,
+    });
+  },
+
+  async stashApplyRepository(
+    repositoryId: string,
+    stashRef?: string | null,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Applying stash");
+    return invokeCommand(COMMANDS.stashApplyRepository, {
+      repositoryId,
+      stashRef,
+      operationId,
+    });
+  },
+
+  async stashDropRepository(
+    repositoryId: string,
+    stashRef: string,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Dropping stash");
+    return invokeCommand(COMMANDS.stashDropRepository, {
+      repositoryId,
+      stashRef,
+      operationId,
+    });
   },
 
   async listRepositoryCommits(repositoryId: string, query?: HistoryQuery) {
@@ -437,6 +548,35 @@ export const nativeApi = {
     return invokeCommand(COMMANDS.listRepositoryCommits, {
       repositoryId,
       ...query,
+    });
+  },
+
+  async listUnpushedRepositoryCommits(repositoryId: string, limit?: number) {
+    if (!isNativeBackendAvailable()) requireBackend("Loading unpushed commits");
+    return invokeCommand(COMMANDS.listUnpushedRepositoryCommits, {
+      repositoryId,
+      limit,
+    });
+  },
+
+  async listRepositoryCommitsSince(
+    repositoryId: string,
+    since: string,
+    limit?: number,
+  ) {
+    if (!isNativeBackendAvailable()) return [];
+    return invokeCommand(COMMANDS.listRepositoryCommitsSince, {
+      repositoryId,
+      since,
+      limit,
+    });
+  },
+
+  async getRepositoryBlameSummary(repositoryId: string, path: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Blame");
+    return invokeCommand(COMMANDS.getRepositoryBlameSummary, {
+      repositoryId,
+      path,
     });
   },
 
@@ -496,6 +636,304 @@ export const nativeApi = {
   ) {
     if (!isNativeBackendAvailable()) requireBackend("Updating Git identity");
     return invokeCommand(COMMANDS.setRepositoryIdentity, { repositoryId, input });
+  },
+
+  async resolveConflictPaths(
+    repositoryId: string,
+    paths: string[],
+    strategy: "ours" | "theirs",
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Resolving conflicts");
+    return invokeCommand(COMMANDS.resolveConflictPaths, {
+      repositoryId,
+      paths,
+      strategy,
+      operationId,
+    });
+  },
+
+  async cherryPickRepositoryCommit(
+    repositoryId: string,
+    commitHash: string,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Cherry-picking");
+    return invokeCommand(COMMANDS.cherryPickRepositoryCommit, {
+      repositoryId,
+      commitHash,
+      operationId,
+    });
+  },
+
+  async listRepositoryTags(repositoryId: string) {
+    if (!isNativeBackendAvailable()) return [];
+    return invokeCommand(COMMANDS.listRepositoryTags, { repositoryId });
+  },
+
+  async createRepositoryTag(
+    repositoryId: string,
+    name: string,
+    message?: string | null,
+    target?: string | null,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Creating tag");
+    return invokeCommand(COMMANDS.createRepositoryTag, {
+      repositoryId,
+      name,
+      message,
+      target,
+      operationId,
+    });
+  },
+
+  async deleteRepositoryTag(repositoryId: string, name: string, operationId?: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Deleting tag");
+    return invokeCommand(COMMANDS.deleteRepositoryTag, {
+      repositoryId,
+      name,
+      operationId,
+    });
+  },
+
+  async pushRepositoryTag(
+    repositoryId: string,
+    remote: string,
+    name: string,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Pushing tag");
+    return invokeCommand(COMMANDS.pushRepositoryTag, {
+      repositoryId,
+      remote,
+      name,
+      operationId,
+    });
+  },
+
+  async getRepositoryGitignore(repositoryId: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Reading .gitignore");
+    return invokeCommand(COMMANDS.getRepositoryGitignore, { repositoryId });
+  },
+
+  async setRepositoryGitignore(repositoryId: string, contents: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Saving .gitignore");
+    return invokeCommand(COMMANDS.setRepositoryGitignore, { repositoryId, contents });
+  },
+
+  async openRepositoryInSystem(
+    repositoryId: string,
+    action: "reveal" | "terminal" | "editor",
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Opening repository");
+    return invokeCommand(COMMANDS.openRepositoryInSystem, { repositoryId, action });
+  },
+
+  async mergeRepositoryBranch(
+    repositoryId: string,
+    source: string,
+    ffOnly?: boolean,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Merging branch");
+    return invokeCommand(COMMANDS.mergeRepositoryBranch, {
+      repositoryId,
+      source,
+      ffOnly,
+      operationId,
+    });
+  },
+
+  async rebaseRepositoryBranch(
+    repositoryId: string,
+    onto?: string | null,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Rebasing branch");
+    return invokeCommand(COMMANDS.rebaseRepositoryBranch, {
+      repositoryId,
+      onto: onto ?? null,
+      operationId,
+    });
+  },
+
+  async listRepositoryCleanupBranches(repositoryId: string) {
+    if (!isNativeBackendAvailable()) return [];
+    return invokeCommand(COMMANDS.listRepositoryCleanupBranches, {
+      repositoryId,
+    });
+  },
+
+  async listRepositoryWorktrees(repositoryId: string) {
+    if (!isNativeBackendAvailable()) return [];
+    return invokeCommand(COMMANDS.listRepositoryWorktrees, { repositoryId });
+  },
+
+  async addRepositoryWorktree(
+    repositoryId: string,
+    path: string,
+    branch?: string | null,
+    createBranch?: boolean,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Adding worktree");
+    return invokeCommand(COMMANDS.addRepositoryWorktree, {
+      repositoryId,
+      path,
+      branch: branch ?? null,
+      createBranch: createBranch ?? false,
+      operationId,
+    });
+  },
+
+  async removeRepositoryWorktree(
+    repositoryId: string,
+    path: string,
+    force?: boolean,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Removing worktree");
+    return invokeCommand(COMMANDS.removeRepositoryWorktree, {
+      repositoryId,
+      path,
+      force: force ?? false,
+      operationId,
+    });
+  },
+
+  async applyRepositoryPatch(
+    repositoryId: string,
+    patch: string,
+    cached = true,
+    reverse = false,
+    operationId?: string,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Applying patch");
+    return invokeCommand(COMMANDS.applyRepositoryPatch, {
+      repositoryId,
+      patch,
+      cached,
+      reverse,
+      operationId,
+    });
+  },
+
+  async readRepositoryFilePreview(repositoryId: string, path: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Reading file");
+    return invokeCommand(COMMANDS.readRepositoryFilePreview, { repositoryId, path });
+  },
+
+  async listRepositorySubmodules(repositoryId: string) {
+    if (!isNativeBackendAvailable()) return [];
+    return invokeCommand(COMMANDS.listRepositorySubmodules, { repositoryId });
+  },
+
+  async getRepositoryLfsStatus(repositoryId: string) {
+    if (!isNativeBackendAvailable()) return { tracked: false, filterCount: 0 };
+    return invokeCommand(COMMANDS.getRepositoryLfsStatus, { repositoryId });
+  },
+
+  async listRepositoryPullRequests(repositoryId: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Listing pull requests");
+    return invokeCommand(COMMANDS.listRepositoryPullRequests, { repositoryId });
+  },
+
+  async getGithubAuthStatus() {
+    if (!isNativeBackendAvailable()) {
+      return {
+        loggedIn: false,
+        account: null,
+        protocol: null,
+        detail: "Native backend unavailable",
+      };
+    }
+    return invokeCommand(COMMANDS.getGithubAuthStatus);
+  },
+
+  async createRepositoryPullRequest(
+    repositoryId: string,
+    title: string,
+    body?: string | null,
+    base?: string | null,
+    draft?: boolean,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Creating pull request");
+    return invokeCommand(COMMANDS.createRepositoryPullRequest, {
+      repositoryId,
+      title,
+      body: body ?? null,
+      base: base ?? null,
+      draft: draft ?? false,
+    });
+  },
+
+  async checkoutRepositoryPullRequest(repositoryId: string, number: number) {
+    if (!isNativeBackendAvailable()) requireBackend("Checking out pull request");
+    return invokeCommand(COMMANDS.checkoutRepositoryPullRequest, {
+      repositoryId,
+      number,
+    });
+  },
+
+  async listRepositoryCiChecks(repositoryId: string, prNumber?: number | null) {
+    if (!isNativeBackendAvailable()) return [];
+    return invokeCommand(COMMANDS.listRepositoryCiChecks, {
+      repositoryId,
+      prNumber: prNumber ?? null,
+    });
+  },
+
+  async forkRepositoryOnGithub(repositoryId: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Forking repository");
+    return invokeCommand(COMMANDS.forkRepositoryOnGithub, { repositoryId });
+  },
+
+  async listRepositoryIssues(repositoryId: string, issueState?: string | null) {
+    if (!isNativeBackendAvailable()) return [];
+    return invokeCommand(COMMANDS.listRepositoryIssues, {
+      repositoryId,
+      issueState: issueState ?? null,
+    });
+  },
+
+  async createRepositoryIssue(
+    repositoryId: string,
+    title: string,
+    body?: string | null,
+  ) {
+    if (!isNativeBackendAvailable()) requireBackend("Creating issue");
+    return invokeCommand(COMMANDS.createRepositoryIssue, {
+      repositoryId,
+      title,
+      body: body ?? null,
+    });
+  },
+
+  async rerunRepositoryCiChecks(repositoryId: string, prNumber?: number | null) {
+    if (!isNativeBackendAvailable()) requireBackend("Re-running checks");
+    return invokeCommand(COMMANDS.rerunRepositoryCiChecks, {
+      repositoryId,
+      prNumber: prNumber ?? null,
+    });
+  },
+
+  async listRepositoryHooks(repositoryId: string) {
+    if (!isNativeBackendAvailable()) return [];
+    return invokeCommand(COMMANDS.listRepositoryHooks, { repositoryId });
+  },
+
+  async pullRepositoryLfs(repositoryId: string, operationId?: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Pulling LFS");
+    return invokeCommand(COMMANDS.pullRepositoryLfs, { repositoryId, operationId });
+  },
+
+  async fetchRepositoryLfs(repositoryId: string, operationId?: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Fetching LFS");
+    return invokeCommand(COMMANDS.fetchRepositoryLfs, {
+      repositoryId,
+      operationId,
+    });
   },
 
   async findRepositoryById(

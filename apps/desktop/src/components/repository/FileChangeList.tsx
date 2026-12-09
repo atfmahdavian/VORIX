@@ -13,6 +13,8 @@ export interface FileChangeListProps {
   onUnstageAll: () => void;
   onDiscardPaths: (paths: string[]) => void;
   onRequestDiscardAll: () => void;
+  onResolveOurs?: (paths: string[]) => void;
+  onResolveTheirs?: (paths: string[]) => void;
   busy?: boolean;
 }
 
@@ -23,10 +25,10 @@ const BUCKET_META: {
   label: string;
   emptyLabel: string;
 }[] = [
-  { key: "conflicted", label: "Conflicted", emptyLabel: "No merge conflicts" },
-  { key: "staged", label: "Staged", emptyLabel: "Nothing staged" },
-  { key: "unstaged", label: "Unstaged", emptyLabel: "No unstaged changes" },
-  { key: "untracked", label: "Untracked", emptyLabel: "No untracked files" },
+  { key: "conflicted", label: "Conflicts", emptyLabel: "No merge conflicts" },
+  { key: "staged", label: "In this commit", emptyLabel: "Nothing included yet" },
+  { key: "unstaged", label: "Changed", emptyLabel: "No other changes" },
+  { key: "untracked", label: "New files", emptyLabel: "No new files" },
 ];
 
 export function FileChangeList({
@@ -39,6 +41,8 @@ export function FileChangeList({
   onUnstageAll,
   onDiscardPaths,
   onRequestDiscardAll,
+  onResolveOurs,
+  onResolveTheirs,
   busy,
 }: FileChangeListProps) {
   const [resolvePath, setResolvePath] = useState<string | null>(null);
@@ -51,24 +55,45 @@ export function FileChangeList({
 
   if (total === 0) {
     return (
-      <div className="flex min-h-0 flex-1 items-center px-3">
-        <p className="text-sm text-[var(--color-text-muted)]">Working tree clean</p>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-4 text-center">
+        <p className="text-sm font-medium text-[var(--color-text)]">All clean</p>
+        <p className="text-xs text-[var(--color-text-muted)]">
+          No local changes to commit.
+        </p>
       </div>
     );
   }
 
   const conflictCount = grouped.conflicted.length;
+  const pendingCount = grouped.unstaged.length + grouped.untracked.length;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col forge-scroll overflow-auto">
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)]/95 px-2 py-1.5 backdrop-blur-sm">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+            Changes
+          </p>
+          <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+            {grouped.staged.length > 0
+              ? `${grouped.staged.length} in commit`
+              : "Nothing selected yet"}
+            {pendingCount > 0 ? ` · ${pendingCount} waiting` : ""}
+          </p>
+        </div>
+        {pendingCount > 0 && conflictCount === 0 ? (
+          <Button size="sm" disabled={busy} onClick={onStageAll}>
+            Include all
+          </Button>
+        ) : null}
+      </div>
       {conflictCount > 0 ? (
         <div className="gm-conflict-banner mx-2 mt-2 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-danger)_45%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_12%,transparent)] px-3 py-2">
           <p className="text-xs font-semibold text-[var(--color-danger)]">
             {conflictCount} merge conflict{conflictCount === 1 ? "" : "s"}
           </p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
-            Edit the files, then Stage to mark each as resolved. Status refreshes every few
-            seconds.
+            Fix the files, then Stage resolved on each one.
           </p>
         </div>
       ) : null}
@@ -88,15 +113,17 @@ export function FileChangeList({
           onDiscardPaths={onDiscardPaths}
           onRequestDiscardAll={onRequestDiscardAll}
           onRequestResolve={setResolvePath}
+          onResolveOurs={onResolveOurs}
+          onResolveTheirs={onResolveTheirs}
           busy={busy}
         />
       ))}
       <Dialog
         open={resolvePath !== null}
-        title="Stage conflict resolution?"
+        title="Resolve conflict?"
         description={
           resolvePath
-            ? `Stage the current contents of ${resolvePath}. Git will treat that file as resolved. This does not choose ours or theirs for you.`
+            ? `Choose a side for ${resolvePath}, or stage the file after editing it yourself.`
             : undefined
         }
         onClose={() => setResolvePath(null)}
@@ -105,13 +132,35 @@ export function FileChangeList({
             <Button variant="secondary" onClick={() => setResolvePath(null)}>
               Cancel
             </Button>
+            {onResolveOurs ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (resolvePath) onResolveOurs([resolvePath]);
+                  setResolvePath(null);
+                }}
+              >
+                Use ours
+              </Button>
+            ) : null}
+            {onResolveTheirs ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (resolvePath) onResolveTheirs([resolvePath]);
+                  setResolvePath(null);
+                }}
+              >
+                Use theirs
+              </Button>
+            ) : null}
             <Button
               onClick={() => {
                 if (resolvePath) onStage([resolvePath]);
                 setResolvePath(null);
               }}
             >
-              Stage resolved file
+              Stage current
             </Button>
           </>
         }
@@ -134,6 +183,8 @@ function ChangeSection({
   onDiscardPaths,
   onRequestDiscardAll,
   onRequestResolve,
+  onResolveOurs,
+  onResolveTheirs,
   busy,
 }: {
   bucket: Bucket;
@@ -149,6 +200,8 @@ function ChangeSection({
   onDiscardPaths: FileChangeListProps["onDiscardPaths"];
   onRequestDiscardAll: FileChangeListProps["onRequestDiscardAll"];
   onRequestResolve: (path: string) => void;
+  onResolveOurs?: (paths: string[]) => void;
+  onResolveTheirs?: (paths: string[]) => void;
   busy?: boolean;
 }) {
   return (
@@ -168,6 +221,8 @@ function ChangeSection({
           onUnstage={onUnstage}
           onUnstageAll={onUnstageAll}
           onRequestDiscardAll={onRequestDiscardAll}
+          onResolveOurs={onResolveOurs}
+          onResolveTheirs={onResolveTheirs}
           paths={entries.map((e) => e.path)}
           busy={busy}
         />
@@ -187,6 +242,12 @@ function ChangeSection({
               onUnstage={() => onUnstage([entry.path])}
               onDiscard={() => onDiscardPaths([entry.path])}
               onResolve={() => onRequestResolve(entry.path)}
+              onResolveOurs={
+                onResolveOurs ? () => onResolveOurs([entry.path]) : undefined
+              }
+              onResolveTheirs={
+                onResolveTheirs ? () => onResolveTheirs([entry.path]) : undefined
+              }
               busy={busy}
             />
           ))}
@@ -205,6 +266,8 @@ function SectionBulkActions({
   onUnstage,
   onUnstageAll,
   onRequestDiscardAll,
+  onResolveOurs,
+  onResolveTheirs,
   busy,
 }: {
   bucket: Bucket;
@@ -215,19 +278,48 @@ function SectionBulkActions({
   onUnstage: (paths: string[]) => void;
   onUnstageAll: () => void;
   onRequestDiscardAll: () => void;
+  onResolveOurs?: (paths: string[]) => void;
+  onResolveTheirs?: (paths: string[]) => void;
   busy?: boolean;
 }) {
   if (count === 0) return null;
   const disabled = busy;
 
+  if (bucket === "conflicted") {
+    return (
+      <div className="flex gap-0.5">
+        {onResolveOurs ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => onResolveOurs(paths)}
+          >
+            Ours
+          </Button>
+        ) : null}
+        {onResolveTheirs ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => onResolveTheirs(paths)}
+          >
+            Theirs
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
+
   if (bucket === "staged") {
     return (
       <div className="flex gap-0.5">
         <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onUnstage(paths)}>
-          Unstage
+          Remove
         </Button>
         <Button size="sm" variant="ghost" disabled={disabled} onClick={onUnstageAll}>
-          All
+          Remove all
         </Button>
       </div>
     );
@@ -236,7 +328,7 @@ function SectionBulkActions({
     return (
       <div className="flex gap-0.5">
         <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onStage(paths)}>
-          Stage
+          Include
         </Button>
         <Button size="sm" variant="ghost" disabled={disabled} onClick={onStageAll}>
           All
@@ -250,7 +342,7 @@ function SectionBulkActions({
   if (bucket === "untracked") {
     return (
       <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onStage(paths)}>
-        Stage all
+        Include all
       </Button>
     );
   }
@@ -300,6 +392,8 @@ function FileRow({
   onUnstage,
   onDiscard,
   onResolve,
+  onResolveOurs,
+  onResolveTheirs,
   busy,
 }: {
   entry: StatusEntry;
@@ -310,6 +404,8 @@ function FileRow({
   onUnstage: () => void;
   onDiscard: () => void;
   onResolve: () => void;
+  onResolveOurs?: () => void;
+  onResolveTheirs?: () => void;
   busy?: boolean;
 }) {
   return (
@@ -331,12 +427,12 @@ function FileRow({
       <div className="flex shrink-0 items-center gap-0.5 pe-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
         {bucket === "staged" ? (
           <Button size="sm" variant="ghost" disabled={busy} onClick={onUnstage}>
-            Unstage
+            Remove
           </Button>
         ) : null}
         {bucket === "unstaged" || bucket === "untracked" ? (
           <Button size="sm" variant="ghost" disabled={busy} onClick={onStage}>
-            Stage
+            Include
           </Button>
         ) : null}
         {bucket === "unstaged" ? (
@@ -345,9 +441,21 @@ function FileRow({
           </Button>
         ) : null}
         {bucket === "conflicted" ? (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={onResolve}>
-            Stage resolved
-          </Button>
+          <>
+            {onResolveOurs ? (
+              <Button size="sm" variant="ghost" disabled={busy} onClick={onResolveOurs}>
+                Ours
+              </Button>
+            ) : null}
+            {onResolveTheirs ? (
+              <Button size="sm" variant="ghost" disabled={busy} onClick={onResolveTheirs}>
+                Theirs
+              </Button>
+            ) : null}
+            <Button size="sm" variant="ghost" disabled={busy} onClick={onResolve}>
+              Resolve…
+            </Button>
+          </>
         ) : null}
       </div>
     </li>

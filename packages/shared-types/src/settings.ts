@@ -6,6 +6,9 @@ export type ThemePreference = z.infer<typeof ThemePreferenceSchema>;
 export const AppLocaleSchema = z.enum(["en", "fa", "fr", "ar", "zh", "ko", "de"]);
 export type AppLocale = z.infer<typeof AppLocaleSchema>;
 
+export const PullStrategySchema = z.enum(["ff-only", "merge", "rebase"]);
+export type PullStrategy = z.infer<typeof PullStrategySchema>;
+
 export const ApplicationSettingsSchema = z.object({
   theme: ThemePreferenceSchema,
   locale: AppLocaleSchema,
@@ -13,6 +16,8 @@ export const ApplicationSettingsSchema = z.object({
   defaultWorkspaceId: z.string().uuid().nullable(),
   onboardingCompleted: z.boolean(),
   sidebarCollapsed: z.boolean(),
+  pullStrategy: PullStrategySchema.default("ff-only"),
+  externalEditorPath: z.string().nullable().default(null),
 });
 
 export type ApplicationSettings = z.infer<typeof ApplicationSettingsSchema>;
@@ -27,4 +32,6 @@ export const DEFAULT_SETTINGS: ApplicationSettings = {
   defaultWorkspaceId: null,
   onboardingCompleted: false,
   sidebarCollapsed: false,
+  pullStrategy: "ff-only",
+  externalEditorPath: null,
 };

@@ -149,11 +149,18 @@ impl RemoteService {
         repo_path: &Path,
         remote: Option<&str>,
         branch: Option<&str>,
+        strategy: Option<&str>,
         cancel: Option<Arc<AtomicBool>>,
         progress: Option<StderrProgressCallback>,
     ) -> AppResult<()> {
-        // Never auto-rebase or force; leave conflicts for the user.
-        let mut args = vec!["pull".into(), "--ff-only".into()];
+        // Default stays ff-only (safe). merge/rebase opt-in like GitHub Desktop.
+        let mode = strategy.unwrap_or("ff-only");
+        let mut args = vec!["pull".into()];
+        match mode {
+            "rebase" => args.push("--rebase".into()),
+            "merge" => args.push("--no-rebase".into()),
+            _ => args.push("--ff-only".into()),
+        }
         if let Some(remote) = remote.map(str::trim).filter(|v| !v.is_empty()) {
             args.push(remote.to_string());
             if let Some(branch) = branch.map(str::trim).filter(|v| !v.is_empty()) {
@@ -190,6 +197,7 @@ impl RemoteService {
         remote: &str,
         branch: &str,
         set_upstream: bool,
+        force_with_lease: bool,
         cancel: Option<Arc<AtomicBool>>,
         progress: Option<StderrProgressCallback>,
     ) -> AppResult<()> {
@@ -201,10 +209,13 @@ impl RemoteService {
             });
         }
 
-        // Never force-push. Optional `-u` publishes / sets upstream for new branches.
+        // Optional `-u` publishes / sets upstream. Force uses --force-with-lease only.
         let mut args = vec!["push".into()];
         if set_upstream {
             args.push("-u".into());
+        }
+        if force_with_lease {
+            args.push("--force-with-lease".into());
         }
         args.push(remote.to_string());
         args.push(branch.to_string());
@@ -230,64 +241,6 @@ impl RemoteService {
         Ok(())
     }
 
-    /// Stash tracked + untracked changes so a pull can proceed.
-    pub async fn stash_push(
-        runner: &GitRunner,
-        repo_path: &Path,
-        message: Option<&str>,
-        cancel: Option<Arc<AtomicBool>>,
-        progress: Option<StderrProgressCallback>,
-    ) -> AppResult<()> {
-        let mut args = vec![
-            "stash".into(),
-            "push".into(),
-            "--include-untracked".into(),
-        ];
-        if let Some(message) = message.map(str::trim).filter(|v| !v.is_empty()) {
-            args.push("-m".into());
-            args.push(message.to_string());
-        } else {
-            args.push("-m".into());
-            args.push("VORIX: stash before pull".into());
-        }
-        runner
-            .run_checked(GitCommandSpec {
-                args,
-                cwd: Some(repo_path.to_path_buf()),
-                timeout: default_timeout(),
-                cancel,
-                on_stderr_progress: progress,
-            })
-            .await?;
-        Ok(())
-    }
-
-    /// Apply and drop the most recent stash. Conflicts are returned as Conflict.
-    pub async fn stash_pop(
-        runner: &GitRunner,
-        repo_path: &Path,
-        cancel: Option<Arc<AtomicBool>>,
-        progress: Option<StderrProgressCallback>,
-    ) -> AppResult<()> {
-        let output = runner
-            .run(GitCommandSpec {
-                args: vec!["stash".into(), "pop".into()],
-                cwd: Some(repo_path.to_path_buf()),
-                timeout: default_timeout(),
-                cancel,
-                on_stderr_progress: progress,
-            })
-            .await?;
-        if output.exit_code != 0 {
-            let details = truncate(&output.stderr);
-            let lower = details.to_lowercase();
-            if lower.contains("conflict") || lower.contains("merge failed") {
-                return Err(AppError::Conflict { details });
-            }
-            return Err(AppError::GitExecutionFailed { details });
-        }
-        Ok(())
-    }
 }
 
 fn validate_remote_name(name: &str) -> AppResult<()> {

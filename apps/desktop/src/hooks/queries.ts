@@ -25,6 +25,10 @@ export const queryKeys = {
     ["repository-identity", repositoryId] as const,
   repositoryHistory: (repositoryId: string, search?: string | null) =>
     ["repository-history", repositoryId, search ?? ""] as const,
+  repositoryUnpushed: (repositoryId: string) =>
+    ["repository-unpushed", repositoryId] as const,
+  repositoryStashes: (repositoryId: string) =>
+    ["repository-stashes", repositoryId] as const,
   workspaceContributors: (workspaceId?: string | null) =>
     ["workspace-contributors", workspaceId ?? "none"] as const,
   commitFiles: (repositoryId: string, commitHash: string) =>
@@ -214,6 +218,27 @@ export function useRepositoryHistoryQuery(
   });
 }
 
+export function useRepositoryUnpushedQuery(
+  repositoryId: string | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.repositoryUnpushed(repositoryId ?? ""),
+    queryFn: () => nativeApi.listUnpushedRepositoryCommits(repositoryId!, 100),
+    enabled: Boolean(repositoryId) && enabled,
+    refetchInterval: enabled ? 8_000 : false,
+  });
+}
+
+export function useRepositoryStashesQuery(repositoryId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.repositoryStashes(repositoryId ?? ""),
+    queryFn: () => nativeApi.listRepositoryStashes(repositoryId!),
+    enabled: Boolean(repositoryId),
+    refetchInterval: 15_000,
+  });
+}
+
 export function useCommitFilesQuery(repositoryId: string | null, commitHash: string | null) {
   return useQuery({
     queryKey: queryKeys.commitFiles(repositoryId ?? "", commitHash ?? ""),
@@ -248,6 +273,8 @@ export function useInvalidateRepositoryQueries() {
       client.invalidateQueries({ queryKey: queryKeys.repositoryRemotes(repositoryId) }),
       client.invalidateQueries({ queryKey: queryKeys.repositoryIdentity(repositoryId) }),
       client.invalidateQueries({ queryKey: queryKeys.repositoryHistory(repositoryId) }),
+      client.invalidateQueries({ queryKey: queryKeys.repositoryUnpushed(repositoryId) }),
+      client.invalidateQueries({ queryKey: queryKeys.repositoryStashes(repositoryId) }),
       client.invalidateQueries({ queryKey: queryKeys.repositories(workspaceId) }),
       client.invalidateQueries({ queryKey: queryKeys.recent }),
     ]);

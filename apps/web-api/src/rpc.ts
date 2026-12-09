@@ -6,6 +6,7 @@ import {
   GitError,
   contributorStats,
   listCommits,
+  listUnpushedCommits,
   parseStatusPorcelainV2,
   readRemoteUrl,
   repoDisplayName,
@@ -436,6 +437,216 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
         const match = stdout.match(/\b([0-9a-f]{7,40})\b/i);
         return ok(match?.[1] ?? "HEAD");
       }
+      case "undo_last_commit_repository": {
+        const store = await loadStore();
+        const repo = await findRepo(store, String(args.repositoryId));
+        try {
+          await runGit(repo.path, ["rev-parse", "--verify", "HEAD"]);
+        } catch {
+          throw Object.assign(new Error("There is no commit to undo."), {
+            code: "VALIDATION",
+          });
+        }
+        try {
+          await runGit(repo.path, ["symbolic-ref", "-q", "HEAD"]);
+        } catch {
+          throw Object.assign(new Error("Cannot undo while HEAD is detached."), {
+            code: "VALIDATION",
+          });
+        }
+        let hasUpstream = true;
+        try {
+          await runGit(repo.path, [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "@{upstream}",
+          ]);
+        } catch {
+          hasUpstream = false;
+        }
+        if (hasUpstream) {
+          try {
+            await runGit(repo.path, [
+              "merge-base",
+              "--is-ancestor",
+              "HEAD",
+              "@{upstream}",
+            ]);
+            throw Object.assign(
+              new Error(
+                "Cannot undo a commit that has already been pushed. VORIX will not rewrite published history.",
+              ),
+              { code: "VALIDATION" },
+            );
+          } catch (err) {
+            if (
+              err &&
+              typeof err === "object" &&
+              "code" in err &&
+              (err as { code?: string }).code === "VALIDATION"
+            ) {
+              throw err;
+            }
+            // non-zero merge-base --is-ancestor ⇒ tip not on upstream
+          }
+        }
+        const { stdout: shaOut } = await runGit(repo.path, ["rev-parse", "HEAD"]);
+        const { stdout: msgOut } = await runGit(repo.path, [
+          "log",
+          "-1",
+          "--pretty=format:%B",
+        ]);
+        let hasParent = true;
+        try {
+          await runGit(repo.path, ["rev-parse", "--verify", "HEAD^"]);
+        } catch {
+          hasParent = false;
+        }
+        if (hasParent) {
+          await runGit(repo.path, ["reset", "--soft", "HEAD~1"]);
+        } else {
+          await runGit(repo.path, ["update-ref", "-d", "HEAD"]);
+        }
+        return ok({
+          commitSha: shaOut.trim(),
+          message: msgOut.replace(/\n$/, ""),
+        });
+      }
+      case "undo_unpushed_commits_repository": {
+        const store = await loadStore();
+        const repo = await findRepo(store, String(args.repositoryId));
+        const count = Math.max(1, Number(args.count) || 1);
+        if (count === 1) {
+          // Reuse single-undo path via recursive dispatch would be messy — inline soft reset.
+          try {
+            await runGit(repo.path, ["symbolic-ref", "-q", "HEAD"]);
+          } catch {
+            throw Object.assign(new Error("Cannot undo while HEAD is detached."), {
+              code: "VALIDATION",
+            });
+          }
+          let hasUpstream = true;
+          try {
+            await runGit(repo.path, [
+              "rev-parse",
+              "--verify",
+              "--quiet",
+              "@{upstream}",
+            ]);
+          } catch {
+            hasUpstream = false;
+          }
+          if (hasUpstream) {
+            try {
+              await runGit(repo.path, [
+                "merge-base",
+                "--is-ancestor",
+                "HEAD",
+                "@{upstream}",
+              ]);
+              throw Object.assign(
+                new Error(
+                  "Cannot undo a commit that has already been pushed. VORIX will not rewrite published history.",
+                ),
+                { code: "VALIDATION" },
+              );
+            } catch (err) {
+              if (
+                err &&
+                typeof err === "object" &&
+                "code" in err &&
+                (err as { code?: string }).code === "VALIDATION"
+              ) {
+                throw err;
+              }
+            }
+          }
+          const { stdout: shaOut } = await runGit(repo.path, ["rev-parse", "HEAD"]);
+          const { stdout: msgOut } = await runGit(repo.path, [
+            "log",
+            "-1",
+            "--pretty=format:%B",
+          ]);
+          try {
+            await runGit(repo.path, ["rev-parse", "--verify", "HEAD^"]);
+            await runGit(repo.path, ["reset", "--soft", "HEAD~1"]);
+          } catch {
+            await runGit(repo.path, ["update-ref", "-d", "HEAD"]);
+          }
+          return ok({
+            commitSha: shaOut.trim(),
+            message: msgOut.replace(/\n$/, ""),
+          });
+        }
+        try {
+          await runGit(repo.path, [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "@{upstream}",
+          ]);
+        } catch {
+          throw Object.assign(
+            new Error("Set an upstream branch before undoing multiple local commits."),
+            { code: "VALIDATION" },
+          );
+        }
+        try {
+          await runGit(repo.path, [
+            "merge-base",
+            "--is-ancestor",
+            "HEAD",
+            "@{upstream}",
+          ]);
+          throw Object.assign(
+            new Error(
+              "Cannot undo a commit that has already been pushed. VORIX will not rewrite published history.",
+            ),
+            { code: "VALIDATION" },
+          );
+        } catch (err) {
+          if (
+            err &&
+            typeof err === "object" &&
+            "code" in err &&
+            (err as { code?: string }).code === "VALIDATION"
+          ) {
+            throw err;
+          }
+        }
+        const { stdout: aheadOut } = await runGit(repo.path, [
+          "rev-list",
+          "--count",
+          "@{upstream}..HEAD",
+        ]);
+        const ahead = Number(aheadOut.trim()) || 0;
+        if (ahead === 0) {
+          throw Object.assign(new Error("There are no unpushed commits to undo."), {
+            code: "VALIDATION",
+          });
+        }
+        if (count > ahead) {
+          throw Object.assign(
+            new Error(
+              `Only ${ahead} unpushed commit${ahead === 1 ? "" : "s"} — cannot undo ${count}.`,
+            ),
+            { code: "VALIDATION" },
+          );
+        }
+        const { stdout: shaOut } = await runGit(repo.path, ["rev-parse", "HEAD"]);
+        const { stdout: msgOut } = await runGit(repo.path, [
+          "log",
+          "-1",
+          "--pretty=format:%B",
+        ]);
+        const target = count === ahead ? "@{upstream}" : `HEAD~${count}`;
+        await runGit(repo.path, ["reset", "--soft", target]);
+        return ok({
+          commitSha: shaOut.trim(),
+          message: msgOut.replace(/\n$/, ""),
+        });
+      }
       case "list_repository_branches": {
         const store = await loadStore();
         const repo = await findRepo(store, String(args.repositoryId));
@@ -539,26 +750,70 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
         await runGit(repo.path, gitArgs);
         return ok(null);
       }
+      case "list_repository_stashes": {
+        const store = await loadStore();
+        const repo = await findRepo(store, String(args.repositoryId));
+        const { stdout } = await runGit(repo.path, [
+          "stash",
+          "list",
+          "--format=%gd%x1f%gs%x1f%cI",
+        ]);
+        const stashes = stdout
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line, fallbackIndex) => {
+            const [selector = "", message = "WIP", createdAt = ""] = line.split("\u001f");
+            const match = /^stash@\{(\d+)\}$/.exec(selector.trim());
+            return {
+              index: match ? Number(match[1]) : fallbackIndex,
+              reflogSelector: selector.trim() || `stash@{${fallbackIndex}}`,
+              message: message.trim() || "WIP",
+              createdAt: createdAt.trim(),
+            };
+          });
+        return ok(stashes);
+      }
       case "stash_push_repository": {
         const store = await loadStore();
         const repo = await findRepo(store, String(args.repositoryId));
         const message =
           typeof args.message === "string" && args.message.trim()
             ? args.message.trim()
-            : "VORIX: stash before pull";
-        await runGit(repo.path, [
-          "stash",
-          "push",
-          "--include-untracked",
-          "-m",
-          message,
-        ]);
+            : "VORIX: stash";
+        const includeUntracked = args.includeUntracked !== false;
+        const gitArgs = ["stash", "push"];
+        if (includeUntracked) gitArgs.push("--include-untracked");
+        gitArgs.push("-m", message);
+        await runGit(repo.path, gitArgs);
         return ok(null);
       }
       case "stash_pop_repository": {
         const store = await loadStore();
         const repo = await findRepo(store, String(args.repositoryId));
-        await runGit(repo.path, ["stash", "pop"]);
+        const gitArgs = ["stash", "pop"];
+        if (typeof args.stashRef === "string" && args.stashRef.trim()) {
+          gitArgs.push(args.stashRef.trim());
+        }
+        await runGit(repo.path, gitArgs);
+        return ok(null);
+      }
+      case "stash_apply_repository": {
+        const store = await loadStore();
+        const repo = await findRepo(store, String(args.repositoryId));
+        const gitArgs = ["stash", "apply"];
+        if (typeof args.stashRef === "string" && args.stashRef.trim()) {
+          gitArgs.push(args.stashRef.trim());
+        }
+        await runGit(repo.path, gitArgs);
+        return ok(null);
+      }
+      case "stash_drop_repository": {
+        const store = await loadStore();
+        const repo = await findRepo(store, String(args.repositoryId));
+        const stashRef = String(args.stashRef ?? "").trim();
+        if (!stashRef) throw Object.assign(new Error("stashRef required"), { code: "VALIDATION" });
+        await runGit(repo.path, ["stash", "drop", stashRef]);
         return ok(null);
       }
       case "push_repository": {
@@ -579,6 +834,16 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
             cursor: (args.cursor as string | null | undefined) ?? null,
             search: (args.search as string | null | undefined) ?? null,
           }),
+        );
+      }
+      case "list_unpushed_repository_commits": {
+        const store = await loadStore();
+        const repo = await findRepo(store, String(args.repositoryId));
+        return ok(
+          await listUnpushedCommits(
+            repo.path,
+            Number(args.limit ?? 100) || 100,
+          ),
         );
       }
       case "list_commit_files": {

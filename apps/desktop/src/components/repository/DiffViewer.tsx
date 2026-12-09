@@ -1,14 +1,42 @@
-import type { FileDiff } from "@gitmanager/shared-types";
-import { LoadingState } from "@gitmanager/ui";
+import { useMemo, type ReactNode } from "react";
+import type { FileDiff, FilePreview } from "@gitmanager/shared-types";
+import { Button, LoadingState } from "@gitmanager/ui";
+import { extractHunkPatches } from "@/lib/diff-hunks";
 
 export interface DiffViewerProps {
   diff: FileDiff | undefined;
   isLoading: boolean;
   error: string | null;
   sideBySide?: boolean;
+  /** Worktree image/binary preview when text diff is unavailable. */
+  filePreview?: FilePreview | null;
+  filePreviewLoading?: boolean;
+  /** Enable hunk stage/unstage controls for Changes mode. */
+  stagingMode?: "staged" | "unstaged" | null;
+  busy?: boolean;
+  onStageHunk?: (patch: string) => void;
+  onUnstageHunk?: (patch: string) => void;
 }
 
-export function DiffViewer({ diff, isLoading, error, sideBySide }: DiffViewerProps) {
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
+
+export function DiffViewer({
+  diff,
+  isLoading,
+  error,
+  sideBySide,
+  filePreview,
+  filePreviewLoading,
+  stagingMode = null,
+  busy,
+  onStageHunk,
+  onUnstageHunk,
+}: DiffViewerProps) {
+  const hunks = useMemo(
+    () => (diff?.raw && stagingMode ? extractHunkPatches(diff.raw) : []),
+    [diff?.raw, stagingMode],
+  );
+
   if (isLoading) {
     return (
       <div className="flex h-full min-h-[12rem] items-center justify-center">
@@ -34,12 +62,40 @@ export function DiffViewer({ diff, isLoading, error, sideBySide }: DiffViewerPro
       </div>
     );
   }
-  if (diff.isBinary) {
+  if (diff.isBinary || IMAGE_EXT.test(diff.path)) {
+    if (filePreviewLoading) {
+      return (
+        <div className="flex h-full min-h-[12rem] items-center justify-center">
+          <LoadingState label="Loading preview…" />
+        </div>
+      );
+    }
+    if (filePreview?.isImage && filePreview.base64) {
+      return (
+        <div className="flex h-full min-h-0 flex-col">
+          <DiffHeader diff={diff} />
+          <div className="forge-scroll flex min-h-0 flex-1 items-start justify-center overflow-auto p-4">
+            <img
+              src={`data:${filePreview.mime};base64,${filePreview.base64}`}
+              alt={diff.path}
+              className="max-h-full max-w-full rounded-[var(--radius-md)] border border-[var(--color-border)] object-contain"
+            />
+          </div>
+          <p className="shrink-0 px-3 py-2 text-[11px] text-[var(--color-text-subtle)]">
+            Worktree preview · {(filePreview.size / 1024).toFixed(1)} KB
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="flex h-full min-h-[12rem] flex-col justify-center gap-1 px-4">
-        <p className="text-sm text-[var(--color-text)]">Binary file</p>
+        <p className="text-sm text-[var(--color-text)]">
+          {IMAGE_EXT.test(diff.path) ? "Image file" : "Binary file"}
+        </p>
         <p className="forge-mono text-xs text-[var(--color-text-muted)]">{diff.path}</p>
-        <p className="text-xs text-[var(--color-text-subtle)]">No text diff is available.</p>
+        <p className="text-xs text-[var(--color-text-subtle)]">
+          {filePreview?.text ?? "No text diff is available."}
+        </p>
       </div>
     );
   }
@@ -66,13 +122,73 @@ export function DiffViewer({ diff, isLoading, error, sideBySide }: DiffViewerPro
       <DiffHeader diff={diff} />
       <div className="forge-scroll min-h-0 flex-1 overflow-auto">
         <div className="min-w-full pb-3 forge-mono text-[12px] leading-5">
-          {diff.lines.map((line, index) => (
-            <DiffLine key={`${line.kind}-${index}`} line={line} />
-          ))}
+          {stagingMode && hunks.length > 0
+            ? renderGroupedLines(diff, hunks, stagingMode, busy, onStageHunk, onUnstageHunk)
+            : diff.lines.map((line, index) => (
+                <DiffLine key={`${line.kind}-${index}`} line={line} />
+              ))}
         </div>
       </div>
     </div>
   );
+}
+
+function renderGroupedLines(
+  diff: FileDiff,
+  hunks: { header: string; patch: string }[],
+  stagingMode: "staged" | "unstaged",
+  busy?: boolean,
+  onStageHunk?: (patch: string) => void,
+  onUnstageHunk?: (patch: string) => void,
+) {
+  const nodes: ReactNode[] = [];
+  let hunkIndex = -1;
+  for (let i = 0; i < diff.lines.length; i++) {
+    const line = diff.lines[i];
+    const isHunkHeader =
+      line.kind === "hunk" ||
+      line.kind === "meta" ||
+      line.text.startsWith("@@");
+    if (isHunkHeader && line.text.startsWith("@@")) {
+      hunkIndex += 1;
+      const hunk = hunks[hunkIndex];
+      nodes.push(
+        <div
+          key={`hunk-bar-${hunkIndex}`}
+          className="flex items-center justify-between gap-2 bg-[var(--color-bg-subtle)] px-3 py-0.5 text-[var(--color-diff-hunk)]"
+        >
+          <span className="min-w-0 truncate">{line.text}</span>
+          {hunk ? (
+            <span className="flex shrink-0 gap-1">
+              {stagingMode === "unstaged" && onStageHunk ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => onStageHunk(hunk.patch)}
+                >
+                  Stage hunk
+                </Button>
+              ) : null}
+              {stagingMode === "staged" && onUnstageHunk ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => onUnstageHunk(hunk.patch)}
+                >
+                  Unstage hunk
+                </Button>
+              ) : null}
+            </span>
+          ) : null}
+        </div>,
+      );
+      continue;
+    }
+    nodes.push(<DiffLine key={`${line.kind}-${i}`} line={line} />);
+  }
+  return nodes;
 }
 
 function DiffHeader({ diff }: { diff: FileDiff }) {
@@ -94,7 +210,7 @@ function DiffHeader({ diff }: { diff: FileDiff }) {
 }
 
 function DiffLine({ line }: { line: FileDiff["lines"][number] }) {
-  if (line.kind === "hunk") {
+  if (line.kind === "hunk" || (line.kind === "meta" && line.text.startsWith("@@"))) {
     return (
       <div className="bg-[var(--color-bg-subtle)] px-3 py-0.5 text-[var(--color-diff-hunk)]">
         {line.text}

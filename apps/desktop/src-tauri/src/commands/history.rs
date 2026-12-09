@@ -8,8 +8,8 @@ use crate::error::AppError;
 use crate::git::detect::resolve_git_executable;
 use crate::git::runner::GitRunner;
 use crate::services::history_service::{
-    CommitFileChange, CommitHistoryPage, ContributorActivity, HistoryService,
-    WorkspaceContributorActivity,
+    BlameSummary, CommitFileChange, CommitHistoryPage, CommitSummary, ContributorActivity,
+    HistoryService, WorkspaceContributorActivity,
 };
 use crate::services::repository::RepositoryService;
 use crate::services::settings::SettingsService;
@@ -39,6 +39,20 @@ pub async fn list_repository_commits(
 }
 
 #[tauri::command]
+pub async fn list_unpushed_repository_commits(
+    state: State<'_, AppState>,
+    repository_id: String,
+    limit: Option<u32>,
+) -> Result<Vec<CommitSummary>, AppError> {
+    let ctx = prepare_repo_operation(&state, &repository_id, None, None).await?;
+    let limit = limit.unwrap_or(100);
+    with_repo_lock(&state, &ctx.repo_path, || async {
+        HistoryService::list_unpushed_commits(&ctx.runner, &ctx.repo_path, limit).await
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn list_commit_files(
     state: State<'_, AppState>,
     repository_id: String,
@@ -47,6 +61,34 @@ pub async fn list_commit_files(
     let ctx = prepare_repo_operation(&state, &repository_id, None, None).await?;
     with_repo_lock(&state, &ctx.repo_path, || async {
         HistoryService::commit_files(&ctx.runner, &ctx.repo_path, &commit_hash).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn list_repository_commits_since(
+    state: State<'_, AppState>,
+    repository_id: String,
+    since: String,
+    limit: Option<u32>,
+) -> Result<Vec<CommitSummary>, AppError> {
+    let ctx = prepare_repo_operation(&state, &repository_id, None, None).await?;
+    let limit = limit.unwrap_or(40);
+    with_repo_lock(&state, &ctx.repo_path, || async {
+        HistoryService::list_commits_since(&ctx.runner, &ctx.repo_path, &since, limit).await
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn get_repository_blame_summary(
+    state: State<'_, AppState>,
+    repository_id: String,
+    path: String,
+) -> Result<BlameSummary, AppError> {
+    let ctx = prepare_repo_operation(&state, &repository_id, None, None).await?;
+    with_repo_lock(&state, &ctx.repo_path, || async {
+        HistoryService::blame_summary(&ctx.runner, &ctx.repo_path, &path).await
     })
     .await
 }

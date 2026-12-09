@@ -81,13 +81,25 @@ export const zh: TranslationSchema = {
       updated: "主题已更新",
     },
     guide: {
-      eyebrow: "指南",
-      title: "交互式导览",
-      purpose: "打开应用内指南 — VORIX 会高亮每个区域并逐步说明。",
-      body: "涵盖主页、库、添加仓库、更改、仓库模式、Git 路径和提交身份。使用下一步 / 上一步，或按 Esc 离开。",
-      start: "开始导览",
-      startedTitle: "指南已开始",
-      startedBody: "请跟随高亮步骤。",
+      eyebrow: "Guide",
+      title: "Interactive walkthrough",
+      purpose:
+        "Turn on the in-app guide — VORIX highlights each area and explains the full daily workflow step by step.",
+      body: "Sixteen steps: Home & Pulse, library, adding repos, Changes/commit/diff, Safe Ship, History, Branches, GitHub, Git path, and identity. Use Next / Back, or Esc to leave. Below is a quick handbook you can skim anytime.",
+      start: "Start guided tour",
+      startedTitle: "Guide started",
+      startedBody: "Follow the highlighted steps — details and tips appear on each card.",
+      handbookTitle: "Quick handbook",
+      handbook: [
+        "Home → Workspace Pulse shows behind/ahead/dirty across all repos; Fetch all / Pull behind / Push ahead run bulk sync.",
+        "Library → folders are local organization only. Row ⋯ menu: Push, Fetch, Pull, Move, Remove.",
+        "Changes → stage files or hunks, write a conventional message (chips or Suggest), ⌘/Ctrl+Enter to commit. Main/master warns you.",
+        "Safe Ship → score before push; blocked/caution asks for confirmation.",
+        "History → copy SHA, cherry-pick, revert, reset unpushed, squash unpushed.",
+        "Branches → merge/rebase, worktrees, cleanup merged/gone branches.",
+        "GitHub tab → needs `gh auth login`. Create/checkout PRs, issues, CI re-run, LFS, hooks.",
+        "Remotes/Tags → remotes, fetch/pull/push, create and push tags.",
+      ],
     },
     git: {
       eyebrow: "运行时",
@@ -231,33 +243,143 @@ export const zh: TranslationSchema = {
     cloning: "正在克隆…",
   },
   tour: {
-    introTitle: "欢迎使用 {{name}}",
-    introBody: "界面简短导览 — 库、Git 工作区与设置。可随时按 Esc 或跳过离开。",
-    homeTitle: "主页",
-    homeBody: "主页是工作区概览：最近仓库、收藏，以及已注册项目时的库图表。",
-    libraryTitle: "库树",
-    libraryBody: "仓库在这里。创建文件夹、拖拽仓库，并用行菜单打开 / 移动 / 移除。",
-    addTitle: "添加仓库",
-    addBody:
-      "打开一个仓库、导入整个 Projects 文件夹、从 URL 克隆，或新建 Git 仓库。VORIX 从不伪造 Git 状态 — 它调用真实的 git。",
-    changesTitle: "更改",
-    changesBody:
-      "打开仓库后，更改显示 staged/unstaged 文件、diff 与提交（包括从更改生成）。",
-    modesTitle: "历史 · 分支 · 远程",
-    modesBody: "在仓库内切换模式以查看提交、管理分支并同步远程（fetch / pull / push）。",
-    gitTitle: "本机上的 Git",
-    gitBody: "如果 PATH 中没有 Git，在此设置自定义可执行路径。凭据留在系统助手 / SSH agent。",
-    identityTitle: "Git 配置",
-    identityBody:
-      "写入新提交的姓名与邮箱。先打开仓库，再保存为本地，或同时写入全局 ~/.gitconfig。",
-    doneTitle: "你已准备就绪",
-    doneBody: "从主页开始 → 添加仓库 → 打开 → stage、提交并同步。可随时从设置 → 指南重新开始。",
     of: "{{current}} / {{total}}",
+    needRepo:
+      "Open a repository from the library first, then continue — in-repo steps need an active repo to highlight the UI.",
+    introTitle: "Welcome to {{name}}",
+    introBody:
+      "{{name}} is a local Git workspace: real git on your machine, multi-repo library, and tools that help you ship safely.\n\nThis guide walks the full loop — not only first launch. Leave anytime with Esc or Skip.",
+    introTips: [
+      "Desktop (`pnpm dev`) or Web (`pnpm web`) both talk to real repositories on disk.",
+      "Nothing is invented: status, commits, and remotes come from git / gh.",
+      "Restart this tour anytime from Settings → Guide.",
+    ],
+    homeTitle: "Home dashboard",
+    homeBody:
+      "Home is the multi-repo overview for the active workspace: stats, recent, favorites, contributor activity, and charts.\n\nUse it to see which projects need attention before you dive into a single repository.",
+    homeTips: [
+      "Switch workspaces from the sidebar when you keep several project roots.",
+      "Today · امروز shows Gregorian and Jalali dates — a {{name}} signature.",
+      "Click a recent or favorite row to open that repository.",
+    ],
+    pulseTitle: "Workspace Pulse",
+    pulseBody:
+      "Pulse scores the health of every registered repo: behind, ahead, dirty, and conflicts.\n\nFetch all / Pull behind / Push ahead run bulk remote actions without opening each repo.",
+    pulseTips: [
+      "Open a noisy repo from the attention list to fix conflicts or push.",
+      "Pull behind only targets repos that are behind upstream.",
+      "Push ahead never force-pushes — use Force push… inside a repo when you mean it.",
+    ],
+    libraryTitle: "Library tree",
+    libraryBody:
+      "The sidebar library is your repo catalog. Folders are local organization only — they are not Git remotes.\n\nDrag repositories between folders. Use the row ⋯ menu for Push, Fetch, Pull, Move, and Remove.",
+    libraryTips: [
+      "Badges show behind / conflict after a recent status refresh.",
+      "Select multiple repos in a folder for bulk Fetch / Pull / Push.",
+      "Removing from the library does not delete the folder on disk.",
+    ],
+    addTitle: "Add repositories",
+    addBody:
+      "Four ways in: open one existing repo, import many under a parent folder, clone from a URL, or init a new Git repo.\n\n{{name}} registers paths in your workspace — it does not upload your code.",
+    addTips: [
+      "Import many is ideal for a ~/Projects tree.",
+      "Clone asks for parent folder + derived name; you can edit the name.",
+      "After add, open the repo from the library to work Changes.",
+    ],
+    changesTitle: "Open Changes",
+    changesBody:
+      "Changes is the daily coding surface: file lists, diff, stash, unpushed commits, and the commit composer.\n\nOpen a repo from the library (or Recent), then use the Changes nav item if you left another mode.",
+    changesTips: [
+      "Staged vs working tree tabs control what the diff shows.",
+      "Unresolved conflicts must be fixed before commit.",
+      "Unpushed panel can Push or soft-undo local commits safely.",
+    ],
+    commitTitle: "Commit composer",
+    commitBody:
+      "Write a clear message, optionally with conventional type chips (feat, fix, …) or Suggest message from the file list.\n\nStage all & commit stages everything then commits. ⌘/Ctrl+Enter commits when ready.",
+    commitTips: [
+      "Committing on main/master shows a protect warning — confirm only if intentional.",
+      "Amend is allowed only when the tip commit is still unpushed.",
+      "Co-authored-by lines can be added in the co-authors field.",
+      "Since you left lists commits after your last open of this repo.",
+    ],
+    diffTitle: "Diff, hunks & markers",
+    diffBody:
+      "Select a file to review the diff. On unified view you can Stage hunk / Unstage hunk without staging the whole file.\n\nNew TODO / FIXME / HACK lines in the diff are listed under the viewer. Who owns this? runs a blame summary.",
+    diffTips: [
+      "Split view separates adds and deletes (not line-paired).",
+      "Images get a worktree preview when possible.",
+      "Discard paths is destructive — use it only for throwaway edits.",
+    ],
+    shipTitle: "Safe Ship & sync",
+    shipBody:
+      "Fetch / Pull / Push live in the repository header. Safe Ship scores readiness (conflicts, behind, dirty, detached).\n\nBlocked or caution states ask for confirmation before push. Publish branch sets upstream on first push.",
+    shipTips: [
+      "Force push… uses --force-with-lease only — safer than --force.",
+      "Open menu: Finder, Terminal, or your configured editor.",
+      "Pull may offer stash & pull when local changes would be overwritten.",
+    ],
+    modesTitle: "Repository modes",
+    modesBody:
+      "Tabs switch the workspace: Changes, History, Branches, Remotes, Tags, GitHub.\n\nSame repository, different jobs — no need to leave the window.",
+    modesTips: [
+      "Remotes: add/edit remotes and publish a branch.",
+      "Tags: create, delete, push annotated or lightweight tags.",
+      "GitHub tools need the GitHub CLI (`gh`) signed in.",
+    ],
+    historyTitle: "History tools",
+    historyBody:
+      "Browse commits with dual Gregorian + شمسی dates. Click the short hash to copy the full SHA.\n\nCherry-pick onto HEAD, revert, reset unpushed commits (soft/mixed/hard), or squash several unpushed commits into one.",
+    historyTips: [
+      "Reset/squash refuse to rewrite commits already on upstream.",
+      "Search filters by message or author.",
+      "Select a commit to inspect files and diffs.",
+    ],
+    branchesTitle: "Branches & worktrees",
+    branchesBody:
+      "Create/checkout/rename/delete local branches. Merge into HEAD or rebase onto upstream.\n\nCleanup lists merged or upstream-gone branches (never main/master). Worktrees add linked working directories.",
+    branchesTips: [
+      "Conflicts from merge/rebase land back in Changes for Ours/Theirs.",
+      "The main worktree cannot be removed from the list.",
+      "Scan cleanup after merges to delete finished feature branches.",
+    ],
+    githubTitle: "GitHub tools",
+    githubBody:
+      "Uses `gh` on your machine: auth status, create/checkout PRs, issues, CI checks + re-run, fork, LFS pull/fetch, and a hooks list.\n\nOpen Terminal from auth helper if you still need `gh auth login`.",
+    githubTips: [
+      "Select a PR row to load checks; use Re-run checks when needed.",
+      "Create PR from the current branch with title, base, and draft.",
+      "LFS buttons appear when the repo tracks LFS filters.",
+    ],
+    gitTitle: "Git on this computer",
+    gitBody:
+      "VORIX shells out to the real git binary. If detection fails, set a custom path here.\n\nPasswords and SSH keys stay in your OS credential helper / SSH agent — VORIX does not store them.",
+    gitTips: [
+      "After changing the path, open a repo and Refresh to verify.",
+      "Web mode uses the same idea via the local web-api process.",
+    ],
+    identityTitle: "Git profile",
+    identityBody:
+      "Name and email stamped into new commits. Open a repository first, then edit local identity or also write global ~/.gitconfig.\n\nHistory and the commit card show the same profile avatar.",
+    identityTips: [
+      "Repo-local identity overrides global for that repository only.",
+      "Empty fields clear the local override when you save.",
+    ],
+    doneTitle: "You’re ready",
+    doneBody:
+      "Typical day: Pulse → open a repo → stage/hunks → conventional commit → Safe Ship push → optional PR on GitHub.\n\nRestart this guide anytime from Settings → Guide. The handbook under Guide stays available without running the tour.",
+    doneTips: [
+      "Prefer feature branches over committing on main.",
+      "Use branch cleanup after PRs merge.",
+      "When stuck, read the error toast — messages explain git failures in plain language.",
+    ],
   },
   workspace: {
     history: "历史",
     branches: "分支",
     remotes: "远程",
+    tags: "Tags",
+    github: "GitHub",
     changes: "更改",
     noRepo: "从库中打开一个仓库以开始。",
   },

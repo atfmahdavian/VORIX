@@ -110,6 +110,7 @@ pub async fn pull_repository(
     repository_id: String,
     remote: Option<String>,
     branch: Option<String>,
+    strategy: Option<String>,
     operation_id: Option<String>,
 ) -> Result<(), AppError> {
     let ctx = prepare_repo_operation(&state, &repository_id, operation_id, Some(app)).await?;
@@ -119,6 +120,7 @@ pub async fn pull_repository(
             &ctx.repo_path,
             remote.as_deref(),
             branch.as_deref(),
+            strategy.as_deref(),
             ctx.cancel,
             ctx.progress,
         )
@@ -135,6 +137,7 @@ pub async fn push_repository(
     remote: String,
     branch: String,
     set_upstream: Option<bool>,
+    force_with_lease: Option<bool>,
     operation_id: Option<String>,
 ) -> Result<(), AppError> {
     let ctx = prepare_repo_operation(&state, &repository_id, operation_id, Some(app)).await?;
@@ -145,46 +148,11 @@ pub async fn push_repository(
             &remote,
             &branch,
             set_upstream.unwrap_or(false),
+            force_with_lease.unwrap_or(false),
             ctx.cancel,
             ctx.progress,
         )
         .await
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn stash_push_repository(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    repository_id: String,
-    message: Option<String>,
-    operation_id: Option<String>,
-) -> Result<(), AppError> {
-    let ctx = prepare_repo_operation(&state, &repository_id, operation_id, Some(app)).await?;
-    with_repo_lock(&state, &ctx.repo_path, || async {
-        RemoteService::stash_push(
-            &ctx.runner,
-            &ctx.repo_path,
-            message.as_deref(),
-            ctx.cancel,
-            ctx.progress,
-        )
-        .await
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn stash_pop_repository(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    repository_id: String,
-    operation_id: Option<String>,
-) -> Result<(), AppError> {
-    let ctx = prepare_repo_operation(&state, &repository_id, operation_id, Some(app)).await?;
-    with_repo_lock(&state, &ctx.repo_path, || async {
-        RemoteService::stash_pop(&ctx.runner, &ctx.repo_path, ctx.cancel, ctx.progress).await
     })
     .await
 }

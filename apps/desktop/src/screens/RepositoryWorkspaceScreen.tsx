@@ -9,7 +9,9 @@ import {
 import { BranchesMode } from "@/components/repository/workspace/BranchesMode";
 import { ChangesWorkspace } from "@/components/repository/workspace/ChangesWorkspace";
 import { HistoryMode } from "@/components/repository/workspace/HistoryMode";
+import { PullRequestsMode } from "@/components/repository/workspace/PullRequestsMode";
 import { RemotesMode } from "@/components/repository/workspace/RemotesMode";
+import { TagsMode } from "@/components/repository/workspace/TagsMode";
 import {
   useCommitFilesQuery,
   useInvalidateRepositoryQueries,
@@ -19,13 +21,23 @@ import {
   useRepositoryHistoryQuery,
   useRepositoryIdentityQuery,
   useRepositoryRemotesQuery,
+  useRepositoryStashesQuery,
   useRepositoryStatusQuery,
+  useRepositoryUnpushedQuery,
+  useSettingsQuery,
   useWorkspacesQuery,
 } from "@/hooks/queries";
 import { pullWithStash } from "@/lib/bulk-remote";
 import { explainGitFailure, isLocalChangesBlockingPull } from "@/lib/git-error";
-import { groupStatusEntries, validateCommitMessage } from "@/lib/repository-status";
+import {
+  groupStatusEntries,
+  isWorkingTreeClean,
+  validateCommitMessage,
+} from "@/lib/repository-status";
 import { InvokeError, isNativeBackendAvailable } from "@/lib/invoke";
+import { isProtectedBranch } from "@/lib/protect-branch";
+import { computeSafeShip } from "@/lib/safe-ship";
+import { scanDiffTodos } from "@/lib/todo-scan";
 import { nativeApi } from "@/services/native";
 import { useFeedbackStore } from "@/stores/feedback-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -49,6 +61,56 @@ export function RepositoryWorkspaceScreen() {
   const [sideBySide, setSideBySide] = useState(false);
   const [commitMessage, setCommitMessage] = useState("");
   const [amend, setAmend] = useState(false);
+  const [coAuthors, setCoAuthors] = useState("");
+  const [tags, setTags] = useState<
+    Awaited<ReturnType<typeof nativeApi.listRepositoryTags>>
+  >([]);
+  const [tagsLoading, setTagsLoading] = useState(false);
+  const [prs, setPrs] = useState<
+    Awaited<ReturnType<typeof nativeApi.listRepositoryPullRequests>>
+  >([]);
+  const [prsLoading, setPrsLoading] = useState(false);
+  const [prsError, setPrsError] = useState<string | null>(null);
+  const [githubAuth, setGithubAuth] = useState<
+    Awaited<ReturnType<typeof nativeApi.getGithubAuthStatus>> | null
+  >(null);
+  const [ciChecks, setCiChecks] = useState<
+    Awaited<ReturnType<typeof nativeApi.listRepositoryCiChecks>>
+  >([]);
+  const [ciLoading, setCiLoading] = useState(false);
+  const [selectedPrNumber, setSelectedPrNumber] = useState<number | null>(null);
+  const [issues, setIssues] = useState<
+    Awaited<ReturnType<typeof nativeApi.listRepositoryIssues>>
+  >([]);
+  const [hooks, setHooks] = useState<
+    Awaited<ReturnType<typeof nativeApi.listRepositoryHooks>>
+  >([]);
+  const [worktrees, setWorktrees] = useState<
+    Awaited<ReturnType<typeof nativeApi.listRepositoryWorktrees>>
+  >([]);
+  const [cleanupBranches, setCleanupBranches] = useState<
+    Awaited<ReturnType<typeof nativeApi.listRepositoryCleanupBranches>>
+  >([]);
+  const [sinceYouLeft, setSinceYouLeft] = useState<
+    Awaited<ReturnType<typeof nativeApi.listRepositoryCommitsSince>>
+  >([]);
+  const [sinceYouLeftLoading, setSinceYouLeftLoading] = useState(false);
+  const [blame, setBlame] = useState<
+    Awaited<ReturnType<typeof nativeApi.getRepositoryBlameSummary>> | null
+  >(null);
+  const [blameLoading, setBlameLoading] = useState(false);
+  const [submodules, setSubmodules] = useState<
+    Awaited<ReturnType<typeof nativeApi.listRepositorySubmodules>>
+  >([]);
+  const [lfs, setLfs] = useState<
+    Awaited<ReturnType<typeof nativeApi.getRepositoryLfsStatus>> | null
+  >(null);
+  const [gitignore, setGitignore] = useState("");
+  const [gitignoreSaved, setGitignoreSaved] = useState("");
+  const [filePreview, setFilePreview] = useState<
+    Awaited<ReturnType<typeof nativeApi.readRepositoryFilePreview>> | null
+  >(null);
+  const [filePreviewLoading, setFilePreviewLoading] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
   const [selectedCommit, setSelectedCommit] = useState<string | null>(null);
   const [extraCommits, setExtraCommits] = useState<
@@ -66,11 +128,22 @@ export function RepositoryWorkspaceScreen() {
   } | null>(null);
   const showFeedback = useFeedbackStore((s) => s.show);
 
+  const settingsQuery = useSettingsQuery();
+  const pullStrategy = settingsQuery.data?.pullStrategy ?? "ff-only";
   const statusQuery = useRepositoryStatusQuery(repositoryId);
   const branchesQuery = useRepositoryBranchesQuery(repositoryId);
   const remotesQuery = useRepositoryRemotesQuery(repositoryId);
   const identityQuery = useRepositoryIdentityQuery(repositoryId);
   const historyQuery = useRepositoryHistoryQuery(repositoryId, historySearch);
+  const branchForUnpushed = statusQuery.data?.branch;
+  const unpushedEnabled = Boolean(
+    branchForUnpushed &&
+      !branchForUnpushed.detached &&
+      branchForUnpushed.upstream &&
+      branchForUnpushed.ahead > 0,
+  );
+  const unpushedQuery = useRepositoryUnpushedQuery(repositoryId, unpushedEnabled);
+  const stashesQuery = useRepositoryStashesQuery(repositoryId);
   const commitFilesQuery = useCommitFilesQuery(repositoryId, selectedCommit);
 
   const diffQueryArgs: DiffQuery | null = useMemo(() => {
@@ -98,15 +171,17 @@ export function RepositoryWorkspaceScreen() {
   );
 
   const currentBranch = statusQuery.data?.branch.head ?? null;
-
-  const defaultRemote = remotesQuery.data?.[0]?.name ?? "origin";
-  const commitValidation = validateCommitMessage(commitMessage);
-  const stagedCount = grouped.staged.length;
-
-  useEffect(() => {
-    setExtraCommits([]);
-    setHistoryNextCursor(historyQuery.data?.nextCursor ?? null);
-  }, [historyQuery.dataUpdatedAt, historyQuery.data?.nextCursor, historySearch, repositoryId]);
+  const branchStatus = statusQuery.data?.branch;
+  const canUndoLastCommit = Boolean(
+    branchStatus?.oid &&
+      !branchStatus.detached &&
+      (!branchStatus.upstream || branchStatus.ahead > 0),
+  );
+  const canAmendSafely = Boolean(
+    branchStatus?.oid &&
+      !branchStatus.detached &&
+      (!branchStatus.upstream || branchStatus.ahead > 0),
+  );
 
   const failureDetails = (err: unknown, fallback: string) => {
     const raw =
@@ -118,7 +193,188 @@ export function RepositoryWorkspaceScreen() {
     return explainGitFailure(raw);
   };
 
-  const runMutation = async (fn: () => Promise<void>, successTitle: string) => {
+  const buildCommitMessage = () => {
+    const base = commitMessage.trim();
+    const trailers = coAuthors
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) =>
+        line.toLowerCase().startsWith("co-authored-by:")
+          ? line
+          : `Co-authored-by: ${line}`,
+      );
+    if (trailers.length === 0) return base;
+    return `${base}\n\n${trailers.join("\n")}`;
+  };
+
+  const reloadTags = async () => {
+    if (!repositoryId) return;
+    setTagsLoading(true);
+    try {
+      setTags(await nativeApi.listRepositoryTags(repositoryId));
+    } catch (err) {
+      setError(failureDetails(err, "Could not load tags."));
+    } finally {
+      setTagsLoading(false);
+    }
+  };
+
+  const reloadWorktrees = async () => {
+    if (!repositoryId) return;
+    try {
+      setWorktrees(await nativeApi.listRepositoryWorktrees(repositoryId));
+    } catch {
+      setWorktrees([]);
+    }
+  };
+
+  const reloadCleanupBranches = async () => {
+    if (!repositoryId) return;
+    try {
+      setCleanupBranches(
+        await nativeApi.listRepositoryCleanupBranches(repositoryId),
+      );
+    } catch {
+      setCleanupBranches([]);
+    }
+  };
+
+  const loadSinceYouLeft = async () => {
+    if (!repositoryId) return;
+    setSinceYouLeftLoading(true);
+    try {
+      // Prefer last opened timestamp; fall back to last 2 days of activity.
+      const recent = await nativeApi.listRecentRepositories(40);
+      const openedAt =
+        recent.find((entry) => entry.repositoryId === repositoryId)?.openedAt ??
+        null;
+      const since = openedAt ?? "2 days ago";
+      setSinceYouLeft(
+        await nativeApi.listRepositoryCommitsSince(repositoryId, since, 20),
+      );
+    } catch {
+      setSinceYouLeft([]);
+    } finally {
+      setSinceYouLeftLoading(false);
+    }
+  };
+
+  const loadCiChecks = async (prNumber: number | null) => {
+    if (!repositoryId || prNumber == null) {
+      setCiChecks([]);
+      return;
+    }
+    setCiLoading(true);
+    try {
+      setCiChecks(await nativeApi.listRepositoryCiChecks(repositoryId, prNumber));
+    } catch {
+      setCiChecks([]);
+    } finally {
+      setCiLoading(false);
+    }
+  };
+
+  const reloadGithubTools = async () => {
+    if (!repositoryId) return;
+    setPrsLoading(true);
+    setPrsError(null);
+    try {
+      const [nextPrs, nextSubs, nextLfs, ignore, auth, nextIssues, nextHooks] =
+        await Promise.all([
+          nativeApi.listRepositoryPullRequests(repositoryId).catch((err) => {
+            setPrsError(failureDetails(err, "Could not list pull requests."));
+            return [] as Awaited<
+              ReturnType<typeof nativeApi.listRepositoryPullRequests>
+            >;
+          }),
+          nativeApi.listRepositorySubmodules(repositoryId),
+          nativeApi.getRepositoryLfsStatus(repositoryId),
+          nativeApi.getRepositoryGitignore(repositoryId),
+          nativeApi.getGithubAuthStatus().catch(() => null),
+          nativeApi.listRepositoryIssues(repositoryId, "open").catch(() => []),
+          nativeApi.listRepositoryHooks(repositoryId).catch(() => []),
+        ]);
+      setPrs(nextPrs);
+      setSubmodules(nextSubs);
+      setLfs(nextLfs);
+      setGitignore(ignore);
+      setGitignoreSaved(ignore);
+      setGithubAuth(auth);
+      setIssues(nextIssues);
+      setHooks(nextHooks);
+      if (selectedPrNumber != null) {
+        await loadCiChecks(selectedPrNumber);
+      }
+    } catch (err) {
+      setError(failureDetails(err, "Could not load GitHub tools."));
+    } finally {
+      setPrsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (mode === "tags") void reloadTags();
+    if (mode === "github") void reloadGithubTools();
+    if (mode === "branches") {
+      void reloadWorktrees();
+      void reloadCleanupBranches();
+    }
+    if (mode === "changes") void loadSinceYouLeft();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, repositoryId]);
+
+  useEffect(() => {
+    setBlame(null);
+  }, [selectedPath, repositoryId]);
+
+  useEffect(() => {
+    if (!repositoryId || !selectedPath || mode !== "changes") {
+      setFilePreview(null);
+      return;
+    }
+    if (!/\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(selectedPath)) {
+      setFilePreview(null);
+      return;
+    }
+    let cancelled = false;
+    setFilePreviewLoading(true);
+    void nativeApi
+      .readRepositoryFilePreview(repositoryId, selectedPath)
+      .then((preview) => {
+        if (!cancelled) setFilePreview(preview);
+      })
+      .catch(() => {
+        if (!cancelled) setFilePreview(null);
+      })
+      .finally(() => {
+        if (!cancelled) setFilePreviewLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [repositoryId, selectedPath, mode, statusQuery.dataUpdatedAt]);
+
+  const defaultRemote = remotesQuery.data?.[0]?.name ?? "origin";
+  const commitValidation = validateCommitMessage(commitMessage);
+  const stagedCount = grouped.staged.length;
+
+  useEffect(() => {
+    setExtraCommits([]);
+    setHistoryNextCursor(historyQuery.data?.nextCursor ?? null);
+  }, [historyQuery.dataUpdatedAt, historyQuery.data?.nextCursor, historySearch, repositoryId]);
+
+  const runMutation = async (
+    fn: () => Promise<void>,
+    successTitle: string,
+    options?: {
+      successDetail?: string | ((statusAhead: number, needsPublish: boolean) => string | undefined);
+      successAction?: (
+        statusAhead: number,
+        needsPublish: boolean,
+      ) => { run: () => void; label: string } | null;
+    },
+  ) => {
     if (!repositoryId || busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -126,18 +382,56 @@ export function RepositoryWorkspaceScreen() {
     try {
       await fn();
       await invalidateRepo(repositoryId, workspaceId);
-      await statusQuery.refetch();
-      showFeedback("success", successTitle);
+      const refreshed = await statusQuery.refetch();
+      const branch = refreshed.data?.branch;
+      const statusAhead =
+        branch && !branch.detached ? Math.max(0, branch.ahead) : 0;
+      const needsPublish = Boolean(
+        branch?.head && !branch.detached && !branch.upstream,
+      );
+      const detail =
+        typeof options?.successDetail === "function"
+          ? options.successDetail(statusAhead, needsPublish)
+          : options?.successDetail;
+      const action = options?.successAction?.(statusAhead, needsPublish);
+      showFeedback(
+        "success",
+        successTitle,
+        detail,
+        action?.run,
+        action?.label,
+      );
     } catch (err) {
       const details = failureDetails(err, "Operation failed.");
       setError(details);
       showFeedback("error", successTitle, details, () => {
-        void runMutation(fn, successTitle);
+        void runMutation(fn, successTitle, options);
       });
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
+  };
+
+  const commitSuccessOptions = {
+    successDetail: (ahead: number, needsPublish: boolean) => {
+      if (needsPublish) {
+        return "This branch is only on your machine — publish it to share the commit.";
+      }
+      if (ahead > 0) {
+        return `${ahead} commit${ahead === 1 ? "" : "s"} ready to push to the remote.`;
+      }
+      return undefined;
+    },
+    successAction: (ahead: number, needsPublish: boolean) => {
+      if (needsPublish) {
+        return { run: () => runPush(true), label: "Publish" };
+      }
+      if (ahead > 0) {
+        return { run: () => runPush(false), label: `Push ${ahead}` };
+      }
+      return null;
+    },
   };
 
   const runPull = async (remote: string | null, branch: string | null) => {
@@ -152,7 +446,7 @@ export function RepositoryWorkspaceScreen() {
     setBusy(true);
     setError(null);
     try {
-      await nativeApi.pullRepository(repositoryId, remote, branch);
+      await nativeApi.pullRepository(repositoryId, remote, branch, pullStrategy);
       await invalidateRepo(repositoryId, workspaceId);
       await statusQuery.refetch();
       showFeedback("success", "Pulled");
@@ -203,12 +497,33 @@ export function RepositoryWorkspaceScreen() {
     }
   };
 
-  const runPush = (setUpstream: boolean) => {
+  const runPush = (setUpstream: boolean, forceWithLease = false) => {
     if (!currentBranch) {
       const details = "Check out a branch before pushing.";
       setError(details);
       showFeedback("error", "Push failed", details);
       return;
+    }
+    const ship = computeSafeShip({
+      branch: statusQuery.data?.branch,
+      dirty: statusQuery.data ? !isWorkingTreeClean(statusQuery.data) : false,
+      conflictCount: grouped.conflicted.length,
+      needsPublish: Boolean(
+        statusQuery.data?.branch.head &&
+          !statusQuery.data.branch.detached &&
+          !statusQuery.data.branch.upstream,
+      ),
+    });
+    if (ship.tone === "blocked") {
+      const ok = window.confirm(
+        `Safe Ship blocked (${ship.score}/100)\n\n${ship.reasons.join("\n")}\n\nPush anyway?`,
+      );
+      if (!ok) return;
+    } else if (ship.tone === "caution" && !forceWithLease) {
+      const ok = window.confirm(
+        `Safe Ship caution (${ship.score}/100)\n\n${ship.reasons.join("\n")}\n\nContinue push?`,
+      );
+      if (!ok) return;
     }
     void runMutation(
       () =>
@@ -217,8 +532,13 @@ export function RepositoryWorkspaceScreen() {
           defaultRemote,
           currentBranch,
           setUpstream,
+          forceWithLease,
         ),
-      setUpstream ? "Branch published" : "Pushed",
+      forceWithLease
+        ? "Force-pushed (with lease)"
+        : setUpstream
+          ? "Branch published"
+          : "Pushed",
     );
   };
 
@@ -319,6 +639,21 @@ export function RepositoryWorkspaceScreen() {
         onPull={() => void runPull(null, currentBranch)}
         onPush={() => runPush(false)}
         onPublish={() => runPush(true)}
+        onForcePush={() => runPush(false, true)}
+        onOpenInSystem={(action) =>
+          void runMutation(
+            () => nativeApi.openRepositoryInSystem(repositoryId, action),
+            action === "reveal"
+              ? "Opened in Finder"
+              : action === "terminal"
+                ? "Opened in Terminal"
+                : "Opened in editor",
+          )
+        }
+        dirty={
+          statusQuery.data ? !isWorkingTreeClean(statusQuery.data) : false
+        }
+        conflictCount={grouped.conflicted.length}
       />
 
       {mode === "changes" ? (
@@ -334,30 +669,114 @@ export function RepositoryWorkspaceScreen() {
           diff={diffQuery.data}
           diffLoading={diffQuery.isLoading}
           diffError={diffError}
+          filePreview={filePreview}
+          filePreviewLoading={filePreviewLoading}
           commitMessage={commitMessage}
           amend={amend}
           onCommitMessage={setCommitMessage}
           onAmend={setAmend}
+          coAuthors={coAuthors}
+          onCoAuthors={setCoAuthors}
+          canAmendSafely={canAmendSafely}
           stagedCount={stagedCount}
-          commitDisabled={
-            !commitValidation.valid || busy || (stagedCount === 0 && !amend)
-          }
+          branchName={currentBranch}
+          messageInvalid={!commitValidation.valid}
           commitHint={commitValidation.error}
-          onCommit={() =>
+          aheadCount={branchStatus && !branchStatus.detached ? branchStatus.ahead : 0}
+          needsPublish={Boolean(
+            branchStatus?.head && !branchStatus.detached && !branchStatus.upstream,
+          )}
+          unpushedCommits={unpushedQuery.data ?? []}
+          unpushedLoading={unpushedQuery.isPending || unpushedQuery.isFetching}
+          onPush={() => runPush(false)}
+          onPublish={() => runPush(true)}
+          onUndoUnpushedCount={(count) =>
             void runMutation(async () => {
-              await nativeApi.commitRepository(
+              const result = await nativeApi.undoUnpushedCommitsRepository(
                 repositoryId,
-                commitMessage.trim(),
-                amend,
+                count,
               );
-              setCommitMessage("");
               setAmend(false);
-            }, "Committed")
+              setCommitMessage(count === 1 ? result.message : "");
+            }, count === 1 ? "Undid last commit" : `Undid ${count} commits`)
+          }
+          onOpenUnpushedCommit={(hash) => {
+            setSelectedCommit(hash);
+            setRepositoryMode("history");
+          }}
+          onCommit={() => {
+            if (
+              isProtectedBranch(currentBranch) &&
+              !window.confirm(
+                `Commit directly on ${currentBranch}? Prefer a feature branch when you can.`,
+              )
+            ) {
+              return;
+            }
+            void runMutation(
+              async () => {
+                await nativeApi.commitRepository(
+                  repositoryId,
+                  buildCommitMessage(),
+                  amend,
+                );
+                setCommitMessage("");
+                setCoAuthors("");
+                setAmend(false);
+              },
+              "Committed",
+              commitSuccessOptions,
+            );
+          }}
+          onStageAllAndCommit={() => {
+            if (
+              isProtectedBranch(currentBranch) &&
+              !window.confirm(
+                `Commit directly on ${currentBranch}? Prefer a feature branch when you can.`,
+              )
+            ) {
+              return;
+            }
+            void runMutation(
+              async () => {
+                await nativeApi.stageAllRepositoryPaths(repositoryId);
+                await nativeApi.commitRepository(
+                  repositoryId,
+                  buildCommitMessage(),
+                  false,
+                );
+                setCommitMessage("");
+                setCoAuthors("");
+                setAmend(false);
+              },
+              "Committed",
+              commitSuccessOptions,
+            );
+          }}
+          canUndoLastCommit={canUndoLastCommit}
+          onUndoLastCommit={() =>
+            void runMutation(async () => {
+              const result = await nativeApi.undoLastCommitRepository(repositoryId);
+              setAmend(false);
+              setCommitMessage(result.message);
+            }, "Undid last commit")
           }
           onStage={(paths) =>
             void runMutation(
               () => nativeApi.stageRepositoryPaths(repositoryId, paths),
               "Staged",
+            )
+          }
+          onStageHunk={(patch) =>
+            void runMutation(
+              () => nativeApi.applyRepositoryPatch(repositoryId, patch, true, false),
+              "Hunk staged",
+            )
+          }
+          onUnstageHunk={(patch) =>
+            void runMutation(
+              () => nativeApi.applyRepositoryPatch(repositoryId, patch, true, true),
+              "Hunk unstaged",
             )
           }
           onStageAll={() =>
@@ -390,7 +809,69 @@ export function RepositoryWorkspaceScreen() {
               "Discarded changes",
             )
           }
+          onResolveOurs={(paths) =>
+            void runMutation(
+              () =>
+                nativeApi.resolveConflictPaths(repositoryId, paths, "ours"),
+              "Resolved using ours",
+            )
+          }
+          onResolveTheirs={(paths) =>
+            void runMutation(
+              () =>
+                nativeApi.resolveConflictPaths(repositoryId, paths, "theirs"),
+              "Resolved using theirs",
+            )
+          }
           busy={busy}
+          stashes={stashesQuery.data ?? []}
+          stashesLoading={stashesQuery.isPending}
+          onStash={(message) =>
+            void runMutation(
+              () =>
+                nativeApi.stashPushRepository(
+                  repositoryId,
+                  message || "VORIX: stash",
+                ),
+              "Changes stashed",
+            )
+          }
+          onStashApply={(stashRef) =>
+            void runMutation(
+              () => nativeApi.stashApplyRepository(repositoryId, stashRef),
+              "Stash applied",
+            )
+          }
+          onStashPop={(stashRef) =>
+            void runMutation(
+              () => nativeApi.stashPopRepository(repositoryId, undefined, stashRef),
+              "Stash popped",
+            )
+          }
+          onStashDrop={(stashRef) =>
+            void runMutation(
+              () => nativeApi.stashDropRepository(repositoryId, stashRef),
+              "Stash dropped",
+            )
+          }
+          todoHits={scanDiffTodos(diffQuery.data)}
+          sinceYouLeft={sinceYouLeft}
+          sinceYouLeftLoading={sinceYouLeftLoading}
+          onOpenSinceCommit={(hash) => {
+            setSelectedCommit(hash);
+            setRepositoryMode("history");
+          }}
+          blame={blame}
+          blameLoading={blameLoading}
+          onLoadBlame={() => {
+            if (!selectedPath) return;
+            setBlameLoading(true);
+            void nativeApi
+              .getRepositoryBlameSummary(repositoryId, selectedPath)
+              .then(setBlame)
+              .catch(() => setBlame(null))
+              .finally(() => setBlameLoading(false));
+          }}
         />
       ) : null}
 
@@ -408,6 +889,38 @@ export function RepositoryWorkspaceScreen() {
               : null
           }
           commits={[...(historyQuery.data?.commits ?? []), ...extraCommits]}
+          unpushedHashes={new Set((unpushedQuery.data ?? []).map((c) => c.hash))}
+          onPushUnpushed={
+            (unpushedQuery.data?.length ?? 0) > 0 ? () => runPush(false) : undefined
+          }
+          onCherryPick={(hash) =>
+            void runMutation(
+              () => nativeApi.cherryPickRepositoryCommit(repositoryId, hash),
+              "Cherry-picked",
+            )
+          }
+          onRevert={(hash) =>
+            void runMutation(
+              () => nativeApi.revertRepositoryCommit(repositoryId, hash),
+              "Reverted",
+            )
+          }
+          onReset={(hash, mode) =>
+            void runMutation(
+              () => nativeApi.resetRepositoryToCommit(repositoryId, hash, mode),
+              `Reset (${mode})`,
+            )
+          }
+          onSquash={(count, message) =>
+            void runMutation(async () => {
+              await nativeApi.squashUnpushedCommitsRepository(
+                repositoryId,
+                count,
+                message,
+              );
+            }, `Squashed ${count} commits`)
+          }
+          unpushedCount={unpushedQuery.data?.length ?? 0}
           selectedCommit={selectedCommit}
           onSelectCommit={(hash) => {
             setSelectedCommit(hash);
@@ -449,6 +962,7 @@ export function RepositoryWorkspaceScreen() {
           loading={branchesQuery.isLoading}
           branches={branchesQuery.data ?? []}
           currentBranch={statusQuery.data?.branch.head}
+          busy={busy}
           onCheckout={(name) =>
             void runMutation(
               () => nativeApi.checkoutRepositoryBranch(repositoryId, name),
@@ -468,10 +982,188 @@ export function RepositoryWorkspaceScreen() {
             )
           }
           onDelete={(name) =>
+            void runMutation(async () => {
+              await nativeApi.deleteRepositoryBranch(repositoryId, name);
+              await reloadCleanupBranches();
+            }, "Branch deleted")
+          }
+          onMerge={(source, ffOnly) =>
             void runMutation(
-              () => nativeApi.deleteRepositoryBranch(repositoryId, name),
-              "Branch deleted",
+              () => nativeApi.mergeRepositoryBranch(repositoryId, source, ffOnly),
+              "Merged",
             )
+          }
+          upstream={statusQuery.data?.branch.upstream}
+          onRebase={(onto) =>
+            void runMutation(
+              () => nativeApi.rebaseRepositoryBranch(repositoryId, onto),
+              "Rebased",
+            )
+          }
+          worktrees={worktrees}
+          cleanupBranches={cleanupBranches}
+          onRefreshWorktrees={() => void reloadWorktrees()}
+          onRefreshCleanup={() => void reloadCleanupBranches()}
+          onAddWorktree={({ path, branch, createBranch }) =>
+            void runMutation(async () => {
+              await nativeApi.addRepositoryWorktree(
+                repositoryId,
+                path,
+                branch,
+                createBranch,
+              );
+              await reloadWorktrees();
+            }, "Worktree added")
+          }
+          onRemoveWorktree={(path) =>
+            void runMutation(async () => {
+              await nativeApi.removeRepositoryWorktree(repositoryId, path, true);
+              await reloadWorktrees();
+            }, "Worktree removed")
+          }
+        />
+      ) : null}
+
+      {mode === "tags" ? (
+        <TagsMode
+          loading={tagsLoading}
+          tags={tags}
+          defaultRemote={defaultRemote}
+          busy={busy}
+          onRefresh={() => void reloadTags()}
+          onCreate={(name, message) =>
+            void runMutation(async () => {
+              await nativeApi.createRepositoryTag(
+                repositoryId,
+                name,
+                message || null,
+                null,
+              );
+              await reloadTags();
+            }, "Tag created")
+          }
+          onDelete={(name) =>
+            void runMutation(async () => {
+              await nativeApi.deleteRepositoryTag(repositoryId, name);
+              await reloadTags();
+            }, "Tag deleted")
+          }
+          onPush={(name) =>
+            void runMutation(
+              () => nativeApi.pushRepositoryTag(repositoryId, defaultRemote, name),
+              "Tag pushed",
+            )
+          }
+        />
+      ) : null}
+
+      {mode === "github" ? (
+        <PullRequestsMode
+          loading={prsLoading}
+          error={prsError}
+          pullRequests={prs}
+          issues={issues}
+          hooks={hooks}
+          auth={githubAuth}
+          ciChecks={ciChecks}
+          ciLoading={ciLoading}
+          selectedPrNumber={selectedPrNumber}
+          submodules={submodules}
+          lfs={lfs}
+          gitignore={gitignore}
+          gitignoreDirty={gitignore !== gitignoreSaved}
+          currentBranch={currentBranch}
+          defaultBase="main"
+          busy={busy}
+          onRefresh={() => void reloadGithubTools()}
+          onOpenPr={(url) => {
+            void import("@tauri-apps/plugin-opener")
+              .then(({ openUrl }) => openUrl(url))
+              .catch(() => {
+                window.open(url, "_blank", "noopener,noreferrer");
+              });
+          }}
+          onSelectPr={(number) => {
+            setSelectedPrNumber(number);
+            void loadCiChecks(number);
+          }}
+          onCheckoutPr={(number) =>
+            void runMutation(
+              () => nativeApi.checkoutRepositoryPullRequest(repositoryId, number),
+              `Checked out PR #${number}`,
+            )
+          }
+          onRerunChecks={(prNumber) =>
+            void runMutation(async () => {
+              await nativeApi.rerunRepositoryCiChecks(repositoryId, prNumber);
+              await loadCiChecks(prNumber);
+            }, "Re-ran checks")
+          }
+          onCreateIssue={({ title, body }) =>
+            void runMutation(async () => {
+              const created = await nativeApi.createRepositoryIssue(
+                repositoryId,
+                title,
+                body || null,
+              );
+              await reloadGithubTools();
+              if (created.url) {
+                void import("@tauri-apps/plugin-opener")
+                  .then(({ openUrl }) => openUrl(created.url))
+                  .catch(() => {
+                    window.open(created.url, "_blank", "noopener,noreferrer");
+                  });
+              }
+            }, "Issue created")
+          }
+          onPullLfs={() =>
+            void runMutation(
+              () => nativeApi.pullRepositoryLfs(repositoryId),
+              "LFS pull done",
+            )
+          }
+          onFetchLfs={() =>
+            void runMutation(
+              () => nativeApi.fetchRepositoryLfs(repositoryId),
+              "LFS fetch done",
+            )
+          }
+          onCreatePr={({ title, body, base, draft }) =>
+            void runMutation(async () => {
+              const created = await nativeApi.createRepositoryPullRequest(
+                repositoryId,
+                title,
+                body || null,
+                base || null,
+                draft,
+              );
+              await reloadGithubTools();
+              if (created.url) {
+                void import("@tauri-apps/plugin-opener")
+                  .then(({ openUrl }) => openUrl(created.url))
+                  .catch(() => {
+                    window.open(created.url, "_blank", "noopener,noreferrer");
+                  });
+              }
+            }, "Pull request created")
+          }
+          onFork={() =>
+            void runMutation(async () => {
+              await nativeApi.forkRepositoryOnGithub(repositoryId);
+            }, "Fork created on GitHub")
+          }
+          onLoginHelper={() =>
+            void runMutation(
+              () => nativeApi.openRepositoryInSystem(repositoryId, "terminal"),
+              "Terminal opened — run: gh auth login",
+            )
+          }
+          onGitignoreChange={setGitignore}
+          onSaveGitignore={() =>
+            void runMutation(async () => {
+              await nativeApi.setRepositoryGitignore(repositoryId, gitignore);
+              setGitignoreSaved(gitignore);
+            }, "Saved .gitignore")
           }
         />
       ) : null}

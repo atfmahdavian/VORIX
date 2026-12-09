@@ -1,5 +1,6 @@
+import { useState } from "react";
 import type { FileDiff, GitIdentity } from "@gitmanager/shared-types";
-import { Button, EmptyState, Input, LoadingState } from "@gitmanager/ui";
+import { Button, Dialog, EmptyState, Input, LoadingState } from "@gitmanager/ui";
 import { DiffViewer } from "@/components/repository/DiffViewer";
 import { VorixMotionArt } from "@/components/art/VorixMotionArt";
 import {
@@ -20,6 +21,13 @@ export interface HistoryModeProps {
   loading: boolean;
   error?: string | null;
   commits: CommitRow[];
+  unpushedHashes?: Set<string>;
+  onPushUnpushed?: () => void;
+  onCherryPick?: (hash: string) => void;
+  onRevert?: (hash: string) => void;
+  onReset?: (hash: string, mode: "soft" | "mixed" | "hard") => void;
+  onSquash?: (count: number, message: string) => void;
+  unpushedCount?: number;
   selectedCommit: string | null;
   onSelectCommit: (hash: string) => void;
   selectedPath: string | null;
@@ -40,6 +48,13 @@ export function HistoryMode({
   loading,
   error = null,
   commits,
+  unpushedHashes,
+  onPushUnpushed,
+  onCherryPick,
+  onRevert,
+  onReset,
+  onSquash,
+  unpushedCount = 0,
   selectedCommit,
   onSelectCommit,
   selectedPath,
@@ -53,13 +68,23 @@ export function HistoryMode({
   identity = null,
   identityLoading = false,
 }: HistoryModeProps) {
+  const [resetTarget, setResetTarget] = useState<string | null>(null);
+  const [squashOpen, setSquashOpen] = useState(false);
+  const [squashCount, setSquashCount] = useState(
+    Math.min(2, Math.max(2, unpushedCount || 2)),
+  );
+  const [squashMessage, setSquashMessage] = useState("");
   const activeCommit =
     commits.find((commit) => commit.hash === selectedCommit) ?? null;
   const activeDates = activeCommit
     ? formatDualCalendarDate(activeCommit.authoredAt)
     : null;
+  const isUnpushed = Boolean(
+    activeCommit && unpushedHashes?.has(activeCommit.hash),
+  );
 
   return (
+    <>
     <ResizableColumns
       storageKey="history"
       className="min-h-0 flex-1"
@@ -87,6 +112,18 @@ export function HistoryMode({
                   value={search}
                   onChange={(e) => onSearch(e.target.value)}
                 />
+                {unpushedHashes && unpushedHashes.size > 0 ? (
+                  <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-accent)_35%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-accent)_8%,transparent)] px-2 py-1.5">
+                    <p className="text-[11px] font-medium text-[var(--color-accent)]">
+                      {unpushedHashes.size} unpushed
+                    </p>
+                    {onPushUnpushed ? (
+                      <Button size="sm" onClick={onPushUnpushed}>
+                        Push {unpushedHashes.size}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
               {loading ? (
                 <LoadingState className="p-4" label="Loading history…" />
@@ -137,8 +174,15 @@ export function HistoryMode({
                                 <p className="min-w-0 truncate text-[13px] font-medium text-[var(--color-text)]">
                                   {commit.subject}
                                 </p>
-                                <span className="shrink-0 forge-mono text-[10px] text-[var(--color-text-subtle)]">
-                                  {commit.shortHash}
+                                <span className="flex shrink-0 items-center gap-1">
+                                  {unpushedHashes?.has(commit.hash) ? (
+                                    <span className="rounded-full bg-[var(--color-accent-muted)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--color-accent)]">
+                                      unpushed
+                                    </span>
+                                  ) : null}
+                                  <span className="forge-mono text-[10px] text-[var(--color-text-subtle)]">
+                                    {commit.shortHash}
+                                  </span>
                                 </span>
                               </div>
                               <p className="mt-0.5 truncate text-[11px] text-[var(--color-text-muted)]">
@@ -199,9 +243,59 @@ export function HistoryMode({
                       </p>
                     ) : null}
                   </div>
-                  <span className="shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 forge-mono text-[10px] text-[var(--color-accent)]">
-                    {activeCommit.shortHash}
-                  </span>
+                  <button
+                    type="button"
+                    className="shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 forge-mono text-[10px] text-[var(--color-accent)] hover:border-[var(--color-accent)]"
+                    title="Copy full SHA"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(activeCommit.hash);
+                    }}
+                  >
+                    {activeCommit.shortHash} · copy
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1">
+                  {onCherryPick ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onCherryPick(activeCommit.hash)}
+                    >
+                      Cherry-pick
+                    </Button>
+                  ) : null}
+                  {onRevert ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onRevert(activeCommit.hash)}
+                    >
+                      Revert
+                    </Button>
+                  ) : null}
+                  {onReset && isUnpushed ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setResetTarget(activeCommit.hash)}
+                    >
+                      Reset to…
+                    </Button>
+                  ) : null}
+                  {onSquash && unpushedCount >= 2 ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setSquashCount(Math.min(unpushedCount, Math.max(2, unpushedCount)));
+                        setSquashMessage(activeCommit.subject);
+                        setSquashOpen(true);
+                      }}
+                    >
+                      Squash unpushed
+                    </Button>
+                  ) : null}
                 </div>
 
                 <div className="flex items-start gap-2">
@@ -284,5 +378,103 @@ export function HistoryMode({
         },
       ]}
     />
+    <Dialog
+      open={Boolean(resetTarget)}
+      title="Reset to this commit?"
+      description="Soft keeps changes staged. Mixed unstages them. Hard discards worktree changes."
+      onClose={() => setResetTarget(null)}
+      footer={
+        <>
+          <Button variant="secondary" onClick={() => setResetTarget(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              if (resetTarget && onReset) onReset(resetTarget, "soft");
+              setResetTarget(null);
+            }}
+          >
+            Soft
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              if (resetTarget && onReset) onReset(resetTarget, "mixed");
+              setResetTarget(null);
+            }}
+          >
+            Mixed
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              if (resetTarget && onReset) onReset(resetTarget, "hard");
+              setResetTarget(null);
+            }}
+          >
+            Hard
+          </Button>
+        </>
+      }
+    >
+      <p className="forge-mono text-xs text-[var(--color-text-muted)]">
+        {resetTarget?.slice(0, 12)}
+      </p>
+    </Dialog>
+    <Dialog
+      open={squashOpen}
+      title="Squash unpushed commits"
+      description="Combines the newest local commits into one. Published history is never rewritten."
+      onClose={() => setSquashOpen(false)}
+      footer={
+        <>
+          <Button variant="secondary" onClick={() => setSquashOpen(false)}>
+            Cancel
+          </Button>
+          <Button
+            disabled={!squashMessage.trim() || squashCount < 2}
+            onClick={() => {
+              if (onSquash && squashMessage.trim()) {
+                onSquash(squashCount, squashMessage.trim());
+                setSquashOpen(false);
+              }
+            }}
+          >
+            Squash
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-2">
+        <label className="block text-[11px] text-[var(--color-text-muted)]">
+          Commits to squash (max {unpushedCount})
+          <Input
+            className="mt-1"
+            type="number"
+            min={2}
+            max={Math.max(2, unpushedCount)}
+            value={squashCount}
+            onChange={(e) =>
+              setSquashCount(
+                Math.min(
+                  unpushedCount,
+                  Math.max(2, Number(e.target.value) || 2),
+                ),
+              )
+            }
+          />
+        </label>
+        <label className="block text-[11px] text-[var(--color-text-muted)]">
+          New message
+          <Input
+            className="mt-1"
+            value={squashMessage}
+            onChange={(e) => setSquashMessage(e.target.value)}
+          />
+        </label>
+      </div>
+    </Dialog>
+    </>
   );
 }

@@ -177,6 +177,61 @@ impl StagingService {
             .await?;
         Ok(())
     }
+
+    /// Apply a unified patch to the index (`--cached`) and/or reverse it.
+    pub async fn apply_patch(
+        runner: &GitRunner,
+        repo_path: &Path,
+        patch: &str,
+        cached: bool,
+        reverse: bool,
+        cancel: Option<Arc<AtomicBool>>,
+        progress: Option<StderrProgressCallback>,
+    ) -> AppResult<()> {
+        if patch.trim().is_empty() {
+            return Err(AppError::Validation {
+                details: "Patch is empty.".into(),
+            });
+        }
+        let tmp = std::env::temp_dir().join(format!(
+            "vorix-patch-{}-{}.diff",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0)
+        ));
+        tokio::fs::write(&tmp, patch)
+            .await
+            .map_err(|err| AppError::Internal {
+                details: format!("Could not write patch file: {err}"),
+            })?;
+        let mut args = vec!["apply".into()];
+        if cached {
+            args.push("--cached".into());
+        }
+        if reverse {
+            args.push("--reverse".into());
+        }
+        args.push(tmp.to_string_lossy().into_owned());
+        let result = runner
+            .run(GitCommandSpec {
+                args,
+                cwd: Some(repo_path.to_path_buf()),
+                timeout: default_timeout(),
+                cancel,
+                on_stderr_progress: progress,
+            })
+            .await;
+        let _ = tokio::fs::remove_file(&tmp).await;
+        let output = result?;
+        if output.exit_code != 0 {
+            return Err(AppError::GitExecutionFailed {
+                details: output.stderr.trim().to_string(),
+            });
+        }
+        Ok(())
+    }
 }
 
 fn validate_repo_relative_paths(paths: &[String]) -> AppResult<()> {

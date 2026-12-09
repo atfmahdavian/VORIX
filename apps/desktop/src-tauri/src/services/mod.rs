@@ -8,12 +8,14 @@ pub mod git_progress;
 pub mod group_service;
 pub mod history_service;
 pub mod identity_service;
+pub mod integration_service;
 pub mod remote_service;
 pub mod repo_context;
 pub mod repo_lock;
 pub mod repository;
 pub mod settings;
 pub mod staging;
+pub mod stash_service;
 pub mod status_service;
 pub mod workspace;
 

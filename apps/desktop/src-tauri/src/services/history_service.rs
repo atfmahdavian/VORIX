@@ -55,6 +55,22 @@ pub struct WorkspaceContributorActivity {
     pub max_commits_per_repo: u32,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BlameAuthor {
+    pub name: String,
+    pub email: String,
+    pub lines: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BlameSummary {
+    pub path: String,
+    pub total_lines: u32,
+    pub authors: Vec<BlameAuthor>,
+}
+
 pub struct HistoryService;
 
 impl HistoryService {
@@ -72,16 +88,58 @@ impl HistoryService {
         // both filters separately and merge unique commits by hash.
         let page = if let Some(query) = search {
             let by_message =
-                fetch_commit_page(runner, repo_path, limit, cursor, Some(("grep", query))).await?;
-            let by_author =
-                fetch_commit_page(runner, repo_path, limit, cursor, Some(("author", query)))
+                fetch_commit_page(runner, repo_path, limit, cursor, Some(("grep", query)), None)
                     .await?;
+            let by_author = fetch_commit_page(
+                runner,
+                repo_path,
+                limit,
+                cursor,
+                Some(("author", query)),
+                None,
+            )
+            .await?;
             merge_commit_pages(by_message, by_author, limit)
         } else {
-            fetch_commit_page(runner, repo_path, limit, cursor, None).await?
+            fetch_commit_page(runner, repo_path, limit, cursor, None, None).await?
         };
 
         Ok(page)
+    }
+
+    /// Commits on HEAD that are not on the upstream (`@{upstream}..HEAD`).
+    /// Empty when there is no upstream or nothing is ahead.
+    pub async fn list_unpushed_commits(
+        runner: &GitRunner,
+        repo_path: &Path,
+        limit: u32,
+    ) -> AppResult<Vec<CommitSummary>> {
+        let limit = limit.clamp(1, 200);
+        let upstream = runner
+            .run(GitCommandSpec::with_default_timeout(
+                vec![
+                    "rev-parse".into(),
+                    "--verify".into(),
+                    "--quiet".into(),
+                    "@{upstream}".into(),
+                ],
+                Some(repo_path.to_path_buf()),
+            ))
+            .await?;
+        if upstream.exit_code != 0 {
+            return Ok(Vec::new());
+        }
+
+        let page = fetch_commit_page(
+            runner,
+            repo_path,
+            limit,
+            None,
+            None,
+            Some("@{upstream}..HEAD"),
+        )
+        .await?;
+        Ok(page.commits)
     }
 
     pub async fn commit_files(
@@ -174,6 +232,108 @@ impl HistoryService {
             .await?;
 
         Ok(parse_contributor_numstat(&output.stdout))
+    }
+
+    /// Commits on HEAD since an ISO datetime or relative date (`2 days ago`).
+    pub async fn list_commits_since(
+        runner: &GitRunner,
+        repo_path: &Path,
+        since: &str,
+        limit: u32,
+    ) -> AppResult<Vec<CommitSummary>> {
+        let since = since.trim();
+        if since.is_empty() {
+            return Err(AppError::Validation {
+                details: "Since timestamp is required.".into(),
+            });
+        }
+        let limit = limit.clamp(1, 100);
+        let output = runner
+            .run_checked(GitCommandSpec::with_default_timeout(
+                vec![
+                    "log".into(),
+                    format!("--since={since}"),
+                    format!("-{limit}"),
+                    "--decorate=short".into(),
+                    "--pretty=format:%x1e%H%x1f%h%x1f%s%x1f%b%x1f%an%x1f%ae%x1f%aI%x1f%P%x1f%D"
+                        .into(),
+                ],
+                Some(repo_path.to_path_buf()),
+            ))
+            .await?;
+        Ok(parse_commit_log(&output.stdout))
+    }
+
+    /// Line ownership summary via `git blame --line-porcelain`.
+    pub async fn blame_summary(
+        runner: &GitRunner,
+        repo_path: &Path,
+        path: &str,
+    ) -> AppResult<BlameSummary> {
+        let path = path.trim();
+        if path.is_empty() {
+            return Err(AppError::Validation {
+                details: "Path is required.".into(),
+            });
+        }
+        let output = runner
+            .run(GitCommandSpec::with_default_timeout(
+                vec![
+                    "blame".into(),
+                    "--line-porcelain".into(),
+                    "--".into(),
+                    path.into(),
+                ],
+                Some(repo_path.to_path_buf()),
+            ))
+            .await?;
+        if output.exit_code != 0 {
+            return Err(AppError::GitExecutionFailed {
+                details: output.stderr.trim().to_string(),
+            });
+        }
+        Ok(parse_blame_summary(path, &output.stdout))
+    }
+}
+
+fn parse_blame_summary(path: &str, stdout: &str) -> BlameSummary {
+    let mut authors: HashMap<String, BlameAuthor> = HashMap::new();
+    let mut current_name = String::new();
+    let mut current_email = String::new();
+    let mut total = 0u32;
+
+    for line in stdout.lines() {
+        if let Some(name) = line.strip_prefix("author ") {
+            current_name = name.to_string();
+        } else if let Some(email) = line.strip_prefix("author-mail ") {
+            current_email = email
+                .trim()
+                .trim_start_matches('<')
+                .trim_end_matches('>')
+                .to_string();
+        } else if line.starts_with('\t') {
+            total = total.saturating_add(1);
+            let key = if current_email.is_empty() {
+                current_name.to_ascii_lowercase()
+            } else {
+                current_email.to_ascii_lowercase()
+            };
+            let entry = authors.entry(key).or_insert_with(|| BlameAuthor {
+                name: current_name.clone(),
+                email: current_email.clone(),
+                lines: 0,
+            });
+            entry.lines = entry.lines.saturating_add(1);
+        }
+    }
+
+    let mut list: Vec<_> = authors.into_values().collect();
+    list.sort_by(|a, b| b.lines.cmp(&a.lines).then(a.name.cmp(&b.name)));
+    list.truncate(8);
+    BlameSummary {
+        path: path.to_string(),
+        total_lines: total,
+        authors: list,
     }
 }
 
@@ -269,6 +429,7 @@ async fn fetch_commit_page(
     limit: u32,
     cursor: Option<&str>,
     filter: Option<(&str, &str)>,
+    range: Option<&str>,
 ) -> AppResult<CommitHistoryPage> {
     let mut args = vec![
         "log".into(),
@@ -277,6 +438,9 @@ async fn fetch_commit_page(
         // Leading RS (\x1e) so multiline %b bodies do not break record splitting.
         "--pretty=format:%x1e%H%x1f%h%x1f%s%x1f%b%x1f%an%x1f%ae%x1f%aI%x1f%P%x1f%D".into(),
     ];
+    if let Some(range) = range.map(str::trim).filter(|v| !v.is_empty()) {
+        args.push(range.to_string());
+    }
     if let Some(cursor) = cursor.map(str::trim).filter(|v| !v.is_empty()) {
         args.push(format!("{cursor}^"));
     }

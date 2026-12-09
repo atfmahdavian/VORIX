@@ -7,7 +7,9 @@ export interface ActionFeedback {
   tone: FeedbackTone;
   title: string;
   detail?: string;
-  retry?: () => void;
+  /** Optional follow-up action (Retry, Push, …). */
+  action?: () => void;
+  actionLabel?: string;
 }
 
 interface FeedbackState {
@@ -16,7 +18,8 @@ interface FeedbackState {
     tone: FeedbackTone,
     title: string,
     detail?: string,
-    retry?: () => void,
+    action?: () => void,
+    actionLabel?: string,
   ) => void;
   clear: () => void;
 }
@@ -25,9 +28,16 @@ let nextId = 1;
 
 export const useFeedbackStore = create<FeedbackState>((set) => ({
   current: null,
-  show: (tone, title, detail, retry) =>
+  show: (tone, title, detail, action, actionLabel) =>
     set({
-      current: { id: nextId++, tone, title, detail, retry },
+      current: {
+        id: nextId++,
+        tone,
+        title,
+        detail,
+        action,
+        actionLabel: actionLabel ?? (action ? "Retry" : undefined),
+      },
     }),
   clear: () => set({ current: null }),
 }));
