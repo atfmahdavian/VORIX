@@ -231,6 +231,18 @@ pub async fn get_github_auth_status() -> Result<GithubAuthStatus, AppError> {
 }
 
 #[tauri::command]
+pub async fn start_github_web_login(
+    app: AppHandle,
+) -> Result<GithubAuthStatus, AppError> {
+    IntegrationService::start_github_web_login(&app).await
+}
+
+#[tauri::command]
+pub async fn logout_github() -> Result<GithubAuthStatus, AppError> {
+    IntegrationService::logout_github().await
+}
+
+#[tauri::command]
 pub async fn create_repository_pull_request(
     state: State<'_, AppState>,
     repository_id: String,
