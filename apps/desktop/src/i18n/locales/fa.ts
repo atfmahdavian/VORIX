@@ -209,6 +209,16 @@ export const fa: TranslationSchema = {
       failed: "ذخیره مسیر Git ناموفق",
       failedDetails: "ذخیره مسیر Git ممکن نشد.",
     },
+    account: {
+      panelAria: "پنل کاربر",
+      guest: "مهمان",
+      loading: "در حال بارگذاری حساب…",
+      noGithub: "GitHub متصل نیست",
+      signedIn: "متصل به GitHub",
+      signedOut: "وارد نشده",
+      openGithub: "باز کردن پروفایل",
+      connect: "اتصال GitHub",
+    },
     github: {
       eyebrow: "GitHub",
       title: "حساب GitHub",
