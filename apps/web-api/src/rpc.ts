@@ -1133,6 +1133,65 @@ export async function handleRpc(command: string, args: Record<string, unknown> =
         }
         return ok({ name: null, email: null, scope: "unset" });
       }
+      case "get_global_identity": {
+        const read = async (key: string) => {
+          try {
+            const { stdout } = await runGit(process.cwd(), ["config", "--global", "--get", key]);
+            return stdout.trim() || null;
+          } catch {
+            return null;
+          }
+        };
+        const name = await read("user.name");
+        const email = await read("user.email");
+        if (name || email) {
+          return ok({ name, email, scope: "global" });
+        }
+        return ok({ name: null, email: null, scope: "unset" });
+      }
+      case "set_global_identity": {
+        const input = args.input as {
+          name?: string | null;
+          email?: string | null;
+          global?: boolean;
+        };
+        if (!input.name?.trim() && !input.email?.trim()) {
+          return fail({
+            code: "VALIDATION",
+            message: "Enter a name or email before saving.",
+          });
+        }
+        if (input.name?.trim()) {
+          await runGit(process.cwd(), [
+            "config",
+            "--global",
+            "user.name",
+            input.name.trim(),
+          ]);
+        }
+        if (input.email?.trim()) {
+          await runGit(process.cwd(), [
+            "config",
+            "--global",
+            "user.email",
+            input.email.trim(),
+          ]);
+        }
+        const read = async (key: string) => {
+          try {
+            const { stdout } = await runGit(process.cwd(), ["config", "--global", "--get", key]);
+            return stdout.trim() || null;
+          } catch {
+            return null;
+          }
+        };
+        const name = await read("user.name");
+        const email = await read("user.email");
+        if (name || email) {
+          return ok({ name, email, scope: "global" });
+        }
+        return ok({ name: null, email: null, scope: "unset" });
+      }
       default:
         return fail({
           code: "UNSUPPORTED",
