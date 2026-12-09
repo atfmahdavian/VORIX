@@ -387,6 +387,7 @@ export const de: TranslationSchema = {
     tags: "Tags",
     github: "GitHub",
     changes: "Änderungen",
+    more: "More",
     noRepo: "Öffnen Sie ein Repository aus der Bibliothek, um zu starten.",
   },
 };

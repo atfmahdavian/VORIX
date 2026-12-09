@@ -386,6 +386,7 @@ export const ar: TranslationSchema = {
     tags: "Tags",
     github: "GitHub",
     changes: "التغييرات",
+    more: "More",
     noRepo: "افتح مستودعًا من المكتبة للبدء.",
   },
 };

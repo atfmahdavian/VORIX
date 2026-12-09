@@ -41,7 +41,7 @@ export const en = {
   },
   nav: {
     home: "Home",
-    changes: "Changes",
+    changes: "Repository",
     settings: "Settings",
   },
   status: {
@@ -384,6 +384,7 @@ export const en = {
     tags: "Tags",
     github: "GitHub",
     changes: "Changes",
+    more: "More",
     noRepo: "Open a repository from the library to get started.",
   },
 } as const;

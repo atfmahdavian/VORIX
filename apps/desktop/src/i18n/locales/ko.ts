@@ -382,6 +382,7 @@ export const ko: TranslationSchema = {
     tags: "Tags",
     github: "GitHub",
     changes: "변경 사항",
+    more: "More",
     noRepo: "시작하려면 라이브러리에서 저장소를 여세요.",
   },
 };

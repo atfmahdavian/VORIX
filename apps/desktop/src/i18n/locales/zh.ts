@@ -381,6 +381,7 @@ export const zh: TranslationSchema = {
     tags: "Tags",
     github: "GitHub",
     changes: "更改",
+    more: "More",
     noRepo: "从库中打开一个仓库以开始。",
   },
 };

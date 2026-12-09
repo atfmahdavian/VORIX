@@ -43,7 +43,7 @@ export const fa: TranslationSchema = {
   },
   nav: {
     home: "خانه",
-    changes: "تغییرات",
+    changes: "مخزن",
     settings: "تنظیمات",
   },
   status: {
@@ -386,6 +386,7 @@ export const fa: TranslationSchema = {
     tags: "Tags",
     github: "GitHub",
     changes: "تغییرات",
+    more: "بیشتر",
     noRepo: "برای شروع یک مخزن از کتابخانه باز کنید.",
   },
 };
