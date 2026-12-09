@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { Repository, RepositoryGroup } from "@gitmanager/shared-types";
-import { Button, Dialog, Dropdown, Input, cn } from "@gitmanager/ui";
+import { Button, ContextMenu, Dialog, Dropdown, Input, cn } from "@gitmanager/ui";
 import { queryKeys, useLibrarySyncStatuses, useSettingsQuery } from "@/hooks/queries";
 import {
   runBulkRemoteAction,
@@ -24,7 +24,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  BranchIcon,
   ChevronIcon,
   FolderIcon,
   GripIcon,
@@ -626,7 +625,7 @@ export function RepositoryFolderList({
             )}
           >
             <span
-              className="gm-tree-grip flex size-5 shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-subtle)] opacity-45 transition-opacity hover:bg-[var(--color-bg-muted)] hover:opacity-100 active:cursor-grabbing"
+              className="gm-tree-grip flex size-5 shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-subtle)] opacity-0 transition-opacity hover:bg-[var(--color-bg-muted)] group-hover:opacity-70 focus-visible:opacity-100 active:cursor-grabbing"
               title={t("library.dragFolder")}
               onPointerDown={(event) =>
                 beginPointerDrag(event, {
@@ -1274,6 +1273,9 @@ const RepoRow = memo(function RepoRow({
   onPointerDragStart: (event: ReactPointerEvent) => void;
 }) {
   const { t } = useTranslation();
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(
+    null,
+  );
   const menuItems = useMemo(
     () => [
       {
@@ -1348,22 +1350,47 @@ const RepoRow = memo(function RepoRow({
     [t, onOpen, onOpenInSystem, onFetch, onPull, onPush, onMove, onUnregister, status?.ahead],
   );
 
+  const conflicted = status?.conflicted ?? 0;
+  const ahead = status?.ahead ?? 0;
+  const behind = status?.behind ?? 0;
+  const dirty = Boolean(status?.dirty);
+  const statusTone =
+    conflicted > 0
+      ? "conflict"
+      : dirty
+        ? "dirty"
+        : behind > 0
+          ? "behind"
+          : active
+            ? "clean"
+            : null;
+  const statusTitle = [
+    status?.branch ? `On ${status.branch}` : null,
+    conflicted > 0 ? `${conflicted} conflict${conflicted === 1 ? "" : "s"}` : null,
+    dirty && !conflicted ? "Uncommitted changes" : null,
+    ahead > 0 ? `${ahead} ahead` : null,
+    behind > 0 ? `${behind} behind` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <li className={cn("group relative", dragging && "opacity-40")}>
       <div
-        title={`${repo.path} — drag to move between local folders`}
+        title={statusTitle || repo.path}
         className={cn(
-          "gm-tree-repo flex w-full items-center gap-0.5 rounded-[var(--radius-md)] py-1 ps-1 pe-0.5 text-start",
+          "gm-tree-repo flex w-full items-center gap-0.5 rounded-[var(--radius-md)] py-0.5 ps-0.5 pe-0.5 text-start",
           active && "gm-tree-repo--active",
           !active && selected && "gm-tree-repo--selected",
-          (status?.conflicted ?? 0) > 0 && "gm-tree-repo--conflict",
-          (status?.behind ?? 0) > 0 &&
-            !(status?.conflicted ?? 0) &&
-            "gm-tree-repo--behind",
         )}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setContextMenu({ x: event.clientX, y: event.clientY });
+        }}
       >
         <span
-          className="gm-tree-grip flex size-5 shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-subtle)] opacity-45 transition-opacity hover:bg-[var(--color-bg-muted)] hover:opacity-100 active:cursor-grabbing"
+          className="gm-tree-grip flex size-5 shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-subtle)] opacity-0 transition-opacity hover:bg-[var(--color-bg-muted)] group-hover:opacity-70 focus-visible:opacity-100 active:cursor-grabbing"
           aria-label={`Drag ${repo.name}`}
           title={t("library.dragOntoFolder")}
           onPointerDown={onPointerDragStart}
@@ -1386,7 +1413,7 @@ const RepoRow = memo(function RepoRow({
           onClick={onOpen}
           onPointerDown={onPointerDragStart}
         >
-          <span className="flex items-center gap-2">
+          <span className="flex min-w-0 items-center gap-2">
             <span
               className={cn(
                 "gm-tree-icon relative",
@@ -1394,73 +1421,62 @@ const RepoRow = memo(function RepoRow({
               )}
             >
               <RepoIcon />
-              <span
-                className={cn(
-                  "gm-tree-status",
-                  (status?.conflicted ?? 0) > 0
-                    ? "gm-tree-status--conflict"
-                    : status?.dirty
-                      ? "gm-tree-status--dirty"
-                      : (status?.behind ?? 0) > 0
-                        ? "gm-tree-status--behind"
-                        : active
-                          ? "gm-tree-status--clean"
-                          : "gm-tree-status--idle",
-                )}
-                aria-hidden
-              />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-medium text-[var(--color-text)]">
-                {repo.name}
-              </span>
-              {status?.branch ? (
-                <span className="gm-tree-branch max-w-full">
-                  <BranchIcon className="shrink-0 opacity-80" />
-                  <span className="truncate">{status.branch}</span>
-                  {status.ahead > 0 ? (
-                    <button
-                      type="button"
-                      className="gm-tree-sync inline-flex items-center gap-0.5 hover:text-[var(--color-accent)]"
-                      title={`Push ${status.ahead}`}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        onPush();
-                      }}
-                      onPointerDown={(event) => event.stopPropagation()}
-                    >
-                      {status.ahead}
-                      <ArrowUpIcon />
-                    </button>
-                  ) : null}
-                  {status.behind > 0 ? (
-                    <button
-                      type="button"
-                      className="gm-tree-sync gm-tree-sync--behind inline-flex items-center gap-0.5 hover:text-[var(--color-accent)]"
-                      title={`Pull ${status.behind}`}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        onPull();
-                      }}
-                      onPointerDown={(event) => event.stopPropagation()}
-                    >
-                      {status.behind}
-                      <ArrowDownIcon />
-                    </button>
-                  ) : null}
-                  {(status.conflicted ?? 0) > 0 ? (
-                    <span className="gm-tree-conflict">
-                      {status.conflicted} conflict{(status.conflicted ?? 0) === 1 ? "" : "s"}
-                    </span>
-                  ) : null}
-                  {status.dirty && !(status.conflicted ?? 0) ? (
-                    <span className="gm-tree-dirty">dirty</span>
-                  ) : null}
-                </span>
+              {statusTone ? (
+                <span
+                  className={cn("gm-tree-status", `gm-tree-status--${statusTone}`)}
+                  aria-hidden
+                />
               ) : null}
             </span>
+            <span className="min-w-0 flex-1 truncate text-[12px] font-medium leading-5 text-[var(--color-text)]">
+              {repo.name}
+            </span>
+            {status?.branch ? (
+              <span className="gm-tree-branch max-w-[6.5rem] shrink-0">
+                <span className="truncate">{status.branch}</span>
+              </span>
+            ) : null}
+            {ahead > 0 || behind > 0 || conflicted > 0 ? (
+              <span className="flex shrink-0 items-center gap-1 text-[10px] tabular-nums">
+                {ahead > 0 ? (
+                  <button
+                    type="button"
+                    className="gm-tree-sync inline-flex items-center gap-0.5 hover:text-[var(--color-accent)]"
+                    title={`Push ${ahead}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onPush();
+                    }}
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    {ahead}
+                    <ArrowUpIcon />
+                  </button>
+                ) : null}
+                {behind > 0 ? (
+                  <button
+                    type="button"
+                    className="gm-tree-sync gm-tree-sync--behind inline-flex items-center gap-0.5 hover:text-[var(--color-accent)]"
+                    title={`Pull ${behind}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onPull();
+                    }}
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    {behind}
+                    <ArrowDownIcon />
+                  </button>
+                ) : null}
+                {conflicted > 0 ? (
+                  <span className="gm-tree-conflict" title={`${conflicted} conflicts`}>
+                    {conflicted}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
           </span>
         </button>
         <Dropdown
@@ -1472,6 +1488,15 @@ const RepoRow = memo(function RepoRow({
           items={menuItems}
         />
       </div>
+      <ContextMenu
+        open={contextMenu !== null}
+        x={contextMenu?.x ?? 0}
+        y={contextMenu?.y ?? 0}
+        items={menuItems}
+        menuTitle={repo.name}
+        menuSubtitle={t("library.repositoryKind")}
+        onClose={() => setContextMenu(null)}
+      />
     </li>
   );
 });
