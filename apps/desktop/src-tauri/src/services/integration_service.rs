@@ -87,6 +87,7 @@ pub struct GithubAccount {
     pub bio: Option<String>,
     pub company: Option<String>,
     pub location: Option<String>,
+    pub blog: Option<String>,
     pub email: Option<String>,
     pub followers: u32,
     pub public_repos: u32,
@@ -782,6 +783,7 @@ impl IntegrationService {
             bio: Option<String>,
             company: Option<String>,
             location: Option<String>,
+            blog: Option<String>,
             email: Option<String>,
             followers: Option<u32>,
             public_repos: Option<u32>,
@@ -802,12 +804,72 @@ impl IntegrationService {
             bio: clean(raw.bio),
             company: clean(raw.company),
             location: clean(raw.location),
+            blog: clean(raw.blog),
             email: clean(raw.email),
             followers: raw.followers.unwrap_or(0),
             public_repos: raw.public_repos.unwrap_or(0),
             created_at: raw.created_at,
             host: "github.com".into(),
         }))
+    }
+
+    /// Update the signed-in GitHub profile through `gh api`.
+    /// An empty string clears that field on GitHub.
+    pub async fn update_github_profile(
+        name: Option<String>,
+        bio: Option<String>,
+        company: Option<String>,
+        location: Option<String>,
+        blog: Option<String>,
+    ) -> AppResult<Option<GithubAccount>> {
+        let Some(gh) = resolve_gh_cli() else {
+            return Err(AppError::Validation {
+                details: "GitHub CLI (`gh`) is not installed. Install it from https://cli.github.com then try again.".into(),
+            });
+        };
+
+        fn add_field(args: &mut Vec<String>, key: &str, value: Option<String>) {
+            if let Some(value) = value {
+                args.push("-f".into());
+                args.push(format!("{key}={}", value.trim()));
+            }
+        }
+
+        let mut args: Vec<String> = ["api", "-X", "PATCH", "user"]
+            .iter()
+            .map(|value| value.to_string())
+            .collect();
+        add_field(&mut args, "name", name);
+        add_field(&mut args, "bio", bio);
+        add_field(&mut args, "company", company);
+        add_field(&mut args, "location", location);
+        add_field(&mut args, "blog", blog);
+
+        if args.len() == 4 {
+            return Self::github_account().await;
+        }
+
+        let output = tokio::process::Command::new(&gh)
+            .args(&args)
+            .output()
+            .await
+            .map_err(|err| AppError::Validation {
+                details: format!("Could not run `gh api user`: {err}"),
+            })?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let detail = stderr.trim();
+            return Err(AppError::Validation {
+                details: if detail.is_empty() {
+                    "GitHub rejected the profile update.".into()
+                } else {
+                    detail.to_string()
+                },
+            });
+        }
+
+        Self::github_account().await
     }
 
     pub async fn start_github_web_login(

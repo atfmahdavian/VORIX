@@ -237,6 +237,7 @@ export const GithubAccountSchema = z.object({
   bio: z.string().nullable().optional(),
   company: z.string().nullable().optional(),
   location: z.string().nullable().optional(),
+  blog: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
   followers: z.number(),
   publicRepos: z.number(),

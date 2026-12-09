@@ -268,6 +268,17 @@ pub async fn get_github_account(
 }
 
 #[tauri::command]
+pub async fn update_github_profile(
+    name: Option<String>,
+    bio: Option<String>,
+    company: Option<String>,
+    location: Option<String>,
+    blog: Option<String>,
+) -> Result<Option<crate::services::integration_service::GithubAccount>, AppError> {
+    IntegrationService::update_github_profile(name, bio, company, location, blog).await
+}
+
+#[tauri::command]
 pub async fn start_github_web_login(
     app: AppHandle,
 ) -> Result<GithubAuthStatus, AppError> {

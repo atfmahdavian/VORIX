@@ -18,6 +18,8 @@ export const ApplicationSettingsSchema = z.object({
   sidebarCollapsed: z.boolean(),
   pullStrategy: PullStrategySchema.default("ff-only"),
   externalEditorPath: z.string().nullable().default(null),
+  /** Optional in-app avatar (data URL). Shown when GitHub has no photo or as an override. */
+  avatarDataUrl: z.string().nullable().default(null),
 });
 
 export type ApplicationSettings = z.infer<typeof ApplicationSettingsSchema>;
@@ -34,4 +36,5 @@ export const DEFAULT_SETTINGS: ApplicationSettings = {
   sidebarCollapsed: false,
   pullStrategy: "ff-only",
   externalEditorPath: null,
+  avatarDataUrl: null,
 };

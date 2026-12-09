@@ -286,6 +286,22 @@ export function useGithubAccountQuery(enabled = true) {
   });
 }
 
+export function useUpdateGithubProfileMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: {
+      name?: string | null;
+      bio?: string | null;
+      company?: string | null;
+      location?: string | null;
+      blog?: string | null;
+    }) => nativeApi.updateGithubProfile(patch),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.githubAccount() });
+    },
+  });
+}
+
 export function useGithubProfileQuery(input: {
   login?: string | null;
   email?: string | null;

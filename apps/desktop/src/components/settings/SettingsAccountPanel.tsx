@@ -4,7 +4,8 @@ import type { GitIdentity, GithubAuthStatus } from "@gitmanager/shared-types";
 import { Button, cn } from "@gitmanager/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { GitProfileAvatar } from "@/components/repository/GitProfileCard";
-import { queryKeys, useGithubAccountQuery } from "@/hooks/queries";
+import { queryKeys, useGithubAccountQuery, useSettingsQuery } from "@/hooks/queries";
+import { useUiStore } from "@/stores/ui-store";
 import { openExternal } from "@/lib/app-update";
 import { nativeApi } from "@/services/native";
 
@@ -36,6 +37,9 @@ export function SettingsAccountPanel({
   const [signingOut, setSigningOut] = useState(false);
   const accountQuery = useGithubAccountQuery();
   const account = accountQuery.data ?? null;
+  const settingsQuery = useSettingsQuery();
+  const setProfileEditorOpen = useUiStore((s) => s.setProfileEditorOpen);
+  const avatarOverride = settingsQuery.data?.avatarDataUrl ?? null;
 
   const refreshAuth = useCallback(async () => {
     setAuthLoading(true);
@@ -131,7 +135,7 @@ export function SettingsAccountPanel({
           <GitProfileAvatar
             name={displayName}
             login={login}
-            avatarUrl={account?.avatarUrl}
+            avatarUrl={avatarOverride ?? account?.avatarUrl}
             size="lg"
           />
           <div className="min-w-0 flex-1 pt-0.5">
@@ -191,6 +195,9 @@ export function SettingsAccountPanel({
         ) : null}
 
         <div className="relative mt-3 flex flex-wrap gap-1.5">
+          <Button size="sm" onClick={() => setProfileEditorOpen(true)}>
+            {t("profile.open")}
+          </Button>
           {account ? (
             <Button size="sm" variant="secondary" onClick={() => void openExternal(account.htmlUrl)}>
               {t("settings.account.openGithub")}

@@ -15,6 +15,8 @@ pub struct ApplicationSettings {
     /// ff-only | merge | rebase
     pub pull_strategy: String,
     pub external_editor_path: Option<String>,
+    /// Optional in-app avatar as a data URL (small, resized in the UI).
+    pub avatar_data_url: Option<String>,
 }
 
 impl Default for ApplicationSettings {
@@ -28,6 +30,7 @@ impl Default for ApplicationSettings {
             sidebar_collapsed: false,
             pull_strategy: "ff-only".into(),
             external_editor_path: None,
+            avatar_data_url: None,
         }
     }
 }
@@ -43,6 +46,7 @@ pub struct UpdateSettingsInput {
     pub sidebar_collapsed: Option<bool>,
     pub pull_strategy: Option<String>,
     pub external_editor_path: Option<Option<String>>,
+    pub avatar_data_url: Option<Option<String>>,
 }
 
 pub struct SettingsService;
@@ -76,6 +80,10 @@ impl SettingsService {
                 "pull_strategy" => settings.pull_strategy = value,
                 "external_editor_path" => {
                     settings.external_editor_path =
+                        if value.is_empty() { None } else { Some(value) };
+                }
+                "avatar_data_url" => {
+                    settings.avatar_data_url =
                         if value.is_empty() { None } else { Some(value) };
                 }
                 _ => {}
@@ -135,6 +143,9 @@ impl SettingsService {
         if let Some(path) = patch.external_editor_path {
             settings.external_editor_path = path.filter(|v| !v.trim().is_empty());
         }
+        if let Some(avatar) = patch.avatar_data_url {
+            settings.avatar_data_url = avatar.filter(|v| !v.trim().is_empty());
+        }
 
         Self::persist(pool, &settings).await?;
         Ok(settings)
@@ -161,6 +172,10 @@ impl SettingsService {
             (
                 "external_editor_path",
                 settings.external_editor_path.clone().unwrap_or_default(),
+            ),
+            (
+                "avatar_data_url",
+                settings.avatar_data_url.clone().unwrap_or_default(),
             ),
         ];
 
