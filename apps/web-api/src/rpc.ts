@@ -81,6 +81,9 @@ async function discoverFrom(
 export async function handleRpc(command: string, args: Record<string, unknown> = {}) {
   try {
     switch (command) {
+      case "get_github_account":
+        // The browser edition has no GitHub CLI session.
+        return ok(null);
       case "get_settings": {
         const store = await loadStore();
         return ok(store.settings);

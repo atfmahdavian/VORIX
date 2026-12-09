@@ -42,6 +42,7 @@ export const queryKeys = {
   ) => ["repository-diff", repositoryId, kind, path ?? "", commitHash ?? ""] as const,
   githubProfile: (login?: string | null, email?: string | null) =>
     ["github-profile", login?.trim().toLowerCase() ?? "", email?.trim().toLowerCase() ?? ""] as const,
+  githubAccount: () => ["github-account"] as const,
 };
 
 export function useSettingsQuery() {
@@ -272,6 +273,16 @@ export function useRepositoryDiffQuery(
     ),
     queryFn: () => nativeApi.diffRepositoryPath(repositoryId!, query!),
     enabled: Boolean(repositoryId && query && enabled),
+  });
+}
+
+export function useGithubAccountQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.githubAccount(),
+    queryFn: () => nativeApi.getGithubAccount(),
+    enabled,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
   });
 }
 

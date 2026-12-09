@@ -881,6 +881,15 @@ export const nativeApi = {
     return invokeCommand(COMMANDS.listRepositoryPullRequests, { repositoryId });
   },
 
+  async getGithubAccount() {
+    if (!isNativeBackendAvailable()) return null;
+    try {
+      return await invokeCommand(COMMANDS.getGithubAccount);
+    } catch {
+      return null;
+    }
+  },
+
   async getGithubAuthStatus() {
     if (!isNativeBackendAvailable()) {
       return {

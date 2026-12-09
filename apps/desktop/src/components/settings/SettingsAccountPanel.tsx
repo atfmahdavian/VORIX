@@ -2,11 +2,25 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { GitIdentity, GithubAuthStatus } from "@gitmanager/shared-types";
 import { Button, cn } from "@gitmanager/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { GitProfileAvatar } from "@/components/repository/GitProfileCard";
-import { useGithubProfileQuery } from "@/hooks/queries";
+import { queryKeys, useGithubAccountQuery } from "@/hooks/queries";
 import { openExternal } from "@/lib/app-update";
-import { profileFromLoginOrEmail } from "@/lib/github-profile";
 import { nativeApi } from "@/services/native";
+
+const signedOutAuth = (): GithubAuthStatus => ({
+  loggedIn: false,
+  account: null,
+  protocol: null,
+  detail: null,
+  cliInstalled: false,
+});
+
+function memberSince(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const year = new Date(value).getFullYear();
+  return Number.isFinite(year) ? String(year) : null;
+}
 
 export function SettingsAccountPanel({
   identity,
@@ -16,21 +30,19 @@ export function SettingsAccountPanel({
   className?: string;
 }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [auth, setAuth] = useState<GithubAuthStatus | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [signingOut, setSigningOut] = useState(false);
+  const accountQuery = useGithubAccountQuery();
+  const account = accountQuery.data ?? null;
 
   const refreshAuth = useCallback(async () => {
     setAuthLoading(true);
     try {
       setAuth(await nativeApi.getGithubAuthStatus());
     } catch {
-      setAuth({
-        loggedIn: false,
-        account: null,
-        protocol: null,
-        detail: null,
-        cliInstalled: false,
-      });
+      setAuth(signedOutAuth());
     } finally {
       setAuthLoading(false);
     }
@@ -40,23 +52,47 @@ export function SettingsAccountPanel({
     void refreshAuth();
   }, [refreshAuth]);
 
-  const signedIn = Boolean(auth?.loggedIn && auth.account);
-  const profileQuery = useGithubProfileQuery({
-    login: auth?.account,
-    email: identity?.email,
-    enabled: Boolean(auth?.account || identity?.email),
-  });
+  const signedIn = Boolean(account || auth?.loggedIn);
+  const gitName = identity?.name?.trim() || null;
+  const gitEmail = identity?.email?.trim() || null;
 
-  const hint = profileFromLoginOrEmail({
-    login: auth?.account,
-    email: identity?.email,
-    name: identity?.name,
-  });
-  const profile = profileQuery.data ?? hint;
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await nativeApi.logoutGithub();
+    } catch {
+      // Keep the panel usable even when the CLI is unavailable.
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.githubAccount() });
+      await refreshAuth();
+      setSigningOut(false);
+    }
+  };
 
-  const displayName =
-    profile?.name || identity?.name || auth?.account || t("settings.account.guest");
-  const handle = profile?.login ? `@${profile.login}` : identity?.email || null;
+  const scrollToGithubSection = () => {
+    document
+      .querySelector('[data-tour="tour-settings-github"]')
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const meta = account
+    ? [
+        account.company,
+        account.location,
+        account.publicRepos
+          ? `${account.publicRepos} ${t("settings.account.repos", { defaultValue: "repos" })}`
+          : null,
+        account.followers
+          ? `${account.followers} ${t("settings.account.followers", { defaultValue: "followers" })}`
+          : null,
+        memberSince(account.createdAt)
+          ? t("settings.account.since", {
+              defaultValue: "since {{year}}",
+              year: memberSince(account.createdAt),
+            })
+          : null,
+      ].filter((value): value is string => Boolean(value))
+    : [];
 
   return (
     <aside
@@ -76,36 +112,50 @@ export function SettingsAccountPanel({
           aria-hidden
         />
 
-        <div className="relative flex items-start gap-3">
-          <GitProfileAvatar
-            name={displayName}
-            email={identity?.email}
-            login={profile?.login || auth?.account}
-            avatarUrl={profile?.avatarUrl}
-            size="lg"
-          />
+        <p className="relative text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)]">
+          {signedIn
+            ? t("settings.account.githubAccount", { defaultValue: "GitHub account" })
+            : t("settings.account.notLinked", { defaultValue: "GitHub not linked" })}
+        </p>
+
+        <div className="relative mt-2.5 flex items-start gap-3">
+          {account ? (
+            <GitProfileAvatar
+              name={account.name || account.login}
+              login={account.login}
+              avatarUrl={account.avatarUrl}
+              size="lg"
+            />
+          ) : (
+            <span
+              className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-dashed border-[var(--color-border-strong)] text-[10px] text-[var(--color-text-subtle)]"
+              aria-hidden
+            >
+              ?
+            </span>
+          )}
           <div className="min-w-0 flex-1 pt-0.5">
             <p className="truncate text-[13px] font-semibold tracking-tight text-[var(--color-text)]">
-              {displayName}
+              {account
+                ? account.name || account.login
+                : authLoading
+                  ? t("settings.account.loading")
+                  : t("settings.account.guest")}
             </p>
-            {handle ? (
-              profile?.htmlUrl ? (
-                <button
-                  type="button"
-                  className="mt-0.5 block max-w-full truncate text-start text-[11px] text-[var(--color-accent)] hover:underline"
-                  onClick={() => void openExternal(profile.htmlUrl)}
-                >
-                  {handle}
-                </button>
-              ) : (
-                <p className="mt-0.5 truncate text-[11px] text-[var(--color-text-muted)]">
-                  {handle}
-                </p>
-              )
+            {account ? (
+              <button
+                type="button"
+                className="mt-0.5 block max-w-full truncate text-start text-[11px] text-[var(--color-accent)] hover:underline"
+                onClick={() => void openExternal(account.htmlUrl)}
+              >
+                @{account.login}
+              </button>
             ) : (
               <p className="mt-0.5 text-[11px] text-[var(--color-text-subtle)]">
-                {authLoading
-                  ? t("settings.account.loading")
+                {auth?.cliInstalled === false
+                  ? t("settings.account.cliMissing", {
+                      defaultValue: "GitHub CLI (gh) not found",
+                    })
                   : t("settings.account.noGithub")}
               </p>
             )}
@@ -130,34 +180,55 @@ export function SettingsAccountPanel({
           </div>
         </div>
 
-        {profile?.bio ? (
+        {account?.bio ? (
           <p className="relative mt-3 line-clamp-3 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
-            {profile.bio}
+            {account.bio}
+          </p>
+        ) : null}
+
+        {meta.length > 0 ? (
+          <p className="relative mt-2 text-[10px] leading-relaxed text-[var(--color-text-subtle)]">
+            {meta.join(" · ")}
           </p>
         ) : null}
 
         <div className="relative mt-3 flex flex-wrap gap-1.5">
-          {profile?.htmlUrl ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void openExternal(profile.htmlUrl)}
-            >
+          {account ? (
+            <Button size="sm" variant="secondary" onClick={() => void openExternal(account.htmlUrl)}>
               {t("settings.account.openGithub")}
             </Button>
           ) : null}
-          {!signedIn ? (
+          {signedIn ? (
             <Button
               size="sm"
-              onClick={() => {
-                document
-                  .querySelector('[data-tour="tour-settings-github"]')
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
+              variant="secondary"
+              loading={signingOut}
+              onClick={() => void handleSignOut()}
             >
+              {t("settings.account.signOut", { defaultValue: "Sign out" })}
+            </Button>
+          ) : (
+            <Button size="sm" onClick={scrollToGithubSection}>
               {t("settings.account.connect")}
             </Button>
-          ) : null}
+          )}
+        </div>
+
+        <div className="relative mt-3.5 border-t border-[var(--color-border)] pt-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)]">
+            {t("settings.account.commitIdentity", { defaultValue: "Commit identity" })}
+          </p>
+          <p className="mt-1.5 truncate text-[12px] font-medium text-[var(--color-text)]">
+            {gitName || t("settings.account.identityMissing", { defaultValue: "Not set" })}
+          </p>
+          <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+            {gitEmail || t("settings.account.identityMissingEmail", { defaultValue: "No email" })}
+          </p>
+          <p className="mt-1 text-[10px] leading-relaxed text-[var(--color-text-subtle)]">
+            {t("settings.account.identityHint", {
+              defaultValue: "Your commits are authored with this local Git identity.",
+            })}
+          </p>
         </div>
       </div>
     </aside>

@@ -21,6 +21,7 @@ import type {
   GitRemote,
   GitTag,
   FilePreview,
+  GithubAccount,
   GithubAuthStatus,
   GithubProfile,
   GithubIssue,
@@ -134,6 +135,7 @@ export const COMMANDS = {
   listRepositorySubmodules: "list_repository_submodules",
   getRepositoryLfsStatus: "get_repository_lfs_status",
   listRepositoryPullRequests: "list_repository_pull_requests",
+  getGithubAccount: "get_github_account",
   getGithubAuthStatus: "get_github_auth_status",
   startGithubWebLogin: "start_github_web_login",
   logoutGithub: "logout_github",
@@ -623,6 +625,10 @@ export interface CommandMap {
   list_repository_pull_requests: {
     args: { repositoryId: string };
     result: GithubPullRequest[];
+  };
+  get_github_account: {
+    args: void;
+    result: GithubAccount | null;
   };
   get_github_auth_status: {
     args: void;

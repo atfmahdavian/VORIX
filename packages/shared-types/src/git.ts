@@ -229,6 +229,22 @@ export const GithubProfileSchema = z.object({
 });
 export type GithubProfile = z.infer<typeof GithubProfileSchema>;
 
+export const GithubAccountSchema = z.object({
+  login: z.string(),
+  name: z.string().nullable().optional(),
+  avatarUrl: z.string(),
+  htmlUrl: z.string(),
+  bio: z.string().nullable().optional(),
+  company: z.string().nullable().optional(),
+  location: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
+  followers: z.number(),
+  publicRepos: z.number(),
+  createdAt: z.string().nullable().optional(),
+  host: z.string(),
+});
+export type GithubAccount = z.infer<typeof GithubAccountSchema>;
+
 export const CiCheckSchema = z.object({
   name: z.string(),
   state: z.string(),

@@ -79,6 +79,23 @@ pub struct GithubProfile {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct GithubAccount {
+    pub login: String,
+    pub name: Option<String>,
+    pub avatar_url: String,
+    pub html_url: String,
+    pub bio: Option<String>,
+    pub company: Option<String>,
+    pub location: Option<String>,
+    pub email: Option<String>,
+    pub followers: u32,
+    pub public_repos: u32,
+    pub created_at: Option<String>,
+    pub host: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GithubLoginProgressEvent {
     pub user_code: Option<String>,
     pub verification_uri: Option<String>,
@@ -722,6 +739,60 @@ impl IntegrationService {
                 details: format!("Could not run `gh auth status`: {err}"),
             })?;
         Ok(parse_github_auth_status(&output.stdout, &output.stderr, output.status.success()))
+    }
+
+    /// Real signed-in GitHub account, read from `gh api user`.
+    /// Returns `None` when the CLI is missing or no account is signed in.
+    pub async fn github_account() -> AppResult<Option<GithubAccount>> {
+        let Some(gh) = resolve_gh_cli() else {
+            return Ok(None);
+        };
+        let output = tokio::process::Command::new(&gh)
+            .args(["api", "user"])
+            .output()
+            .await
+            .map_err(|err| AppError::Validation {
+                details: format!("Could not run `gh api user`: {err}"),
+            })?;
+        if !output.status.success() {
+            return Ok(None);
+        }
+
+        #[derive(Deserialize)]
+        struct Raw {
+            login: String,
+            name: Option<String>,
+            avatar_url: String,
+            html_url: String,
+            bio: Option<String>,
+            company: Option<String>,
+            location: Option<String>,
+            email: Option<String>,
+            followers: Option<u32>,
+            public_repos: Option<u32>,
+            created_at: Option<String>,
+        }
+
+        let raw: Raw = match serde_json::from_slice(&output.stdout) {
+            Ok(value) => value,
+            Err(_) => return Ok(None),
+        };
+        let clean = |value: Option<String>| value.filter(|v| !v.trim().is_empty());
+
+        Ok(Some(GithubAccount {
+            login: raw.login,
+            name: clean(raw.name),
+            avatar_url: raw.avatar_url,
+            html_url: raw.html_url,
+            bio: clean(raw.bio),
+            company: clean(raw.company),
+            location: clean(raw.location),
+            email: clean(raw.email),
+            followers: raw.followers.unwrap_or(0),
+            public_repos: raw.public_repos.unwrap_or(0),
+            created_at: raw.created_at,
+            host: "github.com".into(),
+        }))
     }
 
     pub async fn start_github_web_login(

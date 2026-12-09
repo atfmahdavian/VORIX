@@ -262,6 +262,12 @@ pub async fn get_github_auth_status() -> Result<GithubAuthStatus, AppError> {
 }
 
 #[tauri::command]
+pub async fn get_github_account(
+) -> Result<Option<crate::services::integration_service::GithubAccount>, AppError> {
+    IntegrationService::github_account().await
+}
+
+#[tauri::command]
 pub async fn start_github_web_login(
     app: AppHandle,
 ) -> Result<GithubAuthStatus, AppError> {
