@@ -1,6 +1,7 @@
 import { InvokeError } from "@/lib/invoke";
 import { explainGitFailure, isLocalChangesBlockingPull } from "@/lib/git-error";
 import { nativeApi } from "@/services/native";
+import { useOperationStore } from "@/stores/operation-store";
 
 export type BulkRemoteAction = "fetch" | "pull" | "push";
 
@@ -122,17 +123,25 @@ export async function runBulkRemoteAction(
 ): Promise<BulkRemoteResult[]> {
   const results: BulkRemoteResult[] = [];
   const total = repositories.length;
-  for (let index = 0; index < repositories.length; index += 1) {
-    const repo = repositories[index]!;
-    onProgress?.(index, total, repo.name);
-    const outcome = await runOne(action, repo.id, options);
-    results.push({
-      repositoryId: repo.id,
-      name: repo.name,
-      ok: outcome.ok,
-      needsStash: outcome.needsStash,
-      detail: outcome.detail,
-    });
+  // One lock for the whole run, so the UI never flickers between repositories.
+  const { begin, note, end } = useOperationStore.getState();
+  begin("sync", total > 1 ? `0/${total}` : null);
+  try {
+    for (let index = 0; index < repositories.length; index += 1) {
+      const repo = repositories[index]!;
+      note(`${index + 1}/${total} · ${repo.name}`);
+      onProgress?.(index, total, repo.name);
+      const outcome = await runOne(action, repo.id, options);
+      results.push({
+        repositoryId: repo.id,
+        name: repo.name,
+        ok: outcome.ok,
+        needsStash: outcome.needsStash,
+        detail: outcome.detail,
+      });
+    }
+  } finally {
+    end();
   }
   onProgress?.(total, total, "");
   return results;
