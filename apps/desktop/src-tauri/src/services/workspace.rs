@@ -104,8 +104,14 @@ impl WorkspaceService {
     /// Remove an empty workspace. A workspace that still holds repositories is
     /// refused, so no repository record is lost by accident.
     pub async fn delete(pool: &SqlitePool, workspace_id: &str) -> AppResult<()> {
+        // Repositories belong to a workspace through their group.
         let count: i64 = sqlx::query_scalar(
-            r#"SELECT COUNT(*) FROM repositories WHERE workspace_id = ?"#,
+            r#"
+            SELECT COUNT(*)
+            FROM repositories r
+            JOIN repository_groups g ON g.id = r.group_id
+            WHERE g.workspace_id = ?
+            "#,
         )
         .bind(workspace_id)
         .fetch_one(pool)
@@ -139,3 +145,4 @@ impl WorkspaceService {
         Ok(())
     }
 }
+

@@ -328,7 +328,7 @@ mod tests {
             &pool,
             CreateWorkspaceInput {
                 name: "Work".into(),
-                root_path: temp.path().display().to_string(),
+                root_path: Some(temp.path().display().to_string()),
             },
         )
         .await

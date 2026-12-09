@@ -44,7 +44,7 @@ use crate::commands::{
         create_repository_issue, create_repository_pull_request, create_repository_tag,
         delete_repository_tag, fetch_repository_lfs, fork_repository_on_github,
         get_github_account, get_github_auth_status, logout_github, lookup_github_profile,
-        start_github_web_login,
+        start_github_web_login, update_github_profile,
         get_repository_gitignore, get_repository_lfs_status,
         list_repository_ci_checks, list_repository_hooks, list_repository_issues,
         list_repository_pull_requests, list_repository_submodules, list_repository_tags,
@@ -73,7 +73,7 @@ use crate::commands::{
         stash_pop_repository, stash_push_repository,
     },
     status::get_repository_status,
-    workspace::{create_workspace, list_workspaces, select_directory},
+    workspace::{create_workspace, delete_workspace, list_workspaces, select_directory},
 };
 use crate::db::init_database;
 use crate::services::repo_lock::RepoLockRegistry;
@@ -126,6 +126,7 @@ pub fn run() {
             get_diagnostics,
             list_workspaces,
             create_workspace,
+            delete_workspace,
             list_repository_groups,
             create_repository_group,
             rename_repository_group,
@@ -208,6 +209,7 @@ pub fn run() {
             get_repository_lfs_status,
             list_repository_pull_requests,
             get_github_account,
+            update_github_profile,
             get_github_auth_status,
             start_github_web_login,
             logout_github,

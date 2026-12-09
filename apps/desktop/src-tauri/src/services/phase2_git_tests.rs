@@ -268,7 +268,7 @@ mod tests {
             &pool,
             CreateWorkspaceInput {
                 name: "Phase 2".into(),
-                root_path: workspace_root.display().to_string(),
+                root_path: Some(workspace_root.display().to_string()),
             },
         )
         .await

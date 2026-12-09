@@ -32,6 +32,11 @@ interface UiState {
   pendingHistoryCommitHash: string | null;
   guidedTourActive: boolean;
   guidedTourStep: number;
+  /** Profile editor dialog — reachable from the title bar and the palette. */
+  profileEditorOpen: boolean;
+  setProfileEditorOpen: (open: boolean) => void;
+  createWorkspaceOpen: boolean;
+  setCreateWorkspaceOpen: (open: boolean) => void;
   setView: (view: AppView) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   setSearchOpen: (open: boolean) => void;
@@ -67,6 +72,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   pendingHistoryCommitHash: null,
   guidedTourActive: false,
   guidedTourStep: 0,
+  profileEditorOpen: false,
+  createWorkspaceOpen: false,
   setView: (view) => set({ currentView: view }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
   setSearchOpen: (open) => set({ searchOpen: open }),
@@ -102,6 +109,8 @@ export const useUiStore = create<UiState>((set, get) => ({
       currentView: "dashboard",
     }),
   endGuidedTour: () => set({ guidedTourActive: false, guidedTourStep: 0 }),
+  setProfileEditorOpen: (open) => set({ profileEditorOpen: open }),
+  setCreateWorkspaceOpen: (open) => set({ createWorkspaceOpen: open }),
   nextGuidedTourStep: (totalSteps) =>
     set((state) => {
       if (!state.guidedTourActive) return state;

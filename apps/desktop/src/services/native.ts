@@ -15,6 +15,7 @@ import {
   isTauriRuntime,
   isWebApiRuntime,
 } from "@/lib/invoke";
+import { withOperation } from "@/stores/operation-store";
 
 const memory: { settings: ApplicationSettings } = {
   settings: {
@@ -26,6 +27,7 @@ const memory: { settings: ApplicationSettings } = {
     sidebarCollapsed: false,
     pullStrategy: "ff-only",
     externalEditorPath: null,
+    avatarDataUrl: null,
   },
 };
 
@@ -103,6 +105,11 @@ export const nativeApi = {
   async createWorkspace(input: CreateWorkspaceInput) {
     if (!isNativeBackendAvailable()) requireBackend("Creating a workspace");
     return invokeCommand(COMMANDS.createWorkspace, { input });
+  },
+
+  async deleteWorkspace(workspaceId: string) {
+    if (!isNativeBackendAvailable()) requireBackend("Deleting a workspace");
+    return invokeCommand(COMMANDS.deleteWorkspace, { workspaceId });
   },
 
   async selectDirectory(title?: string) {
@@ -445,7 +452,9 @@ export const nativeApi = {
 
   async fetchRepository(repositoryId: string, remote?: string | null, operationId?: string) {
     if (!isNativeBackendAvailable()) requireBackend("Fetching");
-    return invokeCommand(COMMANDS.fetchRepository, { repositoryId, remote, operationId });
+    return withOperation("fetch", () =>
+      invokeCommand(COMMANDS.fetchRepository, { repositoryId, remote, operationId }),
+    );
   },
 
   async pullRepository(
@@ -456,13 +465,15 @@ export const nativeApi = {
     operationId?: string,
   ) {
     if (!isNativeBackendAvailable()) requireBackend("Pulling");
-    return invokeCommand(COMMANDS.pullRepository, {
-      repositoryId,
-      remote,
-      branch,
-      strategy,
-      operationId,
-    });
+    return withOperation("pull", () =>
+      invokeCommand(COMMANDS.pullRepository, {
+        repositoryId,
+        remote,
+        branch,
+        strategy,
+        operationId,
+      }),
+    );
   },
 
   async pushRepository(
@@ -474,14 +485,16 @@ export const nativeApi = {
     operationId?: string,
   ) {
     if (!isNativeBackendAvailable()) requireBackend("Pushing");
-    return invokeCommand(COMMANDS.pushRepository, {
-      repositoryId,
-      remote,
-      branch,
-      setUpstream,
-      forceWithLease,
-      operationId,
-    });
+    return withOperation("push", () =>
+      invokeCommand(COMMANDS.pushRepository, {
+        repositoryId,
+        remote,
+        branch,
+        setUpstream,
+        forceWithLease,
+        operationId,
+      }),
+    );
   },
 
   async listRepositoryStashes(repositoryId: string) {
@@ -622,7 +635,7 @@ export const nativeApi = {
 
   async cloneRepository(input: CloneRepositoryInput) {
     if (!isNativeBackendAvailable()) requireBackend("Cloning repository");
-    return invokeCommand(COMMANDS.cloneRepository, { input });
+    return withOperation("clone", () => invokeCommand(COMMANDS.cloneRepository, { input }));
   },
 
   async getRepositoryIdentity(repositoryId: string) {
@@ -720,12 +733,14 @@ export const nativeApi = {
     operationId?: string,
   ) {
     if (!isNativeBackendAvailable()) requireBackend("Pushing tag");
-    return invokeCommand(COMMANDS.pushRepositoryTag, {
-      repositoryId,
-      remote,
-      name,
-      operationId,
-    });
+    return withOperation("tag", () =>
+      invokeCommand(COMMANDS.pushRepositoryTag, {
+        repositoryId,
+        remote,
+        name,
+        operationId,
+      }),
+    );
   },
 
   async getRepositoryGitignore(repositoryId: string) {
@@ -890,6 +905,17 @@ export const nativeApi = {
     }
   },
 
+  async updateGithubProfile(input: {
+    name?: string | null;
+    bio?: string | null;
+    company?: string | null;
+    location?: string | null;
+    blog?: string | null;
+  }) {
+    if (!isNativeBackendAvailable()) requireBackend("Updating your GitHub profile");
+    return invokeCommand(COMMANDS.updateGithubProfile, input);
+  },
+
   async getGithubAuthStatus() {
     if (!isNativeBackendAvailable()) {
       return {
@@ -999,15 +1025,19 @@ export const nativeApi = {
 
   async pullRepositoryLfs(repositoryId: string, operationId?: string) {
     if (!isNativeBackendAvailable()) requireBackend("Pulling LFS");
-    return invokeCommand(COMMANDS.pullRepositoryLfs, { repositoryId, operationId });
+    return withOperation("lfs", () =>
+      invokeCommand(COMMANDS.pullRepositoryLfs, { repositoryId, operationId }),
+    );
   },
 
   async fetchRepositoryLfs(repositoryId: string, operationId?: string) {
     if (!isNativeBackendAvailable()) requireBackend("Fetching LFS");
-    return invokeCommand(COMMANDS.fetchRepositoryLfs, {
-      repositoryId,
-      operationId,
-    });
+    return withOperation("lfs", () =>
+      invokeCommand(COMMANDS.fetchRepositoryLfs, {
+        repositoryId,
+        operationId,
+      }),
+    );
   },
 
   async findRepositoryById(

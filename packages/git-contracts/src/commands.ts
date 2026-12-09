@@ -53,6 +53,7 @@ export const COMMANDS = {
   getDiagnostics: "get_diagnostics",
   listWorkspaces: "list_workspaces",
   createWorkspace: "create_workspace",
+  deleteWorkspace: "delete_workspace",
   selectDirectory: "select_directory",
   listRepositories: "list_repositories",
   listRepositoryGroups: "list_repository_groups",
@@ -136,6 +137,7 @@ export const COMMANDS = {
   getRepositoryLfsStatus: "get_repository_lfs_status",
   listRepositoryPullRequests: "list_repository_pull_requests",
   getGithubAccount: "get_github_account",
+  updateGithubProfile: "update_github_profile",
   getGithubAuthStatus: "get_github_auth_status",
   startGithubWebLogin: "start_github_web_login",
   logoutGithub: "logout_github",
@@ -168,6 +170,7 @@ export interface CommandMap {
   get_diagnostics: { args: void; result: AppDiagnostics };
   list_workspaces: { args: void; result: Workspace[] };
   create_workspace: { args: { input: CreateWorkspaceInput }; result: Workspace };
+  delete_workspace: { args: { workspaceId: string }; result: void };
   select_directory: {
     args: { title?: string | null };
     result: string | null;
@@ -628,6 +631,16 @@ export interface CommandMap {
   };
   get_github_account: {
     args: void;
+    result: GithubAccount | null;
+  };
+  update_github_profile: {
+    args: {
+      name?: string | null;
+      bio?: string | null;
+      company?: string | null;
+      location?: string | null;
+      blog?: string | null;
+    };
     result: GithubAccount | null;
   };
   get_github_auth_status: {

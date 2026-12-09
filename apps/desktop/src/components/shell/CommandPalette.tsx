@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, Input } from "@gitmanager/ui";
+import { useUpdateSettingsMutation } from "@/hooks/queries";
+import { applyTheme, resolveTheme } from "@/lib/theme";
 import { useUiStore } from "@/stores/ui-store";
 import { useUpdateStore } from "@/stores/update-store";
 
@@ -18,6 +20,9 @@ export function CommandPalette() {
   const openAddRepository = useUiStore((s) => s.openAddRepository);
   const activeRepositoryId = useUiStore((s) => s.activeRepositoryId);
   const setRepositoryMode = useUiStore((s) => s.setRepositoryMode);
+  const setProfileEditorOpen = useUiStore((s) => s.setProfileEditorOpen);
+  const setCreateWorkspaceOpen = useUiStore((s) => s.setCreateWorkspaceOpen);
+  const updateSettings = useUpdateSettingsMutation();
   const checkForUpdates = useUpdateStore((s) => s.check);
   const installOrDownload = useUpdateStore((s) => s.installOrDownload);
   const updatePhase = useUpdateStore((s) => s.phase);
@@ -58,6 +63,31 @@ export function CommandPalette() {
         hint: "Navigation",
         run: () => setView("settings"),
       },
+      {
+        id: "profile",
+        label: "Edit profile and photo",
+        hint: "Account",
+        run: () => setProfileEditorOpen(true),
+      },
+      {
+        id: "new-workspace",
+        label: "New workspace",
+        hint: "Workspaces",
+        run: () => setCreateWorkspaceOpen(true),
+      },
+      ...([
+        ["system", "Theme: Auto"],
+        ["light", "Theme: Light"],
+        ["dark", "Theme: Dark"],
+      ] as const).map(([value, label]) => ({
+        id: `theme-${value}`,
+        label,
+        hint: "Appearance",
+        run: () => {
+          applyTheme(resolveTheme(value));
+          void updateSettings.mutateAsync({ theme: value });
+        },
+      })),
       {
         id: "check-updates",
         label: "Check for updates",

@@ -30,6 +30,7 @@ import {
   useUpdateSettingsMutation,
   useWorkspacesQuery,
 } from "@/hooks/queries";
+import { InvokeError } from "@/lib/invoke";
 import { isWorkingTreeClean } from "@/lib/repository-status";
 import { nativeApi } from "@/services/native";
 import { useUiStore, type AppView } from "@/stores/ui-store";
@@ -64,6 +65,7 @@ export function Sidebar() {
   const setActiveWorkspaceId = useUiStore((s) => s.setActiveWorkspaceId);
   const openRepository = useUiStore((s) => s.openRepository);
   const openAddRepository = useUiStore((s) => s.openAddRepository);
+  const setCreateWorkspaceOpen = useUiStore((s) => s.setCreateWorkspaceOpen);
 
   const settingsQuery = useSettingsQuery();
   const workspacesQuery = useWorkspacesQuery();
@@ -77,6 +79,11 @@ export function Sidebar() {
   const [filter, setFilter] = useState("");
   const [unregisterIds, setUnregisterIds] = useState<string[] | null>(null);
   const [unregisterBusy, setUnregisterBusy] = useState(false);
+  const [deleteWorkspaceTarget, setDeleteWorkspaceTarget] = useState<
+    { id: string; name: string } | null
+  >(null);
+  const [deleteWorkspaceBusy, setDeleteWorkspaceBusy] = useState(false);
+  const [deleteWorkspaceError, setDeleteWorkspaceError] = useState<string | null>(null);
   const collapsed = settingsQuery.data?.sidebarCollapsed ?? false;
 
   const repositories = useMemo(() => {
@@ -364,18 +371,34 @@ export function Sidebar() {
           <div className="mx-2 border-t border-[var(--color-border)]" />
 
           <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-2 pb-1.5 pt-1.5">
-            {workspacesQuery.data && workspacesQuery.data.length > 1 ? (
+            {workspacesQuery.data ? (
               <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/70 p-1.5">
-                <p className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
-                  {t("shell.workspaces")}
-                </p>
+                <div className="flex items-center justify-between gap-1 px-1.5 pb-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+                    {t("shell.workspaces")}
+                  </p>
+                  <button
+                    type="button"
+                    className="flex size-4 items-center justify-center rounded-[var(--radius-sm)] text-[12px] font-semibold leading-none text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]"
+                    title={t("newWorkspace", { defaultValue: "New workspace" })}
+                    aria-label={t("newWorkspace", { defaultValue: "New workspace" })}
+                    onClick={() => setCreateWorkspaceOpen(true)}
+                  >
+                    +
+                  </button>
+                </div>
+                {workspacesQuery.data.length === 0 ? (
+                  <p className="px-1.5 pb-0.5 text-[10px] leading-relaxed text-[var(--color-text-subtle)]">
+                    {t("noWorkspacesYet", { defaultValue: "No workspaces yet. Use + to add one." })}
+                  </p>
+                ) : null}
                 <ul className="space-y-0.5">
                   {workspacesQuery.data.map((workspace) => (
-                    <li key={workspace.id}>
+                    <li key={workspace.id} className="group/ws flex items-center gap-1">
                       <button
                         type="button"
                         className={cn(
-                          "w-full truncate rounded-[var(--radius-sm)] px-2 py-1.5 text-start text-[11px] transition-colors",
+                          "min-w-0 flex-1 truncate rounded-[var(--radius-sm)] px-2 py-1.5 text-start text-[11px] transition-colors",
                           workspace.id === workspaceId
                             ? "bg-[var(--color-selection)] font-medium text-[var(--color-text)]"
                             : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)]",
@@ -387,11 +410,88 @@ export function Sidebar() {
                       >
                         {workspace.name}
                       </button>
+                      <button
+                        type="button"
+                        className="flex size-5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-subtle)] opacity-0 transition-opacity hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-danger)] focus-visible:opacity-100 group-hover/ws:opacity-100"
+                        title={t("deleteWorkspace", { defaultValue: "Delete workspace" })}
+                        aria-label={t("deleteWorkspace", { defaultValue: "Delete workspace" })}
+                        onClick={() => {
+                          setDeleteWorkspaceError(null);
+                          setDeleteWorkspaceTarget({ id: workspace.id, name: workspace.name });
+                        }}
+                      >
+                        <MenuRemoveIcon className="size-3.5" />
+                      </button>
                     </li>
                   ))}
                 </ul>
               </div>
             ) : null}
+
+            <Dialog
+              open={deleteWorkspaceTarget !== null}
+              title={t("deleteWorkspace", { defaultValue: "Delete workspace" })}
+              description={t("deleteWorkspaceBody", {
+                defaultValue:
+                  "You can only delete a workspace that holds no repositories. Repositories are never deleted.",
+              })}
+              className="max-w-md"
+              onClose={() => {
+                if (!deleteWorkspaceBusy) setDeleteWorkspaceTarget(null);
+              }}
+              footer={
+                <>
+                  <Button
+                    variant="secondary"
+                    disabled={deleteWorkspaceBusy}
+                    onClick={() => setDeleteWorkspaceTarget(null)}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    loading={deleteWorkspaceBusy}
+                    onClick={() => {
+                      const target = deleteWorkspaceTarget;
+                      if (!target) return;
+                      setDeleteWorkspaceBusy(true);
+                      setDeleteWorkspaceError(null);
+                      void nativeApi
+                        .deleteWorkspace(target.id)
+                        .then(async () => {
+                          await queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
+                          if (target.id === workspaceId) setActiveWorkspaceId(null);
+                          setDeleteWorkspaceTarget(null);
+                        })
+                        .catch((err: unknown) => {
+                          setDeleteWorkspaceError(
+                            err instanceof InvokeError
+                              ? (err.appError.details ?? err.message)
+                              : t("deleteWorkspaceFailed", {
+                                  defaultValue: "Could not delete the workspace.",
+                                }),
+                          );
+                        })
+                        .finally(() => setDeleteWorkspaceBusy(false));
+                    }}
+                  >
+                    {t("common.delete", { defaultValue: "Delete" })}
+                  </Button>
+                </>
+              }
+            >
+              <p className="text-[13px] text-[var(--color-text-muted)]">
+                {deleteWorkspaceTarget?.name}
+              </p>
+              {deleteWorkspaceError ? (
+                <p
+                  className="mt-2 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-danger)_35%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_8%,transparent)] px-2.5 py-2 text-[12px] text-[var(--color-danger)]"
+                  role="alert"
+                >
+                  {deleteWorkspaceError}
+                </p>
+              ) : null}
+            </Dialog>
 
             <div className="gm-repo-rail min-h-0 flex-1" data-tour="tour-library">
               {repositoriesQuery.isLoading || groupsQuery.isLoading ? (

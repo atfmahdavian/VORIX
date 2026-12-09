@@ -93,7 +93,8 @@ impl From<sqlx::Error> for AppError {
     fn from(value: sqlx::Error) -> Self {
         tracing::error!(error = %value, "database error");
         Self::Database {
-            details: "A local database operation failed.".into(),
+            // Keep the cause visible: an opaque message gives the user nothing to act on.
+            details: format!("A local database operation failed: {value}"),
         }
     }
 }
