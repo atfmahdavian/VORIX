@@ -163,6 +163,51 @@ export function Sidebar() {
     });
   }, [unregisterIds, repositoriesQuery.data]);
 
+  const addRepoControl = (
+    <Dropdown
+      label={t("shell.addMenuTitle")}
+      ariaLabel={t("shell.addMenuTitle")}
+      trigger={
+        <span
+          data-tour="tour-add-repo"
+          className="gm-repo-add-btn"
+          title={t("shell.addMenuTitle")}
+        >
+          <AddRepoIcon />
+          <span className="gm-repo-add-btn-label">{t("shell.addMenuTitle")}</span>
+        </span>
+      }
+      menuTitle={t("shell.addMenuTitle")}
+      menuSubtitle={t("shell.addMenuSubtitle")}
+      items={[
+        {
+          id: "register",
+          label: t("shell.openOneRepo"),
+          hint: t("shell.openOneHint"),
+          onSelect: () => openAddRepository("register"),
+        },
+        {
+          id: "discover",
+          label: t("shell.importManyRepos"),
+          hint: t("shell.importManyHint"),
+          onSelect: () => openAddRepository("discover"),
+        },
+        {
+          id: "clone",
+          label: t("shell.cloneFromUrl"),
+          hint: t("shell.cloneHint"),
+          onSelect: () => openAddRepository("clone"),
+        },
+        {
+          id: "init",
+          label: t("shell.startNewRepo"),
+          hint: t("shell.initHint"),
+          onSelect: () => openAddRepository("init"),
+        },
+      ]}
+    />
+  );
+
   return (
     <aside
       className={cn(
@@ -181,19 +226,19 @@ export function Sidebar() {
         disabled={collapsed}
       />
       {!collapsed ? (
-        <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--color-border)] px-2.5">
+        <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[var(--color-border)] px-2.5">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <BrandLogo
                 variant="mark"
-                className="size-7 shrink-0"
+                className="size-6 shrink-0"
                 title={branding.displayName}
               />
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold tracking-tight text-[var(--color-text)]">
+                <p className="truncate text-[11px] font-semibold leading-tight tracking-tight text-[var(--color-text)]">
                   {branding.displayName}
                 </p>
-                <p className="truncate text-[10px] text-[var(--color-text-subtle)]">
+                <p className="truncate text-[9px] leading-tight text-[var(--color-text-subtle)]">
                   {workspaceName}
                 </p>
               </div>
@@ -272,7 +317,10 @@ export function Sidebar() {
         </div>
       ) : (
         <>
-          <nav className="shrink-0 space-y-0.5 px-2 py-2" aria-label="Primary">
+          <nav
+            className="grid shrink-0 grid-cols-3 gap-0.5 px-2 pb-1 pt-1"
+            aria-label="Primary"
+          >
             {NAV_ITEMS.map((item) => {
               const disabled = item.id === "repository" && !activeRepositoryId;
               const active =
@@ -285,10 +333,11 @@ export function Sidebar() {
                   type="button"
                   disabled={disabled}
                   data-tour={item.tour}
+                  title={t(item.labelKey)}
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-[var(--radius-md)] px-2.5 py-1.5 text-start text-xs transition-colors",
+                    "flex h-7 items-center justify-center gap-1 rounded-[var(--radius-md)] px-1 text-[11px] font-medium transition-colors",
                     active
-                      ? "bg-[var(--color-selection)] font-medium text-[var(--color-text)]"
+                      ? "bg-[var(--color-selection)] text-[var(--color-text)]"
                       : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]",
                     disabled && "cursor-not-allowed opacity-40 hover:bg-transparent",
                   )}
@@ -299,14 +348,14 @@ export function Sidebar() {
                 >
                   <span
                     className={cn(
-                      "flex w-4 items-center justify-center",
+                      "flex shrink-0 items-center justify-center",
                       active ? "text-[var(--color-accent)]" : "text-[var(--color-text-subtle)]",
                     )}
                     aria-hidden
                   >
-                    <Icon className="size-[15px]" />
+                    <Icon className="size-3.5" />
                   </span>
-                  {t(item.labelKey)}
+                  <span className="truncate">{t(item.labelKey)}</span>
                 </button>
               );
             })}
@@ -314,68 +363,7 @@ export function Sidebar() {
 
           <div className="mx-2 border-t border-[var(--color-border)]" />
 
-          <div className="flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2 pt-3">
-            <div className="flex items-end justify-between gap-2 px-0.5">
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)]">
-                  {t("shell.library")}
-                </p>
-                <p className="mt-0.5 truncate text-xs font-semibold tracking-tight text-[var(--color-text)]">
-                  {t("shell.repositories")}
-                  {repoCount > 0 ? (
-                    <span className="ms-1.5 forge-mono text-[10px] font-normal text-[var(--color-neon)]">
-                      {repoCount}
-                    </span>
-                  ) : null}
-                </p>
-              </div>
-              <Dropdown
-                label={t("shell.add")}
-                trigger={
-                  <span
-                    data-tour="tour-add-repo"
-                    className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-white shadow-[var(--shadow-sm)]"
-                    style={{ background: "var(--gradient-brand)" }}
-                  >
-                    <span aria-hidden>+</span>
-                    {t("shell.add")}
-                  </span>
-                }
-                items={[
-                  {
-                    id: "register",
-                    label: t("shell.openOneRepo"),
-                    onSelect: () => openAddRepository("register"),
-                  },
-                  {
-                    id: "discover",
-                    label: t("shell.importManyRepos"),
-                    onSelect: () => openAddRepository("discover"),
-                  },
-                  {
-                    id: "clone",
-                    label: t("shell.cloneFromUrl"),
-                    onSelect: () => openAddRepository("clone"),
-                  },
-                  {
-                    id: "init",
-                    label: t("shell.startNewRepo"),
-                    onSelect: () => openAddRepository("init"),
-                  },
-                ]}
-              />
-            </div>
-
-            {hasRepos ? (
-              <Input
-                aria-label={t("shell.filterAria")}
-                placeholder={t("shell.filterRepos")}
-                value={filter}
-                onChange={(event) => setFilter(event.target.value)}
-                className="h-8 border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-xs shadow-[var(--shadow-sm)]"
-              />
-            ) : null}
-
+          <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-2 pb-1.5 pt-1.5">
             {workspacesQuery.data && workspacesQuery.data.length > 1 ? (
               <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/70 p-1.5">
                 <p className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
@@ -406,121 +394,159 @@ export function Sidebar() {
             ) : null}
 
             <div className="gm-repo-rail min-h-0 flex-1" data-tour="tour-library">
-              <div className="min-h-0 flex-1 overflow-auto forge-scroll p-2">
-                {repositoriesQuery.isLoading || groupsQuery.isLoading ? (
-                  <LoadingState label={t("shell.loadingLibrary")} />
-                ) : filter && repositories.length === 0 ? (
-                  <EmptyState compact title={t("shell.noMatches")} description={t("shell.noMatchesBody")} />
-                ) : !hasRepos ? (
-                  <div className="gm-repo-empty p-3">
-                    <VorixMotionArt
-                      variant="galaxy"
-                      className="pointer-events-none absolute -end-2 -top-2 size-20 opacity-65"
-                      title="Empty sky — awaiting repositories"
+              {repositoriesQuery.isLoading || groupsQuery.isLoading ? (
+                <>
+                  <div className="gm-repo-rail-head">
+                    <p className="gm-repo-rail-title">{t("shell.repositories")}</p>
+                    <div className="gm-repo-rail-actions">{addRepoControl}</div>
+                  </div>
+                  <div className="gm-repo-rail-body">
+                    <LoadingState label={t("shell.loadingLibrary")} />
+                  </div>
+                </>
+              ) : filter && repositories.length === 0 ? (
+                <>
+                  <div className="gm-repo-rail-head">
+                    <p className="gm-repo-rail-title">
+                      {t("shell.repositories")}
+                      <span className="gm-repo-rail-count">{repoCount}</span>
+                    </p>
+                    <div className="gm-repo-rail-actions">{addRepoControl}</div>
+                  </div>
+                  <div className="gm-repo-rail-filter">
+                    <Input
+                      aria-label={t("shell.filterAria")}
+                      placeholder={t("shell.filterRepos")}
+                      value={filter}
+                      onChange={(event) => setFilter(event.target.value)}
+                      className="h-7 border-[var(--color-border)] bg-[var(--color-bg)] text-[11px]"
                     />
-                    <div className="relative">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-neon)]">
-                        {t("shell.startHere")}
-                      </p>
-                      <h3 className="mt-1 text-sm font-semibold tracking-tight text-[var(--color-text)]">
-                        {t("shell.libraryEmpty")}
-                      </h3>
-                      <p className="mt-1 text-[10px] text-[var(--color-text-subtle)]">
-                        {t("shell.libraryEmptyHint")}
-                      </p>
+                  </div>
+                  <div className="gm-repo-rail-body">
+                    <EmptyState
+                      compact
+                      title={t("shell.noMatches")}
+                      description={t("shell.noMatchesBody")}
+                    />
+                  </div>
+                </>
+              ) : !hasRepos ? (
+                <>
+                  <div className="gm-repo-rail-head">
+                    <p className="gm-repo-rail-title">{t("shell.repositories")}</p>
+                    <div className="gm-repo-rail-actions">{addRepoControl}</div>
+                  </div>
+                  <div className="gm-repo-rail-body">
+                    <div className="gm-repo-empty border-0 p-3 shadow-none">
                       <VorixMotionArt
-                        variant="constellation"
-                        className="mt-2 h-8 w-full max-w-[12rem] opacity-75"
-                        title="Repository constellation map"
+                        variant="galaxy"
+                        className="pointer-events-none absolute -end-2 -top-2 size-16 opacity-55"
+                        title="Empty sky — awaiting repositories"
                       />
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
-                        {t("shell.libraryEmptyBody")}
-                      </p>
-
-                      <div className="mt-3 space-y-1.5">
-                        <button
-                          type="button"
-                          className="gm-repo-action"
-                          onClick={() => openAddRepository("register")}
-                        >
-                          <span className="gm-repo-action-icon">
-                            <OpenRepoActionIcon />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block text-xs font-semibold text-[var(--color-text)]">
-                              {t("shell.openOneRepo")}
+                      <div className="relative">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-accent)]">
+                          {t("shell.startHere")}
+                        </p>
+                        <h3 className="mt-1 text-sm font-semibold tracking-tight text-[var(--color-text)]">
+                          {t("shell.libraryEmpty")}
+                        </h3>
+                        <p className="mt-1 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+                          {t("shell.libraryEmptyBody")}
+                        </p>
+                        <div className="mt-3 space-y-1.5">
+                          <button
+                            type="button"
+                            className="gm-repo-action"
+                            onClick={() => openAddRepository("register")}
+                          >
+                            <span className="gm-repo-action-icon">
+                              <OpenRepoActionIcon />
                             </span>
-                            <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
-                              {t("shell.openOneHint")}
+                            <span className="min-w-0">
+                              <span className="block text-xs font-semibold text-[var(--color-text)]">
+                                {t("shell.openOneRepo")}
+                              </span>
+                              <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
+                                {t("shell.openOneHint")}
+                              </span>
                             </span>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="gm-repo-action"
-                          onClick={() => openAddRepository("discover")}
-                        >
-                          <span className="gm-repo-action-icon">
-                            <ImportManyActionIcon />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block text-xs font-semibold text-[var(--color-text)]">
-                              {t("shell.importManyRepos")}
+                          </button>
+                          <button
+                            type="button"
+                            className="gm-repo-action"
+                            onClick={() => openAddRepository("discover")}
+                          >
+                            <span className="gm-repo-action-icon">
+                              <ImportManyActionIcon />
                             </span>
-                            <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
-                              {t("shell.importManyHint")}
+                            <span className="min-w-0">
+                              <span className="block text-xs font-semibold text-[var(--color-text)]">
+                                {t("shell.importManyRepos")}
+                              </span>
+                              <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
+                                {t("shell.importManyHint")}
+                              </span>
                             </span>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="gm-repo-action"
-                          onClick={() => openAddRepository("clone")}
-                        >
-                          <span className="gm-repo-action-icon">
-                            <CloneActionIcon />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block text-xs font-semibold text-[var(--color-text)]">
-                              {t("shell.cloneFromUrl")}
+                          </button>
+                          <button
+                            type="button"
+                            className="gm-repo-action"
+                            onClick={() => openAddRepository("clone")}
+                          >
+                            <span className="gm-repo-action-icon">
+                              <CloneActionIcon />
                             </span>
-                            <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
-                              {t("shell.cloneHint")}
+                            <span className="min-w-0">
+                              <span className="block text-xs font-semibold text-[var(--color-text)]">
+                                {t("shell.cloneFromUrl")}
+                              </span>
+                              <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
+                                {t("shell.cloneHint")}
+                              </span>
                             </span>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="gm-repo-action"
-                          onClick={() => openAddRepository("init")}
-                        >
-                          <span className="gm-repo-action-icon">
-                            <InitActionIcon />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block text-xs font-semibold text-[var(--color-text)]">
-                              {t("shell.startNewRepo")}
+                          </button>
+                          <button
+                            type="button"
+                            className="gm-repo-action"
+                            onClick={() => openAddRepository("init")}
+                          >
+                            <span className="gm-repo-action-icon">
+                              <InitActionIcon />
                             </span>
-                            <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
-                              {t("shell.initHint")}
+                            <span className="min-w-0">
+                              <span className="block text-xs font-semibold text-[var(--color-text)]">
+                                {t("shell.startNewRepo")}
+                              </span>
+                              <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
+                                {t("shell.initHint")}
+                              </span>
                             </span>
-                          </span>
-                        </button>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
-                ) : (
-                  <RepositoryFolderList
-                    workspaceId={workspaceId}
-                    repositories={libraryRepositories}
-                    groups={libraryGroups}
-                    activeRepositoryId={activeRepositoryId}
-                    activeStatus={activeStatus}
-                    onOpen={handleOpenRepository}
-                    onUnregister={setUnregisterIds}
-                  />
-                )}
-              </div>
+                </>
+              ) : (
+                <RepositoryFolderList
+                  workspaceId={workspaceId}
+                  repositories={libraryRepositories}
+                  groups={libraryGroups}
+                  activeRepositoryId={activeRepositoryId}
+                  activeStatus={activeStatus}
+                  onOpen={handleOpenRepository}
+                  onUnregister={setUnregisterIds}
+                  libraryChrome={{
+                    title: t("shell.repositories"),
+                    count: repoCount,
+                    addControl: addRepoControl,
+                    filter,
+                    onFilterChange: setFilter,
+                    filterPlaceholder: t("shell.filterRepos"),
+                    filterAria: t("shell.filterAria"),
+                  }}
+                />
+              )}
             </div>
           </div>
         </>
@@ -564,16 +590,16 @@ export function Sidebar() {
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[var(--color-text)]">
               {unregisterCount > 1
-                ? `${unregisterCount} repositories selected`
-                : "This repository will leave your library"}
+                ? t("library.removeLeaveLibraryMany", { count: unregisterCount })
+                : t("library.removeLeaveLibrary")}
             </p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
-              You can add them again anytime with Open, Import, or Clone.
+              {t("library.removeCanReadd")}
             </p>
           </div>
         </div>
 
-        <ul className="gm-remove-list" aria-label="Repositories to remove">
+        <ul className="gm-remove-list" aria-label={t("library.repositoriesToRemove")}>
           {unregisterTargets.map((repo) => (
             <li key={repo.id} className="gm-remove-row">
               <span className="gm-remove-row-icon" aria-hidden>
@@ -594,5 +620,25 @@ export function Sidebar() {
         </ul>
       </Dialog>
     </aside>
+  );
+}
+
+function AddRepoIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      width="14"
+      height="14"
+      viewBox="0 0 14 14"
+      aria-hidden
+      fill="none"
+    >
+      <path
+        d="M7 2.75v8.5M2.75 7h8.5"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }

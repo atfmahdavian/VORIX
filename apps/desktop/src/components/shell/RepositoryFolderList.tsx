@@ -5,10 +5,12 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
+import { useTranslation } from "react-i18next";
 import type { Repository, RepositoryGroup } from "@gitmanager/shared-types";
 import { Button, Dialog, Dropdown, Input, cn } from "@gitmanager/ui";
-import { queryKeys, useLibrarySyncStatuses } from "@/hooks/queries";
+import { queryKeys, useLibrarySyncStatuses, useSettingsQuery } from "@/hooks/queries";
 import {
   runBulkRemoteAction,
   summarizeBulkResults,
@@ -37,6 +39,7 @@ import {
   MenuSubfolderIcon,
   PlusFolderIcon,
   RepoIcon,
+  SelectRowsIcon,
   TreeHeaderIcon,
 } from "./TreeIcons";
 
@@ -78,6 +81,16 @@ export interface RepositoryFolderListProps {
   onOpen: (repositoryId: string) => void;
   /** One or more repositories to remove from VORIX (confirm handled by parent). */
   onUnregister: (repositoryIds: string[]) => void;
+  /** Unified library chrome: title row + icon actions + optional filter. */
+  libraryChrome?: {
+    title: string;
+    count: number;
+    addControl: ReactNode;
+    filter: string;
+    onFilterChange: (value: string) => void;
+    filterPlaceholder: string;
+    filterAria: string;
+  };
 }
 
 export function RepositoryFolderList({
@@ -88,9 +101,13 @@ export function RepositoryFolderList({
   activeStatus,
   onOpen,
   onUnregister,
+  libraryChrome,
 }: RepositoryFolderListProps) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const showFeedback = useFeedbackStore((s) => s.show);
+  const settingsQuery = useSettingsQuery();
+  const pullStrategy = settingsQuery.data?.pullStrategy ?? "ff-only";
   const dragRef = useRef<PointerDragState | null>(null);
   const suppressClickRef = useRef(false);
 
@@ -164,7 +181,7 @@ export function RepositoryFolderList({
 
   const folderOptions = useMemo(() => {
     const options: { id: string | null; label: string; depth: number }[] = [
-      { id: null, label: "Library root", depth: 0 },
+      { id: null, label: t("library.libraryRoot"), depth: 0 },
     ];
     const walk = (parentId: string | null, depth: number) => {
       for (const group of byParent.get(parentId) ?? []) {
@@ -178,7 +195,7 @@ export function RepositoryFolderList({
     };
     walk(null, 0);
     return options;
-  }, [byParent]);
+  }, [byParent, t]);
 
   const moveTargets = useMemo(() => {
     if (!moveDialog) return [];
@@ -228,7 +245,7 @@ export function RepositoryFolderList({
     parentId: string | null,
   ) => {
     if (!workspaceId) {
-      showFeedback("error", "No workspace", "Create or open a workspace first.");
+      showFeedback("error", t("library.noWorkspace"), t("library.noWorkspaceBody"));
       return;
     }
     setBusy(true);
@@ -253,13 +270,13 @@ export function RepositoryFolderList({
       const movedCount = repositoryIds.length;
       showFeedback(
         "success",
-        movedCount > 1 ? `Moved ${movedCount} repositories` : "Repository moved",
+        movedCount > 1 ? t("library.movedMany", { count: movedCount }) : t("library.movedOne"),
         `To ${folderLabel}`,
       );
       setMoveDialog(null);
       setSelected(new Set());
     } catch (err) {
-      fail(err, "Could not move");
+      fail(err, t("library.moveFailed"));
     } finally {
       setBusy(false);
     }
@@ -337,22 +354,22 @@ export function RepositoryFolderList({
 
   const saveFolder = async () => {
     if (!workspaceId || !folderDialog) {
-      showFeedback("error", "No workspace", "Create or open a workspace first.");
+      showFeedback("error", t("library.noWorkspace"), t("library.noWorkspaceBody"));
       return;
     }
     const name = folderName.trim();
     if (!name) {
-      showFeedback("error", "Name required", "Enter a folder name.");
+      showFeedback("error", t("library.nameRequired"), t("library.nameRequiredBody"));
       return;
     }
     setBusy(true);
     try {
       if (folderDialog.mode === "create") {
         await nativeApi.createRepositoryGroup(workspaceId, name, folderDialog.parentId);
-        showFeedback("success", "Folder created", name);
+        showFeedback("success", t("library.folderCreated"), name);
       } else {
         await nativeApi.renameRepositoryGroup(folderDialog.groupId, name);
-        showFeedback("success", "Folder renamed", name);
+        showFeedback("success", t("library.folderRenamed"), name);
       }
       setFolderDialog(null);
       setFolderName("");
@@ -360,7 +377,7 @@ export function RepositoryFolderList({
     } catch (err) {
       fail(
         err,
-        folderDialog.mode === "create" ? "Could not create folder" : "Could not rename folder",
+        folderDialog.mode === "create" ? t("library.createFolderFailed") : t("library.renameFolderFailed"),
       );
     } finally {
       setBusy(false);
@@ -374,9 +391,9 @@ export function RepositoryFolderList({
       await nativeApi.deleteRepositoryGroup(deleteGroupId);
       setDeleteGroupId(null);
       await refresh();
-      showFeedback("success", "Folder deleted");
+      showFeedback("success", t("library.folderDeleted"));
     } catch (err) {
-      fail(err, "Could not delete folder");
+      fail(err, t("library.deleteFolderFailed"));
     } finally {
       setBusy(false);
     }
@@ -407,7 +424,7 @@ export function RepositoryFolderList({
   const selectFolderRepos = (groupId: string) => {
     const ids = reposInGroupTree(groupId).map((repo) => repo.id);
     if (ids.length === 0) {
-      showFeedback("info", "No repositories in this folder");
+      showFeedback("info", t("library.noReposInFolder"));
       return;
     }
     setSelected((current) => {
@@ -424,7 +441,7 @@ export function RepositoryFolderList({
 
   const openMoveDialog = (repositoryIds: string[]) => {
     if (repositoryIds.length === 0) {
-      showFeedback("info", "Select repositories first");
+      showFeedback("info", t("library.selectFirst"));
       return;
     }
     const first = repositories.find((repo) => repo.id === repositoryIds[0]);
@@ -458,19 +475,19 @@ export function RepositoryFolderList({
     options?: { stashAndPull?: boolean; emptyMessage?: string; stashScope?: string },
   ) => {
     if (targets.length === 0) {
-      showFeedback("info", options?.emptyMessage ?? "No repositories to run");
+      showFeedback("info", options?.emptyMessage ?? t("library.nothingToRun"));
       return;
     }
     if (bulkBusy || busy) return;
     setBulkBusy(true);
     const label =
       action === "fetch"
-        ? "Fetching"
+        ? t("common.fetch")
         : action === "pull"
           ? options?.stashAndPull
-            ? "Stashing & pulling"
-            : "Pulling"
-          : "Pushing";
+            ? t("pulse.stashAndPull")
+            : t("common.pull")
+          : t("common.push");
     showFeedback("info", `${label}…`, `0/${targets.length}`);
     try {
       const results = await runBulkRemoteAction(
@@ -481,7 +498,7 @@ export function RepositoryFolderList({
             showFeedback("info", `${label}…`, `${done}/${total} · ${name}`);
           }
         },
-        options,
+        { stashAndPull: options?.stashAndPull, pullStrategy },
       );
       const needsStash = results.filter((result) => result.needsStash);
       if (action === "pull" && !options?.stashAndPull && needsStash.length > 0) {
@@ -510,7 +527,7 @@ export function RepositoryFolderList({
     await runForTargets(action, targets, {
       ...options,
       emptyMessage:
-        scope === "selected" ? "No repositories selected" : "No repositories to run",
+        scope === "selected" ? t("library.selectFirst") : t("library.nothingToRun"),
       stashScope: scope,
     });
   };
@@ -572,7 +589,7 @@ export function RepositoryFolderList({
                   : err instanceof Error
                     ? err.message
                     : "Open failed.";
-              showFeedback("error", "Could not open", details);
+              showFeedback("error", t("common.open"), details);
             }
           })()
         }
@@ -603,14 +620,14 @@ export function RepositoryFolderList({
           <div
             {...{ [DROP_ATTR]: group.id }}
             className={cn(
-              "gm-tree-folder group flex min-h-9 items-center gap-0.5 rounded-[var(--radius-md)] py-0.5 pe-0.5 ps-0.5",
+              "gm-tree-folder group flex min-h-7 items-center gap-0.5 rounded-[var(--radius-md)] py-0 pe-0.5 ps-0.5",
               highlighted && "gm-tree-drop",
               draggingId === group.id && "opacity-40",
             )}
           >
             <span
               className="gm-tree-grip flex size-5 shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-subtle)] opacity-45 transition-opacity hover:bg-[var(--color-bg-muted)] hover:opacity-100 active:cursor-grabbing"
-              title="Drag folder"
+              title={t("library.dragFolder")}
               onPointerDown={(event) =>
                 beginPointerDrag(event, {
                   kind: "group",
@@ -632,15 +649,15 @@ export function RepositoryFolderList({
                 disabled={folderRepoIds.length === 0}
                 aria-label={
                   folderAllSelected
-                    ? `Deselect repositories in ${group.name}`
-                    : `Select all repositories in ${group.name}`
+                    ? t("library.deselectFolderRepos")
+                    : t("library.selectFolderRepos")
                 }
                 title={
                   folderRepoIds.length === 0
-                    ? "No repositories in this folder"
+                    ? t("library.noReposInFolder")
                     : folderAllSelected
-                      ? "Deselect folder repos"
-                      : "Select all in folder"
+                      ? t("library.deselectFolderRepos")
+                      : t("library.selectFolderRepos")
                 }
                 onChange={() => selectFolderRepos(group.id)}
                 onPointerDown={(event) => event.stopPropagation()}
@@ -693,13 +710,13 @@ export function RepositoryFolderList({
               label="⋯"
               ariaLabel={`Folder actions for ${group.name}`}
               menuTitle={group.name}
-              menuSubtitle="Folder"
+              menuSubtitle={t("library.folderKind")}
               className="gm-tree-more"
               items={[
                 {
                   id: "rename",
-                  label: "Rename",
-                  hint: "Change folder name",
+                  label: t("common.rename"),
+                  hint: t("library.renameHint"),
                   icon: <MenuRenameIcon />,
                   onSelect: () => {
                     const name = group.name;
@@ -713,8 +730,8 @@ export function RepositoryFolderList({
                 },
                 {
                   id: "sub",
-                  label: "New subfolder",
-                  hint: "Nested group",
+                  label: t("library.newSubfolder"),
+                  hint: t("library.newSubfolderHint"),
                   icon: <MenuSubfolderIcon />,
                   onSelect: () => {
                     const parentId = group.id;
@@ -727,11 +744,13 @@ export function RepositoryFolderList({
                 },
                 {
                   id: "select-folder",
-                  label: folderAllSelected ? "Deselect folder repos" : "Select all in folder",
+                  label: folderAllSelected
+                    ? t("library.deselectFolderRepos")
+                    : t("library.selectFolderRepos"),
                   hint:
                     folderRepoIds.length === 0
-                      ? "Empty folder"
-                      : `${folderRepoIds.length} repositor${folderRepoIds.length === 1 ? "y" : "ies"}`,
+                      ? t("library.emptyFolder")
+                      : t("library.manySelected", { count: folderRepoIds.length }),
                   icon: <MenuMoveHereIcon />,
                   disabled: folderRepoIds.length === 0,
                   separatorBefore: true,
@@ -739,40 +758,40 @@ export function RepositoryFolderList({
                 },
                 {
                   id: "move-selected",
-                  label: "Move selected here",
+                  label: t("library.moveSelectedHere"),
                   hint: selected.size
-                    ? `${selected.size} selected`
-                    : "Select repos first",
+                    ? t("library.manySelected", { count: selected.size })
+                    : t("library.selectReposFirst"),
                   icon: <MenuMoveHereIcon />,
                   disabled: selected.size === 0,
                   onSelect: () => void moveItems([...selected], null, group.id),
                 },
                 {
                   id: "fetch",
-                  label: "Fetch",
-                  hint: "All repos in folder",
+                  label: t("common.fetch"),
+                  hint: t("library.folderActionHint"),
                   icon: <MenuFetchIcon />,
                   separatorBefore: true,
                   onSelect: () => void runBulk("fetch", group.id),
                 },
                 {
                   id: "pull",
-                  label: "Pull",
-                  hint: "Fast-forward only",
+                  label: t("common.pull"),
+                  hint: t("library.pullHint"),
                   icon: <MenuPullIcon />,
                   onSelect: () => void runBulk("pull", group.id),
                 },
                 {
                   id: "push",
-                  label: "Push",
-                  hint: "All repos in folder",
+                  label: t("common.push"),
+                  hint: t("library.folderActionHint"),
                   icon: <MenuPushIcon />,
                   onSelect: () => void runBulk("push", group.id),
                 },
                 {
                   id: "delete",
-                  label: "Delete folder",
-                  hint: "Repos stay on disk",
+                  label: t("library.deleteFolder"),
+                  hint: t("library.deleteFolderHint"),
                   icon: <MenuRemoveIcon />,
                   danger: true,
                   separatorBefore: true,
@@ -798,155 +817,184 @@ export function RepositoryFolderList({
   const hasRepos = repositories.length > 0;
   const showSelectionChrome = selectMode || selectedCount > 0;
 
-  return (
-    <div className="relative space-y-2">
-      <div className="gm-tree-toolbar flex items-center justify-between gap-2 px-2 py-1.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="gm-tree-icon gm-tree-icon--brand">
-            <TreeHeaderIcon />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-accent)]">
-              Library
-            </p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {hasRepos ? (
-            <Button
-              size="sm"
-              variant={showSelectionChrome ? "secondary" : "ghost"}
-              disabled={bulkBusy || busy}
-              onClick={() => {
-                if (showSelectionChrome) {
-                  clearSelection();
-                  setSelectMode(false);
-                } else {
-                  setSelectMode(true);
-                }
+  const headerActions = (
+    <div className="gm-repo-rail-actions" role="toolbar" aria-label={t("shell.library")}>
+      <button
+        type="button"
+        className="gm-repo-icon-btn"
+        disabled={!workspaceId || busy}
+        title={t("library.newFolder")}
+        aria-label={t("library.newFolder")}
+        onClick={() => {
+          setFolderName("");
+          setFolderDialog({ mode: "create", parentId: null });
+        }}
+      >
+        <PlusFolderIcon />
+      </button>
+      {hasRepos ? (
+        <button
+          type="button"
+          className={cn("gm-repo-icon-btn", showSelectionChrome && "gm-repo-icon-btn--active")}
+          disabled={bulkBusy || busy}
+          title={
+            showSelectionChrome ? t("common.done") : t("library.selectTitle")
+          }
+          aria-label={showSelectionChrome ? t("common.done") : t("common.select")}
+          aria-pressed={showSelectionChrome}
+          onClick={() => {
+            if (showSelectionChrome) {
+              clearSelection();
+              setSelectMode(false);
+            } else {
+              setSelectMode(true);
+            }
+          }}
+        >
+          <SelectRowsIcon />
+        </button>
+      ) : null}
+      {libraryChrome?.addControl}
+    </div>
+  );
+
+  const bulkBar =
+    selectedCount > 0 ? (
+      <div className="gm-repo-bulk space-y-1.5">
+        <div className="flex items-center gap-2 px-0.5">
+          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-3.5 shrink-0 accent-[var(--color-accent)]"
+              checked={allSelected}
+              ref={(node) => {
+                if (node) node.indeterminate = someSelected;
               }}
-              title="Select repositories for bulk actions"
-            >
-              {showSelectionChrome ? "Done" : "Select"}
-            </Button>
-          ) : null}
+              aria-label={allSelected ? t("library.deselectAll") : t("library.selectAll")}
+              onChange={toggleSelectAll}
+            />
+            <span className="min-w-0 truncate text-[11px] font-medium text-[var(--color-text)]">
+              {allSelected
+                ? t("library.allSelected")
+                : t("library.selectedOf", {
+                    count: selectedCount,
+                    total: repositories.length,
+                  })}
+            </span>
+          </label>
+          <button
+            type="button"
+            className="shrink-0 text-[10px] text-[var(--color-accent)] hover:underline"
+            onClick={() => {
+              clearSelection();
+              setSelectMode(false);
+            }}
+          >
+            {t("common.clear")}
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-1">
           <Button
             size="sm"
             variant="secondary"
-            disabled={!workspaceId || busy}
+            disabled={bulkBusy || busy || !workspaceId}
             onClick={() => {
-              setFolderName("");
-              setFolderDialog({ mode: "create", parentId: null });
+              const ids = [...selected];
+              window.setTimeout(() => openMoveDialog(ids), 0);
             }}
           >
-            <span className="inline-flex items-center gap-1.5">
-              <PlusFolderIcon />
-              Folder
-            </span>
+            {selectedCount > 1
+              ? t("library.moveCount", { count: selectedCount })
+              : t("common.move")}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={bulkBusy || busy}
+            onClick={() => void runBulk("fetch", "selected")}
+          >
+            {t("common.fetch")}
+          </Button>
+          <Button
+            size="sm"
+            variant={behindCount > 0 ? "primary" : "secondary"}
+            disabled={bulkBusy || busy}
+            onClick={() => void runBulk("pull", "selected")}
+          >
+            {t("common.pull")}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={bulkBusy || busy}
+            onClick={() => void runBulk("push", "selected")}
+          >
+            {t("common.push")}
+          </Button>
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={bulkBusy || busy}
+            onClick={() => {
+              const ids = [...selected];
+              window.setTimeout(() => onUnregister(ids), 0);
+            }}
+          >
+            {t("common.remove")}
           </Button>
         </div>
       </div>
+    ) : null;
 
-      {selectedCount > 0 ? (
-        <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-bg)_70%,transparent)] px-1.5 py-1.5">
-          <div className="flex items-center gap-2 px-0.5">
-            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                className="size-3.5 shrink-0 accent-[var(--color-accent)]"
-                checked={allSelected}
-                ref={(node) => {
-                  if (node) node.indeterminate = someSelected;
-                }}
-                aria-label={allSelected ? "Deselect all repositories" : "Select all repositories"}
-                onChange={toggleSelectAll}
-              />
-              <span className="min-w-0 truncate text-[11px] font-medium text-[var(--color-text)]">
-                {allSelected
-                  ? "All selected"
-                  : `${selectedCount} of ${repositories.length} selected`}
-              </span>
-            </label>
-            <button
-              type="button"
-              className="shrink-0 text-[10px] text-[var(--color-accent)] hover:underline"
-              onClick={() => {
-                clearSelection();
-                setSelectMode(false);
-              }}
-            >
-              Clear
-            </button>
+  return (
+    <div className="relative flex h-full min-h-0 flex-col">
+      {libraryChrome ? (
+        <>
+          <div className="gm-repo-rail-head">
+            <p className="gm-repo-rail-title">
+              {libraryChrome.title}
+              {libraryChrome.count > 0 ? (
+                <span className="gm-repo-rail-count">{libraryChrome.count}</span>
+              ) : null}
+            </p>
+            {headerActions}
           </div>
-          <div className="flex flex-wrap gap-1">
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={bulkBusy || busy || !workspaceId}
-              onClick={() => {
-                const ids = [...selected];
-                window.setTimeout(() => openMoveDialog(ids), 0);
-              }}
-            >
-              {selectedCount > 1 ? `Move ${selectedCount}` : "Move"}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={bulkBusy || busy}
-              onClick={() => void runBulk("fetch", "selected")}
-            >
-              Fetch
-            </Button>
-            <Button
-              size="sm"
-              variant={behindCount > 0 ? "primary" : "secondary"}
-              disabled={bulkBusy || busy}
-              onClick={() => void runBulk("pull", "selected")}
-            >
-              Pull
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={bulkBusy || busy}
-              onClick={() => void runBulk("push", "selected")}
-            >
-              Push
-            </Button>
-            <Button
-              size="sm"
-              variant="danger"
-              disabled={bulkBusy || busy}
-              onClick={() => {
-                const ids = [...selected];
-                window.setTimeout(() => onUnregister(ids), 0);
-              }}
-            >
-              Remove
-            </Button>
+          <div className="gm-repo-rail-filter">
+            <Input
+              aria-label={libraryChrome.filterAria}
+              placeholder={libraryChrome.filterPlaceholder}
+              value={libraryChrome.filter}
+              onChange={(event) => libraryChrome.onFilterChange(event.target.value)}
+              className="h-7 border-[var(--color-border)] bg-[var(--color-bg)] text-[11px]"
+            />
           </div>
-        </div>
-      ) : null}
-
-      {repositories.length === 0 && groups.length === 0 ? (
-        <div className="rounded-[var(--radius-md)] border border-dashed border-[color-mix(in_srgb,var(--color-neon)_35%,var(--color-border))] bg-[var(--color-bg)]/40 px-3 py-3">
-          <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
-            Create a folder, then drag repositories into it to organize your library.
-          </p>
-        </div>
+        </>
       ) : (
-        <ul
-          className={cn(
-            "forge-tree gm-tree-panel min-h-12 p-1.5",
-            dropTarget === "root" && "gm-tree-drop",
-          )}
-          {...{ [DROP_ATTR]: "root" }}
-        >
-          {renderFolders(null)}
-          {renderRepos(null)}
-        </ul>
+        <div className="flex justify-end px-1 pb-1 pt-0.5">{headerActions}</div>
       )}
+
+      {bulkBar}
+
+      <div className={cn("gm-repo-rail-body forge-scroll", !libraryChrome && "px-0")}>
+        {repositories.length === 0 && groups.length === 0 ? (
+          <div className="mx-0.5 mt-1 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] bg-[var(--color-bg)]/35 px-3 py-3">
+            <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+              {t("library.emptyHint")}
+            </p>
+          </div>
+        ) : (
+          <ul
+            className={cn(
+              "forge-tree gm-tree-panel min-h-12 border-0 bg-transparent p-0.5 shadow-none",
+              dropTarget === "root" && "gm-tree-drop",
+            )}
+            {...{ [DROP_ATTR]: "root" }}
+          >
+            {renderFolders(null)}
+            {renderRepos(null)}
+          </ul>
+        )}
+      </div>
 
       {pointerDrag?.active ? (
         <div
@@ -962,22 +1010,22 @@ export function RepositoryFolderList({
 
       <Dialog
         open={folderDialog !== null}
-        title={folderDialog?.mode === "rename" ? "Rename folder" : "New folder"}
+        title={folderDialog?.mode === "rename" ? t("library.renameFolder") : t("library.newFolder")}
         onClose={() => setFolderDialog(null)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setFolderDialog(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button loading={busy} onClick={() => void saveFolder()}>
-              Save
+              {t("common.save")}
             </Button>
           </>
         }
       >
         <Input
           autoFocus
-          label="Name"
+          label={t("common.name")}
           value={folderName}
           onChange={(event) => setFolderName(event.target.value)}
           onKeyDown={(event) => {
@@ -990,10 +1038,10 @@ export function RepositoryFolderList({
         open={moveDialog !== null}
         title={
           moveTargets.length > 1
-            ? `Move ${moveTargets.length} repositories`
-            : "Move to folder"
+            ? t("library.moveRepos", { count: moveTargets.length })
+            : t("library.moveToFolder")
         }
-        description="Choose a VORIX folder. Files on disk are not moved."
+        description={t("library.moveDesc")}
         className="gm-move-dialog max-w-md"
         onClose={() => {
           if (!busy) setMoveDialog(null);
@@ -1001,7 +1049,7 @@ export function RepositoryFolderList({
         footer={
           <>
             <Button variant="secondary" disabled={busy} onClick={() => setMoveDialog(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               loading={busy}
@@ -1011,8 +1059,8 @@ export function RepositoryFolderList({
               }}
             >
               {moveTargets.length > 1
-                ? `Move ${moveTargets.length}`
-                : "Move"}
+                ? t("library.moveCount", { count: moveTargets.length })
+                : t("common.move")}
             </Button>
           </>
         }
@@ -1024,8 +1072,8 @@ export function RepositoryFolderList({
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[var(--color-text)]">
               {moveTargets.length > 1
-                ? `${moveTargets.length} repositories selected`
-                : "One repository selected"}
+                ? t("library.manySelected", { count: moveTargets.length })
+                : t("library.oneSelected")}
             </p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
               Pick a destination folder below, or Library root.
@@ -1036,7 +1084,7 @@ export function RepositoryFolderList({
         <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
           Moving
         </p>
-        <ul className="gm-move-repo-list" aria-label="Repositories to move">
+        <ul className="gm-move-repo-list" aria-label={t("library.repositoriesToMove")}>
           {moveTargets.map((repo) => (
             <li key={repo.id} className="gm-move-repo-row">
               <span className="gm-move-repo-icon" aria-hidden>
@@ -1059,7 +1107,7 @@ export function RepositoryFolderList({
         <p className="mb-1.5 mt-3 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
           Destination folder
         </p>
-        <div className="gm-move-folder-list" role="listbox" aria-label="Destination folder">
+        <div className="gm-move-folder-list" role="listbox" aria-label={t("library.destinationFolder")}>
           {folderOptions.map((option) => {
             const active = (moveDialog?.targetId ?? null) === option.id;
             return (
@@ -1100,16 +1148,16 @@ export function RepositoryFolderList({
 
       <Dialog
         open={deleteGroupId !== null}
-        title="Delete folder?"
-        description="Nested folders and repositories move to the parent folder. Nothing is deleted from disk."
+        title={t("library.deleteFolder")}
+        description={t("library.deleteFolderHint")}
         onClose={() => setDeleteGroupId(null)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setDeleteGroupId(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button variant="danger" loading={busy} onClick={() => void removeFolder()}>
-              Delete folder
+              {t("library.deleteFolder")}
             </Button>
           </>
         }
@@ -1117,14 +1165,8 @@ export function RepositoryFolderList({
 
       <Dialog
         open={stashPrompt !== null}
-        title="Stash local changes and pull?"
-        description={
-          stashPrompt
-            ? `${stashPrompt.results.length} repositor${
-                stashPrompt.results.length === 1 ? "y has" : "ies have"
-              } local changes that would be overwritten. VORIX can stash them, pull, then re-apply the stash (like GitHub Desktop).`
-            : undefined
-        }
+        title={t("pulse.stashPullTitle")}
+        description={t("pulse.stashPullBody")}
         onClose={() => {
           if (!bulkBusy) setStashPrompt(null);
         }}
@@ -1135,7 +1177,7 @@ export function RepositoryFolderList({
               disabled={bulkBusy}
               onClick={() => setStashPrompt(null)}
             >
-              Not now
+              {t("common.cancel")}
             </Button>
             <Button
               loading={bulkBusy}
@@ -1153,7 +1195,7 @@ export function RepositoryFolderList({
                     .map((repo) => ({ id: repo.id, name: repo.name }));
                   if (targets.length === 0) return;
                   setBulkBusy(true);
-                  showFeedback("info", "Stashing & pulling…", `0/${targets.length}`);
+                  showFeedback("info", `${t("pulse.stashAndPull")}…`, `0/${targets.length}`);
                   try {
                     const results = await runBulkRemoteAction(
                       "pull",
@@ -1162,12 +1204,12 @@ export function RepositoryFolderList({
                         if (done < total) {
                           showFeedback(
                             "info",
-                            "Stashing & pulling…",
+                            `${t("pulse.stashAndPull")}…`,
                             `${done}/${total} · ${name}`,
                           );
                         }
                       },
-                      { stashAndPull: true },
+                      { stashAndPull: true, pullStrategy },
                     );
                     const summary = summarizeBulkResults("pull", results);
                     showFeedback(summary.tone, summary.title, summary.detail);
@@ -1179,7 +1221,7 @@ export function RepositoryFolderList({
                 })();
               }}
             >
-              Stash & pull
+              {t("pulse.stashAndPull")}
             </Button>
           </>
         }
@@ -1231,78 +1273,79 @@ const RepoRow = memo(function RepoRow({
   onUnregister: () => void;
   onPointerDragStart: (event: ReactPointerEvent) => void;
 }) {
+  const { t } = useTranslation();
   const menuItems = useMemo(
     () => [
       {
         id: "open",
-        label: "Open",
-        hint: "Focus this repository",
+        label: t("common.open"),
+        hint: t("library.openHint"),
         icon: <MenuOpenIcon />,
         onSelect: onOpen,
       },
       {
         id: "reveal",
-        label: "Show in Finder",
-        hint: "Reveal on disk",
+        label: t("library.showInFinder"),
+        hint: t("library.revealHint"),
         separatorBefore: true,
         onSelect: () => onOpenInSystem("reveal"),
       },
       {
         id: "terminal",
-        label: "Open in Terminal",
-        hint: "Shell at repo root",
+        label: t("library.openTerminal"),
+        hint: t("library.terminalHint"),
         onSelect: () => onOpenInSystem("terminal"),
       },
       {
         id: "editor",
-        label: "Open in Editor",
-        hint: "External editor",
+        label: t("library.openEditor"),
+        hint: t("library.editorHint"),
         onSelect: () => onOpenInSystem("editor"),
       },
       {
         id: "fetch",
-        label: "Fetch",
-        hint: "Update remote refs",
+        label: t("common.fetch"),
+        hint: t("library.fetchHint"),
         icon: <MenuFetchIcon />,
         separatorBefore: true,
         onSelect: onFetch,
       },
       {
         id: "pull",
-        label: "Pull",
-        hint: "Use Settings → pull strategy",
+        label: t("common.pull"),
+        hint: t("library.pullHint"),
         icon: <MenuPullIcon />,
         onSelect: onPull,
       },
       {
         id: "push",
-        label: "Push",
+        label: t("common.push"),
         hint:
           status?.ahead && status.ahead > 0
-            ? `${status.ahead} commit${status.ahead === 1 ? "" : "s"} ahead`
-            : "Publish local commits",
+            ? t("library.pushAhead", { count: status.ahead })
+            : t("library.pushHint"),
         icon: <MenuPushIcon />,
         onSelect: onPush,
       },
       {
         id: "move",
-        label: "Move to folder",
-        hint: "Organize in the library",
+        label: t("library.moveToFolder"),
+        hint: t("library.moveHint"),
         icon: <MenuMoveIcon />,
         separatorBefore: true,
         onSelect: onMove,
       },
       {
         id: "unregister",
-        label: "Remove from VORIX",
-        hint: "Leaves files on disk",
+        label: t("library.removeFromApp"),
+        hint: t("library.removeHint"),
         icon: <MenuRemoveIcon />,
         danger: true,
         separatorBefore: true,
         onSelect: onUnregister,
       },
     ],
-    [onOpen, onOpenInSystem, onFetch, onPull, onPush, onMove, onUnregister, status?.ahead],
+    [t, onOpen, onOpenInSystem, onFetch, onPull, onPush, onMove, onUnregister, status?.ahead],
   );
 
   return (
@@ -1310,7 +1353,7 @@ const RepoRow = memo(function RepoRow({
       <div
         title={`${repo.path} — drag to move between local folders`}
         className={cn(
-          "gm-tree-repo flex w-full items-center gap-0.5 rounded-[var(--radius-md)] py-1.5 ps-1 pe-0.5 text-start",
+          "gm-tree-repo flex w-full items-center gap-0.5 rounded-[var(--radius-md)] py-1 ps-1 pe-0.5 text-start",
           active && "gm-tree-repo--active",
           !active && selected && "gm-tree-repo--selected",
           (status?.conflicted ?? 0) > 0 && "gm-tree-repo--conflict",
@@ -1322,7 +1365,7 @@ const RepoRow = memo(function RepoRow({
         <span
           className="gm-tree-grip flex size-5 shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-subtle)] opacity-45 transition-opacity hover:bg-[var(--color-bg-muted)] hover:opacity-100 active:cursor-grabbing"
           aria-label={`Drag ${repo.name}`}
-          title="Drag onto a folder"
+          title={t("library.dragOntoFolder")}
           onPointerDown={onPointerDragStart}
         >
           <GripIcon />
@@ -1424,7 +1467,7 @@ const RepoRow = memo(function RepoRow({
           label="⋯"
           ariaLabel={`Actions for ${repo.name}`}
           menuTitle={repo.name}
-          menuSubtitle="Repository"
+          menuSubtitle={t("library.repositoryKind")}
           className="gm-tree-more shrink-0"
           items={menuItems}
         />
