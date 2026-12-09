@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, Input } from "@gitmanager/ui";
 import { useUiStore } from "@/stores/ui-store";
-import { useUpdateStore } from "@/stores/update-store";
 
 interface PaletteAction {
   id: string;
@@ -18,9 +17,6 @@ export function CommandPalette() {
   const openAddRepository = useUiStore((s) => s.openAddRepository);
   const activeRepositoryId = useUiStore((s) => s.activeRepositoryId);
   const setRepositoryMode = useUiStore((s) => s.setRepositoryMode);
-  const checkForUpdates = useUpdateStore((s) => s.check);
-  const installOrDownload = useUpdateStore((s) => s.installOrDownload);
-  const updatePhase = useUpdateStore((s) => s.phase);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -58,27 +54,6 @@ export function CommandPalette() {
         hint: "Navigation",
         run: () => setView("settings"),
       },
-      {
-        id: "check-updates",
-        label: "Check for updates",
-        hint: "GitHub Releases",
-        run: () => {
-          setView("settings");
-          void checkForUpdates({ force: true });
-        },
-      },
-      ...(updatePhase === "available"
-        ? [
-            {
-              id: "install-update",
-              label: "Install / download update",
-              hint: "GitHub Releases",
-              run: () => {
-                void installOrDownload();
-              },
-            },
-          ]
-        : []),
       {
         id: "add",
         label: "Add Repository",
@@ -134,13 +109,10 @@ export function CommandPalette() {
     ],
     [
       activeRepositoryId,
-      checkForUpdates,
-      installOrDownload,
       openAddRepository,
       setRepositoryMode,
       setSearchOpen,
       setView,
-      updatePhase,
     ],
   );
 

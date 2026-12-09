@@ -220,42 +220,6 @@ export function PlusFolderIcon({ className }: IconProps) {
   );
 }
 
-export function SelectRowsIcon({ className }: IconProps) {
-  return (
-    <svg
-      className={className}
-      width="14"
-      height="14"
-      viewBox="0 0 14 14"
-      aria-hidden
-      fill="none"
-    >
-      <rect
-        x="1.75"
-        y="2.25"
-        width="3"
-        height="3"
-        rx="0.6"
-        stroke="currentColor"
-        strokeWidth="1.2"
-      />
-      <path
-        d="M6.5 3.75h5.25M1.75 7.75h3M6.5 7.75h5.25M1.75 11.25h3M6.5 11.25h5.25"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M2.35 3.75 3.05 4.35 4.2 2.9"
-        stroke="currentColor"
-        strokeWidth="1.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 export function ArrowUpIcon({ className }: IconProps) {
   return (
     <svg className={className} width="8" height="8" viewBox="0 0 8 8" aria-hidden fill="none">

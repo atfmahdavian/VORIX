@@ -638,22 +638,6 @@ export const nativeApi = {
     return invokeCommand(COMMANDS.setRepositoryIdentity, { repositoryId, input });
   },
 
-  async getGlobalIdentity() {
-    if (!isNativeBackendAvailable()) requireBackend("Reading Git identity");
-    return invokeCommand(COMMANDS.getGlobalIdentity, {});
-  },
-
-  async setGlobalIdentity(input: {
-    name?: string | null;
-    email?: string | null;
-    global?: boolean;
-  }) {
-    if (!isNativeBackendAvailable()) requireBackend("Updating Git identity");
-    return invokeCommand(COMMANDS.setGlobalIdentity, {
-      input: { ...input, global: true },
-    });
-  },
-
   async resolveConflictPaths(
     repositoryId: string,
     paths: string[],
@@ -862,20 +846,9 @@ export const nativeApi = {
         account: null,
         protocol: null,
         detail: "Native backend unavailable",
-        cliInstalled: false,
       };
     }
     return invokeCommand(COMMANDS.getGithubAuthStatus);
-  },
-
-  async startGithubWebLogin() {
-    if (!isNativeBackendAvailable()) requireBackend("Signing in to GitHub");
-    return invokeCommand(COMMANDS.startGithubWebLogin, {});
-  },
-
-  async logoutGithub() {
-    if (!isNativeBackendAvailable()) requireBackend("Signing out of GitHub");
-    return invokeCommand(COMMANDS.logoutGithub, {});
   },
 
   async createRepositoryPullRequest(

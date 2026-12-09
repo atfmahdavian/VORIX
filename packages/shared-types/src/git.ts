@@ -203,17 +203,8 @@ export const GithubAuthStatusSchema = z.object({
   account: z.string().nullable().optional(),
   protocol: z.string().nullable().optional(),
   detail: z.string().nullable().optional(),
-  cliInstalled: z.boolean().optional(),
 });
 export type GithubAuthStatus = z.infer<typeof GithubAuthStatusSchema>;
-
-export const GithubLoginProgressEventSchema = z.object({
-  userCode: z.string().nullable().optional(),
-  verificationUri: z.string().nullable().optional(),
-  browserOpened: z.boolean(),
-  message: z.string(),
-});
-export type GithubLoginProgressEvent = z.infer<typeof GithubLoginProgressEventSchema>;
 
 export const CiCheckSchema = z.object({
   name: z.string(),

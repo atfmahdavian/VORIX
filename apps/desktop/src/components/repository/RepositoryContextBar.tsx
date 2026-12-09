@@ -74,55 +74,47 @@ export function RepositoryContextBar({
 
   const primarySync = (() => {
     if (needsUpstream) {
-      return { label: t("common.publish"), onClick: onPublish, emphasize: true };
+      return { label: "Publish", onClick: onPublish, emphasize: true };
     }
     if (behind > 0 && ahead === 0) {
-      return {
-        label: `${t("common.pull")} ${behind}`,
-        onClick: onPull,
-        emphasize: true,
-      };
+      return { label: `Pull ${behind}`, onClick: onPull, emphasize: true };
     }
     if (ahead > 0) {
-      return {
-        label: `${t("common.push")} ${ahead}`,
-        onClick: onPush,
-        emphasize: true,
-      };
+      return { label: `Push ${ahead}`, onClick: onPush, emphasize: true };
     }
-    return { label: t("common.fetch"), onClick: onFetch, emphasize: false };
+    return { label: "Fetch", onClick: onFetch, emphasize: false };
   })();
 
   const overflowItems = [
     ...TOOL_MODES.map((id, index) => ({
       id: `mode-${id}`,
       label: t(`workspace.${id}`),
-      hint: t("common.openView"),
+      hint: "Open view",
       separatorBefore: index === 0,
       onSelect: () => onModeChange(id),
     })),
     {
       id: "refresh",
-      label: t("common.refresh"),
+      label: "Refresh",
       separatorBefore: true,
       disabled: busy,
       onSelect: onRefresh,
     },
     {
       id: "fetch",
-      label: t("common.fetch"),
+      label: "Fetch",
       disabled: busy,
       onSelect: onFetch,
     },
     {
       id: "pull",
-      label: t("common.pull"),
+      label: "Pull",
       disabled: busy,
       onSelect: onPull,
     },
     {
       id: "push",
-      label: needsUpstream ? t("common.publish") : t("common.push"),
+      label: needsUpstream ? "Publish" : "Push",
       disabled: busy,
       onSelect: needsUpstream ? onPublish : onPush,
     },
@@ -130,7 +122,7 @@ export function RepositoryContextBar({
       ? [
           {
             id: "force-push",
-            label: `${t("common.push")}…`,
+            label: "Force push…",
             disabled: busy,
             danger: true,
             separatorBefore: true,
@@ -150,18 +142,18 @@ export function RepositoryContextBar({
       ? [
           {
             id: "reveal",
-            label: t("library.showInFinder"),
+            label: "Show in Finder",
             separatorBefore: true,
             onSelect: () => onOpenInSystem("reveal"),
           },
           {
             id: "terminal",
-            label: t("library.openTerminal"),
+            label: "Open in Terminal",
             onSelect: () => onOpenInSystem("terminal"),
           },
           {
             id: "editor",
-            label: t("library.openEditor"),
+            label: "Open in Editor",
             onSelect: () => onOpenInSystem("editor"),
           },
         ]

@@ -15,80 +15,16 @@ pub struct GitInstallation {
     pub error: Option<String>,
 }
 
-/// GUI apps on macOS often inherit a minimal PATH that omits Homebrew.
-const COMMON_GIT_CANDIDATES: &[&str] = &[
-    "/opt/homebrew/bin/git",
-    "/usr/local/bin/git",
-    "/usr/bin/git",
-    "/opt/local/bin/git",
-];
-
-fn look_on_augmented_path() -> Option<PathBuf> {
-    if let Ok(path) = which("git") {
-        return Some(path);
-    }
-
-    // Augment PATH for GUI-launched processes, then try again.
-    let mut parts: Vec<String> = Vec::new();
-    for dir in [
-        "/opt/homebrew/bin",
-        "/usr/local/bin",
-        "/usr/bin",
-        "/bin",
-        "/opt/local/bin",
-    ] {
-        parts.push(dir.to_string());
-    }
-    if let Ok(existing) = std::env::var("PATH") {
-        for part in existing.split(':') {
-            if !part.is_empty() && !parts.iter().any(|p| p == part) {
-                parts.push(part.to_string());
-            }
-        }
-    }
-    let joined = parts.join(":");
-    // SAFETY: single-threaded at first resolve; acceptable for desktop detect.
-    // Prefer temporary which::which_in without mutating env when possible.
-    which::which_in("git", Some(&joined), std::env::current_dir().ok()?).ok()
-}
-
-fn look_in_common_locations() -> Option<PathBuf> {
-    for candidate in COMMON_GIT_CANDIDATES {
-        let path = PathBuf::from(candidate);
-        if path.is_file() {
-            return Some(path);
-        }
-    }
-    None
-}
-
 pub fn resolve_git_executable(configured: Option<&str>) -> AppResult<PathBuf> {
     if let Some(configured) = configured.map(str::trim).filter(|v| !v.is_empty()) {
         let path = PathBuf::from(configured);
         if path.is_file() {
             return Ok(path);
         }
-        // Allow a directory-less command name that exists on PATH.
-        if !configured.contains('/') {
-            if let Ok(found) = which(configured) {
-                return Ok(found);
-            }
-            if let Some(found) = look_on_augmented_path() {
-                if found
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(|n| n == configured)
-                {
-                    return Ok(found);
-                }
-            }
-        }
         return Err(AppError::GitNotFound);
     }
 
-    look_on_augmented_path()
-        .or_else(look_in_common_locations)
-        .ok_or(AppError::GitNotFound)
+    which("git").map_err(|_| AppError::GitNotFound)
 }
 
 pub async fn detect_git(configured: Option<&str>) -> GitInstallation {

@@ -23,7 +23,6 @@ export const queryKeys = {
     ["repository-remotes", repositoryId] as const,
   repositoryIdentity: (repositoryId: string) =>
     ["repository-identity", repositoryId] as const,
-  globalIdentity: ["global-identity"] as const,
   repositoryHistory: (repositoryId: string, search?: string | null) =>
     ["repository-history", repositoryId, search ?? ""] as const,
   repositoryUnpushed: (repositoryId: string) =>
@@ -201,14 +200,6 @@ export function useRepositoryIdentityQuery(repositoryId: string | null) {
     queryKey: queryKeys.repositoryIdentity(repositoryId ?? ""),
     queryFn: () => nativeApi.getRepositoryIdentity(repositoryId!),
     enabled: Boolean(repositoryId),
-  });
-}
-
-export function useGlobalIdentityQuery(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.globalIdentity,
-    queryFn: () => nativeApi.getGlobalIdentity(),
-    enabled,
   });
 }
 
