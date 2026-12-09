@@ -747,16 +747,31 @@ impl IntegrationService {
         let Some(gh) = resolve_gh_cli() else {
             return Ok(None);
         };
-        let output = tokio::process::Command::new(&gh)
-            .args(["api", "user"])
-            .output()
-            .await
-            .map_err(|err| AppError::Validation {
-                details: format!("Could not run `gh api user`: {err}"),
-            })?;
-        if !output.status.success() {
-            return Ok(None);
+        // The first call can fail on a cold or flaky connection; retry once.
+        let mut output = None;
+        for attempt in 0..2 {
+            match tokio::process::Command::new(&gh)
+                .args(["api", "user"])
+                .output()
+                .await
+            {
+                Ok(result) if result.status.success() => {
+                    output = Some(result);
+                    break;
+                }
+                Ok(_) => {}
+                Err(err) if attempt == 1 => {
+                    return Err(AppError::Validation {
+                        details: format!("Could not run `gh api user`: {err}"),
+                    });
+                }
+                Err(_) => {}
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
         }
+        let Some(output) = output else {
+            return Ok(None);
+        };
 
         #[derive(Deserialize)]
         struct Raw {

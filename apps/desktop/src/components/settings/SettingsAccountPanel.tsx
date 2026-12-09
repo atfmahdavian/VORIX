@@ -53,6 +53,15 @@ export function SettingsAccountPanel({
   }, [refreshAuth]);
 
   const signedIn = Boolean(account || auth?.loggedIn);
+  // `gh auth status` gives the login even when the network is down; the
+  // avatar and profile fields then stay empty instead of being invented.
+  const login = account?.login ?? auth?.account?.replace(/^@/, "") ?? null;
+  const displayName = account
+    ? account.name || account.login
+    : login ||
+      (authLoading
+        ? t("settings.account.loading")
+        : t("settings.account.guest"));
   const gitName = identity?.name?.trim() || null;
   const gitEmail = identity?.email?.trim() || null;
 
@@ -119,28 +128,15 @@ export function SettingsAccountPanel({
         </p>
 
         <div className="relative mt-2.5 flex items-start gap-3">
-          {account ? (
-            <GitProfileAvatar
-              name={account.name || account.login}
-              login={account.login}
-              avatarUrl={account.avatarUrl}
-              size="lg"
-            />
-          ) : (
-            <span
-              className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-dashed border-[var(--color-border-strong)] text-[10px] text-[var(--color-text-subtle)]"
-              aria-hidden
-            >
-              ?
-            </span>
-          )}
+          <GitProfileAvatar
+            name={displayName}
+            login={login}
+            avatarUrl={account?.avatarUrl}
+            size="lg"
+          />
           <div className="min-w-0 flex-1 pt-0.5">
             <p className="truncate text-[13px] font-semibold tracking-tight text-[var(--color-text)]">
-              {account
-                ? account.name || account.login
-                : authLoading
-                  ? t("settings.account.loading")
-                  : t("settings.account.guest")}
+              {displayName}
             </p>
             {account ? (
               <button
@@ -150,6 +146,8 @@ export function SettingsAccountPanel({
               >
                 @{account.login}
               </button>
+            ) : login ? (
+              <p className="mt-0.5 truncate text-[11px] text-[var(--color-text-subtle)]">@{login}</p>
             ) : (
               <p className="mt-0.5 text-[11px] text-[var(--color-text-subtle)]">
                 {auth?.cliInstalled === false
