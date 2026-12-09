@@ -1,8 +1,13 @@
 import { useMemo, useState } from "react";
-import type { Repository } from "@gitmanager/shared-types";
-import { Button, cn } from "@gitmanager/ui";
-import { useLibrarySyncStatuses } from "@/hooks/queries";
-import { runBulkRemoteAction, summarizeBulkResults } from "@/lib/bulk-remote";
+import { useTranslation } from "react-i18next";
+import type { PullStrategy, Repository } from "@gitmanager/shared-types";
+import { Button, Dialog, cn } from "@gitmanager/ui";
+import { useLibrarySyncStatuses, useSettingsQuery } from "@/hooks/queries";
+import {
+  runBulkRemoteAction,
+  summarizeBulkResults,
+  type BulkRemoteResult,
+} from "@/lib/bulk-remote";
 import { useFeedbackStore } from "@/stores/feedback-store";
 
 export interface WorkspacePulseProps {
@@ -17,9 +22,13 @@ export function WorkspacePulse({
   onOpenRepository,
   compact = false,
 }: WorkspacePulseProps) {
+  const { t } = useTranslation();
   const showFeedback = useFeedbackStore((s) => s.show);
+  const settingsQuery = useSettingsQuery();
+  const pullStrategy = (settingsQuery.data?.pullStrategy ?? "ff-only") as PullStrategy;
   const [busy, setBusy] = useState<"fetch" | "pull" | "push" | null>(null);
   const [showBulk, setShowBulk] = useState(false);
+  const [stashPrompt, setStashPrompt] = useState<BulkRemoteResult[] | null>(null);
   const repoIds = useMemo(() => repositories.map((r) => r.id), [repositories]);
   const { byId, behindCount, conflictCount, queries } =
     useLibrarySyncStatuses(repoIds);
@@ -60,21 +69,59 @@ export function WorkspacePulse({
     sync: (typeof byId)[string];
   }[];
 
-  const runBulk = async (action: "fetch" | "pull" | "push") => {
-    if (busy || repositories.length === 0) return;
+  const targetsFor = (action: "fetch" | "pull" | "push") => {
+    if (action === "fetch") {
+      return repositories.map((r) => ({ id: r.id, name: r.name }));
+    }
+    if (action === "pull") {
+      return repositories
+        .filter((r) => (byId[r.id]?.behind ?? 0) > 0)
+        .map((r) => ({ id: r.id, name: r.name }));
+    }
+    return repositories
+      .filter((r) => (byId[r.id]?.ahead ?? 0) > 0)
+      .map((r) => ({ id: r.id, name: r.name }));
+  };
+
+  const runBulk = async (
+    action: "fetch" | "pull" | "push",
+    options?: { stashAndPull?: boolean; targets?: { id: string; name: string }[] },
+  ) => {
+    if (busy) return;
+    const targets = options?.targets ?? targetsFor(action);
+    if (targets.length === 0) {
+      showFeedback(
+        "info",
+        action === "pull"
+          ? t("pulse.nothingBehind")
+          : action === "push"
+            ? t("pulse.nothingAhead")
+            : t("library.nothingToRun"),
+      );
+      return;
+    }
     setBusy(action);
     try {
       const results = await runBulkRemoteAction(
         action,
-        repositories.map((r) => ({ id: r.id, name: r.name })),
+        targets,
+        undefined,
+        {
+          stashAndPull: options?.stashAndPull,
+          pullStrategy,
+        },
       );
+      const needsStash = results.filter((result) => result.needsStash);
+      if (action === "pull" && !options?.stashAndPull && needsStash.length > 0) {
+        setStashPrompt(needsStash);
+      }
       const summary = summarizeBulkResults(action, results);
       showFeedback(summary.tone, summary.title, summary.detail);
       await Promise.all(queries.map((q) => q.refetch()));
     } catch (err) {
       showFeedback(
         "error",
-        "Workspace sync failed",
+        t("pulse.syncFailed"),
         err instanceof Error ? err.message : undefined,
       );
     } finally {
@@ -82,213 +129,289 @@ export function WorkspacePulse({
     }
   };
 
+  const syncButtons = (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        size="sm"
+        variant={compact ? "ghost" : "secondary"}
+        disabled={Boolean(busy) || repositories.length === 0}
+        loading={busy === "fetch"}
+        onClick={() => void runBulk("fetch")}
+      >
+        {t("pulse.fetchAll")}
+      </Button>
+      <Button
+        size="sm"
+        variant={compact ? "ghost" : "secondary"}
+        disabled={Boolean(busy) || behindCount === 0}
+        loading={busy === "pull"}
+        onClick={() => void runBulk("pull")}
+      >
+        {compact
+          ? t("pulse.pullBehind")
+          : t("pulse.pullBehindCount", { count: behindCount })}
+      </Button>
+      <Button
+        size="sm"
+        variant={compact ? "ghost" : "primary"}
+        disabled={Boolean(busy) || aheadCount === 0}
+        loading={busy === "push"}
+        onClick={() => void runBulk("push")}
+      >
+        {compact
+          ? t("pulse.pushAhead")
+          : t("pulse.pushAheadCount", { count: aheadCount })}
+      </Button>
+    </div>
+  );
+
+  const stashDialog = (
+    <Dialog
+      open={stashPrompt !== null}
+      title={t("pulse.stashPullTitle")}
+      description={t("pulse.stashPullBody")}
+      onClose={() => {
+        if (!busy) setStashPrompt(null);
+      }}
+      footer={
+        <>
+          <Button
+            variant="secondary"
+            disabled={Boolean(busy)}
+            onClick={() => setStashPrompt(null)}
+          >
+            {t("common.cancel")}
+          </Button>
+          <Button
+            loading={busy === "pull"}
+            onClick={() => {
+              const targets =
+                stashPrompt?.map((r) => ({
+                  id: r.repositoryId,
+                  name: r.name,
+                })) ?? [];
+              setStashPrompt(null);
+              void runBulk("pull", { stashAndPull: true, targets });
+            }}
+          >
+            {t("pulse.stashAndPull")}
+          </Button>
+        </>
+      }
+    >
+      <ul className="max-h-40 space-y-1 overflow-auto text-[11px] text-[var(--color-text-muted)]">
+        {(stashPrompt ?? []).map((result) => (
+          <li key={result.repositoryId} className="truncate">
+            {result.name}
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  );
+
   if (compact) {
     if (attention.length === 0) {
       return null;
     }
 
     return (
+      <>
+        <section
+          data-tour="tour-workspace-pulse"
+          className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] shadow-[var(--shadow-sm)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+                {t("pulse.needsAttention")}
+              </p>
+              <p className="mt-0.5 text-[12px] text-[var(--color-text-muted)]">
+                {conflictCount > 0
+                  ? t("pulse.withConflicts", { count: conflictCount })
+                  : behindCount > 0
+                    ? t("pulse.behindRemote", { count: behindCount })
+                    : aheadCount > 0
+                      ? t("pulse.unpushed", { count: aheadCount })
+                      : dirtyCount > 0
+                        ? t("pulse.withDirty", { count: dirtyCount })
+                        : t("pulse.scanning")}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="text-[11px] text-[var(--color-accent)] hover:underline"
+              onClick={() => setShowBulk((v) => !v)}
+            >
+              {showBulk ? t("pulse.hideSync") : t("pulse.bulkSync")}
+            </button>
+          </div>
+
+          {showBulk ? (
+            <div className="border-t border-[var(--color-border)] px-4 py-2.5">
+              {syncButtons}
+            </div>
+          ) : null}
+
+          {attention.length > 0 ? (
+            <ul className="divide-y divide-[var(--color-border)] border-t border-[var(--color-border)]">
+              {attention.slice(0, 5).map(({ repo, sync }) => (
+                <li key={repo.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between gap-2 px-4 py-2 text-start hover:bg-[var(--color-bg-subtle)]"
+                    onClick={() => onOpenRepository(repo.id)}
+                  >
+                    <span className="min-w-0 truncate text-sm text-[var(--color-text)]">
+                      {repo.name}
+                    </span>
+                    <span className="shrink-0 forge-mono text-[11px] text-[var(--color-text-muted)]">
+                      {sync.conflicted > 0
+                        ? `${sync.conflicted}!`
+                        : sync.behind > 0
+                          ? `${sync.behind}↓`
+                          : sync.ahead > 0
+                            ? `${sync.ahead}↑`
+                            : sync.dirty
+                              ? "•"
+                              : ""}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+        {stashDialog}
+      </>
+    );
+  }
+
+  return (
+    <>
       <section
         data-tour="tour-workspace-pulse"
         className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] shadow-[var(--shadow-sm)]"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-              Needs attention
+              {t("pulse.title")}
             </p>
-            <p className="mt-0.5 text-[12px] text-[var(--color-text-muted)]">
-              {conflictCount > 0
-                ? `${conflictCount} with conflicts`
-                : behindCount > 0
-                  ? `${behindCount} behind remote`
-                  : aheadCount > 0
-                    ? `${aheadCount} with unpushed commits`
-                    : dirtyCount > 0
-                      ? `${dirtyCount} with local changes`
-                      : "Scanning…"}
-            </p>
+            <p className="mt-1 text-sm text-[var(--color-text)]">{t("pulse.subtitle")}</p>
           </div>
-          <button
-            type="button"
-            className="text-[11px] text-[var(--color-accent)] hover:underline"
-            onClick={() => setShowBulk((v) => !v)}
-          >
-            {showBulk ? "Hide sync" : "Bulk sync"}
-          </button>
+          <div className="flex items-center gap-3">
+            <div className="text-end">
+              <p
+                className={cn(
+                  "text-2xl font-semibold tabular-nums",
+                  tone === "ready" && "text-[var(--color-success)]",
+                  tone === "caution" && "text-[var(--color-warning)]",
+                  tone === "blocked" && "text-[var(--color-danger)]",
+                )}
+              >
+                {loaded === 0 ? "—" : clampedHealth}
+              </p>
+              <p className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
+                {t("pulse.score")}
+              </p>
+            </div>
+          </div>
         </div>
 
-        {showBulk ? (
-          <div className="flex flex-wrap gap-2 border-t border-[var(--color-border)] px-4 py-2.5">
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={Boolean(busy) || repositories.length === 0}
-              loading={busy === "fetch"}
-              onClick={() => void runBulk("fetch")}
-            >
-              Fetch all
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={Boolean(busy) || behindCount === 0}
-              loading={busy === "pull"}
-              onClick={() => void runBulk("pull")}
-            >
-              Pull behind
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={Boolean(busy) || aheadCount === 0}
-              loading={busy === "push"}
-              onClick={() => void runBulk("push")}
-            >
-              Push ahead
-            </Button>
-          </div>
-        ) : null}
+        <div className="grid gap-2 px-4 py-3 sm:grid-cols-4">
+          <PulseStat label={t("pulse.behind")} value={behindCount} warn={behindCount > 0} />
+          <PulseStat label={t("pulse.ahead")} value={aheadCount} warn={aheadCount > 0} />
+          <PulseStat label={t("pulse.dirty")} value={dirtyCount} />
+          <PulseStat
+            label={t("pulse.conflicts")}
+            value={conflictCount}
+            warn={conflictCount > 0}
+            danger={conflictCount > 0}
+          />
+        </div>
+
+        <div className="border-t border-[var(--color-border)] px-4 py-3">{syncButtons}</div>
 
         {attention.length > 0 ? (
           <ul className="divide-y divide-[var(--color-border)] border-t border-[var(--color-border)]">
-            {attention.slice(0, 5).map(({ repo, sync }) => (
+            {attention.map(({ repo, sync }) => (
               <li key={repo.id}>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between gap-2 px-4 py-2 text-start hover:bg-[var(--color-bg-subtle)]"
-                  onClick={() => onOpenRepository(repo.id)}
-                >
-                  <span className="min-w-0 truncate text-sm text-[var(--color-text)]">
+                <div className="flex items-center gap-2 px-4 py-2">
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 truncate text-start text-sm text-[var(--color-text)] hover:underline"
+                    onClick={() => onOpenRepository(repo.id)}
+                  >
                     {repo.name}
-                  </span>
+                  </button>
                   <span className="shrink-0 forge-mono text-[11px] text-[var(--color-text-muted)]">
                     {sync.conflicted > 0
-                      ? `${sync.conflicted} conflict`
+                      ? `${sync.conflicted}!`
                       : sync.behind > 0
                         ? `${sync.behind}↓`
                         : sync.ahead > 0
                           ? `${sync.ahead}↑`
                           : sync.dirty
-                            ? "dirty"
+                            ? "•"
                             : ""}
                   </span>
-                </button>
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-1.5 text-[10px]"
+                      disabled={Boolean(busy)}
+                      onClick={() =>
+                        void runBulk("fetch", {
+                          targets: [{ id: repo.id, name: repo.name }],
+                        })
+                      }
+                    >
+                      {t("common.fetch")}
+                    </Button>
+                    {sync.behind > 0 ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-1.5 text-[10px]"
+                        disabled={Boolean(busy)}
+                        onClick={() =>
+                          void runBulk("pull", {
+                            targets: [{ id: repo.id, name: repo.name }],
+                          })
+                        }
+                      >
+                        {t("common.pull")}
+                      </Button>
+                    ) : null}
+                    {sync.ahead > 0 ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-1.5 text-[10px]"
+                        disabled={Boolean(busy)}
+                        onClick={() =>
+                          void runBulk("push", {
+                            targets: [{ id: repo.id, name: repo.name }],
+                          })
+                        }
+                      >
+                        {t("common.push")}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
               </li>
             ))}
           </ul>
-        ) : null}
+        ) : (
+          <p className="border-t border-[var(--color-border)] px-4 py-3 text-[12px] text-[var(--color-text-muted)]">
+            {t("pulse.allCalm")}
+          </p>
+        )}
       </section>
-    );
-  }
-
-  return (
-    <section
-      data-tour="tour-workspace-pulse"
-      className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] shadow-[var(--shadow-sm)]"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-            Workspace Pulse
-          </p>
-          <p className="mt-1 text-sm text-[var(--color-text)]">
-            Multi-repo health at a glance.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="text-end">
-            <p
-              className={cn(
-                "text-2xl font-semibold tabular-nums",
-                tone === "ready" && "text-[var(--color-success)]",
-                tone === "caution" && "text-[var(--color-warning)]",
-                tone === "blocked" && "text-[var(--color-danger)]",
-              )}
-            >
-              {loaded === 0 ? "—" : clampedHealth}
-            </p>
-            <p className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
-              pulse
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-2 px-4 py-3 sm:grid-cols-4">
-        <PulseStat label="Behind" value={behindCount} warn={behindCount > 0} />
-        <PulseStat label="Ahead" value={aheadCount} warn={aheadCount > 0} />
-        <PulseStat label="Dirty" value={dirtyCount} />
-        <PulseStat
-          label="Conflicts"
-          value={conflictCount}
-          warn={conflictCount > 0}
-          danger={conflictCount > 0}
-        />
-      </div>
-
-      <div className="flex flex-wrap gap-2 border-t border-[var(--color-border)] px-4 py-3">
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={Boolean(busy) || repositories.length === 0}
-          loading={busy === "fetch"}
-          onClick={() => void runBulk("fetch")}
-        >
-          Fetch all
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={Boolean(busy) || behindCount === 0}
-          loading={busy === "pull"}
-          onClick={() => void runBulk("pull")}
-        >
-          Pull behind ({behindCount})
-        </Button>
-        <Button
-          size="sm"
-          disabled={Boolean(busy) || aheadCount === 0}
-          loading={busy === "push"}
-          onClick={() => void runBulk("push")}
-        >
-          Push ahead ({aheadCount})
-        </Button>
-      </div>
-
-      {attention.length > 0 ? (
-        <ul className="divide-y divide-[var(--color-border)] border-t border-[var(--color-border)]">
-          {attention.map(({ repo, sync }) => (
-            <li key={repo.id}>
-              <button
-                type="button"
-                className="flex w-full items-center justify-between gap-2 px-4 py-2 text-start hover:bg-[var(--color-bg-subtle)]"
-                onClick={() => onOpenRepository(repo.id)}
-              >
-                <span className="min-w-0 truncate text-sm text-[var(--color-text)]">
-                  {repo.name}
-                </span>
-                <span className="shrink-0 forge-mono text-[11px] text-[var(--color-text-muted)]">
-                  {sync.conflicted > 0
-                    ? `${sync.conflicted} conflict`
-                    : sync.behind > 0
-                      ? `${sync.behind}↓`
-                      : sync.ahead > 0
-                        ? `${sync.ahead}↑`
-                        : sync.dirty
-                          ? "dirty"
-                          : ""}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="border-t border-[var(--color-border)] px-4 py-3 text-[12px] text-[var(--color-text-muted)]">
-          All scanned repositories look calm.
-        </p>
-      )}
-    </section>
+      {stashDialog}
+    </>
   );
 }
 

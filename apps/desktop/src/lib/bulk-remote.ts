@@ -56,10 +56,12 @@ export async function pullWithStash(
   }
 }
 
+export type BulkPullStrategy = "ff-only" | "merge" | "rebase";
+
 async function runOne(
   action: BulkRemoteAction,
   repositoryId: string,
-  options?: { stashAndPull?: boolean },
+  options?: { stashAndPull?: boolean; pullStrategy?: BulkPullStrategy | null },
 ): Promise<{ ok: boolean; needsStash?: boolean; detail?: string }> {
   try {
     if (action === "fetch") {
@@ -77,7 +79,12 @@ async function runOne(
         }
         return { ok: true };
       }
-      await nativeApi.pullRepository(repositoryId, null, null);
+      await nativeApi.pullRepository(
+        repositoryId,
+        null,
+        null,
+        options?.pullStrategy ?? null,
+      );
       return { ok: true };
     }
 
@@ -111,7 +118,7 @@ export async function runBulkRemoteAction(
   action: BulkRemoteAction,
   repositories: { id: string; name: string }[],
   onProgress?: (done: number, total: number, currentName: string) => void,
-  options?: { stashAndPull?: boolean },
+  options?: { stashAndPull?: boolean; pullStrategy?: BulkPullStrategy | null },
 ): Promise<BulkRemoteResult[]> {
   const results: BulkRemoteResult[] = [];
   const total = repositories.length;
