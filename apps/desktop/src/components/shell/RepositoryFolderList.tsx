@@ -98,6 +98,7 @@ export function RepositoryFolderList({
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [pointerDrag, setPointerDrag] = useState<PointerDragState | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selectMode, setSelectMode] = useState(false);
   const [folderDialog, setFolderDialog] = useState<
     | { mode: "create"; parentId: string | null }
     | { mode: "rename"; groupId: string; name: string }
@@ -117,7 +118,7 @@ export function RepositoryFolderList({
   } | null>(null);
 
   const repoIds = useMemo(() => repositories.map((repo) => repo.id), [repositories]);
-  const { byId: syncById, behindCount, conflictCount } = useLibrarySyncStatuses(repoIds);
+  const { byId: syncById, behindCount } = useLibrarySyncStatuses(repoIds);
 
   // Drop selection entries that no longer exist (e.g. after bulk remove).
   useEffect(() => {
@@ -398,6 +399,7 @@ export function RepositoryFolderList({
   const someSelected = selected.size > 0 && !allSelected;
 
   const toggleSelectAll = () => {
+    setSelectMode(true);
     if (allSelected) clearSelection();
     else selectAll();
   };
@@ -533,6 +535,7 @@ export function RepositoryFolderList({
         repo={repo}
         active={repo.id === activeRepositoryId}
         selected={selected.has(repo.id)}
+        showCheckbox={showSelectionChrome}
         dragging={draggingId === repo.id}
         status={
           syncById[repo.id] ??
@@ -618,30 +621,32 @@ export function RepositoryFolderList({
             >
               <GripIcon />
             </span>
-            <input
-              type="checkbox"
-              className="size-3.5 shrink-0 accent-[var(--color-accent)]"
-              checked={folderAllSelected}
-              ref={(node) => {
-                if (node) node.indeterminate = folderSomeSelected;
-              }}
-              disabled={folderRepoIds.length === 0}
-              aria-label={
-                folderAllSelected
-                  ? `Deselect repositories in ${group.name}`
-                  : `Select all repositories in ${group.name}`
-              }
-              title={
-                folderRepoIds.length === 0
-                  ? "No repositories in this folder"
-                  : folderAllSelected
-                    ? "Deselect folder repos"
-                    : "Select all in folder"
-              }
-              onChange={() => selectFolderRepos(group.id)}
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => event.stopPropagation()}
-            />
+            {showSelectionChrome ? (
+              <input
+                type="checkbox"
+                className="size-3.5 shrink-0 accent-[var(--color-accent)]"
+                checked={folderAllSelected}
+                ref={(node) => {
+                  if (node) node.indeterminate = folderSomeSelected;
+                }}
+                disabled={folderRepoIds.length === 0}
+                aria-label={
+                  folderAllSelected
+                    ? `Deselect repositories in ${group.name}`
+                    : `Select all repositories in ${group.name}`
+                }
+                title={
+                  folderRepoIds.length === 0
+                    ? "No repositories in this folder"
+                    : folderAllSelected
+                      ? "Deselect folder repos"
+                      : "Select all in folder"
+                }
+                onChange={() => selectFolderRepos(group.id)}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
+              />
+            ) : null}
             <button
               type="button"
               className="gm-tree-chevron flex size-5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-text)]"
@@ -791,6 +796,7 @@ export function RepositoryFolderList({
 
   const selectedCount = selected.size;
   const hasRepos = repositories.length > 0;
+  const showSelectionChrome = selectMode || selectedCount > 0;
 
   return (
     <div className="relative space-y-2">
@@ -801,30 +807,47 @@ export function RepositoryFolderList({
           </span>
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-accent)]">
-              Library tree
-            </p>
-            <p className="truncate text-[10px] text-[var(--color-text-subtle)]">
-              Drag repos onto folders
+              Library
             </p>
           </div>
         </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={!workspaceId || busy}
-          onClick={() => {
-            setFolderName("");
-            setFolderDialog({ mode: "create", parentId: null });
-          }}
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <PlusFolderIcon />
-            Folder
-          </span>
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          {hasRepos ? (
+            <Button
+              size="sm"
+              variant={showSelectionChrome ? "secondary" : "ghost"}
+              disabled={bulkBusy || busy}
+              onClick={() => {
+                if (showSelectionChrome) {
+                  clearSelection();
+                  setSelectMode(false);
+                } else {
+                  setSelectMode(true);
+                }
+              }}
+              title="Select repositories for bulk actions"
+            >
+              {showSelectionChrome ? "Done" : "Select"}
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!workspaceId || busy}
+            onClick={() => {
+              setFolderName("");
+              setFolderDialog({ mode: "create", parentId: null });
+            }}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <PlusFolderIcon />
+              Folder
+            </span>
+          </Button>
+        </div>
       </div>
 
-      {hasRepos ? (
+      {selectedCount > 0 ? (
         <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-bg)_70%,transparent)] px-1.5 py-1.5">
           <div className="flex items-center gap-2 px-0.5">
             <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
@@ -840,83 +863,67 @@ export function RepositoryFolderList({
               />
               <span className="min-w-0 truncate text-[11px] font-medium text-[var(--color-text)]">
                 {allSelected
-                  ? "All repositories selected"
-                  : selectedCount > 0
-                    ? `${selectedCount} of ${repositories.length} selected`
-                    : "Select all repositories"}
+                  ? "All selected"
+                  : `${selectedCount} of ${repositories.length} selected`}
               </span>
             </label>
-            {selectedCount > 0 ? (
-              <button
-                type="button"
-                className="shrink-0 text-[10px] text-[var(--color-accent)] hover:underline"
-                onClick={clearSelection}
-              >
-                Clear
-              </button>
-            ) : null}
+            <button
+              type="button"
+              className="shrink-0 text-[10px] text-[var(--color-accent)] hover:underline"
+              onClick={() => {
+                clearSelection();
+                setSelectMode(false);
+              }}
+            >
+              Clear
+            </button>
           </div>
           <div className="flex flex-wrap gap-1">
             <Button
               size="sm"
               variant="secondary"
-              disabled={bulkBusy || busy || !hasRepos}
-              onClick={toggleSelectAll}
-            >
-              {allSelected ? "Deselect all" : "Select all"}
-            </Button>
-            <Button
-              size="sm"
-              variant={selectedCount > 0 ? "primary" : "secondary"}
-              disabled={bulkBusy || busy || !workspaceId || selectedCount === 0}
+              disabled={bulkBusy || busy || !workspaceId}
               onClick={() => {
                 const ids = [...selected];
                 window.setTimeout(() => openMoveDialog(ids), 0);
               }}
             >
-              {selectedCount > 1 ? `Move ${selectedCount} to folder` : "Move to folder"}
+              {selectedCount > 1 ? `Move ${selectedCount}` : "Move"}
             </Button>
             <Button
               size="sm"
               variant="secondary"
               disabled={bulkBusy || busy}
-              onClick={() => void runBulk("fetch", selectedCount > 0 ? "selected" : "all")}
+              onClick={() => void runBulk("fetch", "selected")}
             >
-              Fetch {selectedCount > 0 ? selectedCount : "all"}
+              Fetch
             </Button>
             <Button
               size="sm"
               variant={behindCount > 0 ? "primary" : "secondary"}
               disabled={bulkBusy || busy}
-              onClick={() => void runBulk("pull", selectedCount > 0 ? "selected" : "all")}
-              title={
-                behindCount > 0
-                  ? `${behindCount} repositor${behindCount === 1 ? "y is" : "ies are"} behind after fetch`
-                  : undefined
-              }
+              onClick={() => void runBulk("pull", "selected")}
             >
-              Pull {selectedCount > 0 ? selectedCount : "all"}
-              {selectedCount === 0 && behindCount > 0 ? ` · ${behindCount}` : ""}
-              {conflictCount > 0 ? ` · ⚠${conflictCount}` : ""}
+              Pull
             </Button>
             <Button
               size="sm"
               variant="secondary"
               disabled={bulkBusy || busy}
-              onClick={() => void runBulk("push", selectedCount > 0 ? "selected" : "all")}
+              onClick={() => void runBulk("push", "selected")}
             >
-              Push {selectedCount > 0 ? selectedCount : "all"}
+              Push
             </Button>
             <Button
               size="sm"
               variant="danger"
-              disabled={bulkBusy || busy || selectedCount === 0}
+              disabled={bulkBusy || busy}
               onClick={() => {
                 const ids = [...selected];
                 window.setTimeout(() => onUnregister(ids), 0);
               }}
             >
-              Remove {selectedCount || ""}
+              Remove
             </Button>
           </div>
         </div>
@@ -1195,6 +1202,7 @@ const RepoRow = memo(function RepoRow({
   repo,
   active,
   selected,
+  showCheckbox,
   dragging,
   status,
   onToggleSelect,
@@ -1210,6 +1218,7 @@ const RepoRow = memo(function RepoRow({
   repo: Repository;
   active: boolean;
   selected: boolean;
+  showCheckbox: boolean;
   dragging: boolean;
   status: RepositoryFolderListProps["activeStatus"];
   onToggleSelect: () => void;
@@ -1318,14 +1327,16 @@ const RepoRow = memo(function RepoRow({
         >
           <GripIcon />
         </span>
-        <input
-          type="checkbox"
-          className="size-3.5 shrink-0 accent-[var(--color-accent)]"
-          checked={selected}
-          aria-label={`Select ${repo.name}`}
-          onChange={onToggleSelect}
-          onPointerDown={(event) => event.stopPropagation()}
-        />
+        {showCheckbox ? (
+          <input
+            type="checkbox"
+            className="size-3.5 shrink-0 accent-[var(--color-accent)]"
+            checked={selected}
+            aria-label={`Select ${repo.name}`}
+            onChange={onToggleSelect}
+            onPointerDown={(event) => event.stopPropagation()}
+          />
+        ) : null}
         <button
           type="button"
           className="min-w-0 flex-1 cursor-grab text-start active:cursor-grabbing"
@@ -1357,14 +1368,7 @@ const RepoRow = memo(function RepoRow({
               />
             </span>
             <span className="min-w-0 flex-1">
-              <span
-                className={cn(
-                  "block truncate text-xs font-medium",
-                  (status?.behind ?? 0) > 0 || (status?.conflicted ?? 0) > 0
-                    ? "text-[var(--color-text)]"
-                    : "text-[var(--color-text)]",
-                )}
-              >
+              <span className="block truncate text-xs font-medium text-[var(--color-text)]">
                 {repo.name}
               </span>
               {status?.branch ? (
@@ -1372,16 +1376,36 @@ const RepoRow = memo(function RepoRow({
                   <BranchIcon className="shrink-0 opacity-80" />
                   <span className="truncate">{status.branch}</span>
                   {status.ahead > 0 ? (
-                    <span className="gm-tree-sync inline-flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      className="gm-tree-sync inline-flex items-center gap-0.5 hover:text-[var(--color-accent)]"
+                      title={`Push ${status.ahead}`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onPush();
+                      }}
+                      onPointerDown={(event) => event.stopPropagation()}
+                    >
                       {status.ahead}
                       <ArrowUpIcon />
-                    </span>
+                    </button>
                   ) : null}
                   {status.behind > 0 ? (
-                    <span className="gm-tree-sync gm-tree-sync--behind inline-flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      className="gm-tree-sync gm-tree-sync--behind inline-flex items-center gap-0.5 hover:text-[var(--color-accent)]"
+                      title={`Pull ${status.behind}`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onPull();
+                      }}
+                      onPointerDown={(event) => event.stopPropagation()}
+                    >
                       {status.behind}
                       <ArrowDownIcon />
-                    </span>
+                    </button>
                   ) : null}
                   {(status.conflicted ?? 0) > 0 ? (
                     <span className="gm-tree-conflict">

@@ -8,14 +8,18 @@ import { useFeedbackStore } from "@/stores/feedback-store";
 export interface WorkspacePulseProps {
   repositories: Repository[];
   onOpenRepository: (repositoryId: string) => void;
+  /** Attention strip only — no bulk sync command center. */
+  compact?: boolean;
 }
 
 export function WorkspacePulse({
   repositories,
   onOpenRepository,
+  compact = false,
 }: WorkspacePulseProps) {
   const showFeedback = useFeedbackStore((s) => s.show);
   const [busy, setBusy] = useState<"fetch" | "pull" | "push" | null>(null);
+  const [showBulk, setShowBulk] = useState(false);
   const repoIds = useMemo(() => repositories.map((r) => r.id), [repositories]);
   const { byId, behindCount, conflictCount, queries } =
     useLibrarySyncStatuses(repoIds);
@@ -78,6 +82,106 @@ export function WorkspacePulse({
     }
   };
 
+  if (compact) {
+    if (attention.length === 0) {
+      return null;
+    }
+
+    return (
+      <section
+        data-tour="tour-workspace-pulse"
+        className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] shadow-[var(--shadow-sm)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+              Needs attention
+            </p>
+            <p className="mt-0.5 text-[12px] text-[var(--color-text-muted)]">
+              {conflictCount > 0
+                ? `${conflictCount} with conflicts`
+                : behindCount > 0
+                  ? `${behindCount} behind remote`
+                  : aheadCount > 0
+                    ? `${aheadCount} with unpushed commits`
+                    : dirtyCount > 0
+                      ? `${dirtyCount} with local changes`
+                      : "Scanning…"}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="text-[11px] text-[var(--color-accent)] hover:underline"
+            onClick={() => setShowBulk((v) => !v)}
+          >
+            {showBulk ? "Hide sync" : "Bulk sync"}
+          </button>
+        </div>
+
+        {showBulk ? (
+          <div className="flex flex-wrap gap-2 border-t border-[var(--color-border)] px-4 py-2.5">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={Boolean(busy) || repositories.length === 0}
+              loading={busy === "fetch"}
+              onClick={() => void runBulk("fetch")}
+            >
+              Fetch all
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={Boolean(busy) || behindCount === 0}
+              loading={busy === "pull"}
+              onClick={() => void runBulk("pull")}
+            >
+              Pull behind
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={Boolean(busy) || aheadCount === 0}
+              loading={busy === "push"}
+              onClick={() => void runBulk("push")}
+            >
+              Push ahead
+            </Button>
+          </div>
+        ) : null}
+
+        {attention.length > 0 ? (
+          <ul className="divide-y divide-[var(--color-border)] border-t border-[var(--color-border)]">
+            {attention.slice(0, 5).map(({ repo, sync }) => (
+              <li key={repo.id}>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between gap-2 px-4 py-2 text-start hover:bg-[var(--color-bg-subtle)]"
+                  onClick={() => onOpenRepository(repo.id)}
+                >
+                  <span className="min-w-0 truncate text-sm text-[var(--color-text)]">
+                    {repo.name}
+                  </span>
+                  <span className="shrink-0 forge-mono text-[11px] text-[var(--color-text-muted)]">
+                    {sync.conflicted > 0
+                      ? `${sync.conflicted} conflict`
+                      : sync.behind > 0
+                        ? `${sync.behind}↓`
+                        : sync.ahead > 0
+                          ? `${sync.ahead}↑`
+                          : sync.dirty
+                            ? "dirty"
+                            : ""}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+    );
+  }
+
   return (
     <section
       data-tour="tour-workspace-pulse"
@@ -89,7 +193,7 @@ export function WorkspacePulse({
             Workspace Pulse
           </p>
           <p className="mt-1 text-sm text-[var(--color-text)]">
-            Multi-repo health — something GitHub Desktop does not do.
+            Multi-repo health at a glance.
           </p>
         </div>
         <div className="flex items-center gap-3">
