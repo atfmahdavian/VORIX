@@ -90,47 +90,46 @@
     radial-gradient(ellipse at 90% 10%, color-mix(in srgb, #c026ff 14%, transparent), transparent 50%);
 }
 
-/* Dark — cool black, luminous blue + neon pink */
+/* Dark — graphite canvas, clear blue accent, soft rose only as secondary */
 [data-theme="dark"] {
-  --color-bg: #0b0d14;
-  --color-bg-elevated: #12151f;
-  --color-bg-subtle: #171b28;
-  --color-bg-muted: #222738;
-  --color-border: #2a3144;
-  --color-border-strong: #3d4660;
-  --color-text: #f4f6fb;
-  --color-text-muted: #a7aec4;
-  --color-text-subtle: #757e98;
-  --color-accent: #4c82ff;
-  --color-accent-hover: #6b97ff;
-  --color-accent-muted: #15203d;
+  --color-bg: #0c0e13;
+  --color-bg-elevated: #141820;
+  --color-bg-subtle: #1a1f2a;
+  --color-bg-muted: #242a38;
+  --color-border: #2c3342;
+  --color-border-strong: #3f4758;
+  --color-text: #eef1f7;
+  --color-text-muted: #a3abc0;
+  --color-text-subtle: #7a8399;
+  --color-accent: #5b8cff;
+  --color-accent-hover: #7aa0ff;
+  --color-accent-muted: #18233a;
   --color-accent-contrast: #ffffff;
-  --color-neon: #ff4fd8;
-  --color-neon-hover: #ff79e3;
-  --color-neon-muted: #3a1833;
+  --color-neon: #e56bb0;
+  --color-neon-hover: #f084c0;
+  --color-neon-muted: #2d1a28;
   --color-neon-contrast: #140814;
-  --color-selection: #1a2442;
-  --color-danger: #ff8b9a;
+  --color-selection: #1c2740;
+  --color-danger: #f28b98;
   --color-danger-muted: #3a2228;
-  --color-warning: #f0b45a;
+  --color-warning: #e0b06a;
   --color-warning-muted: #3a2d1a;
-  --color-success: #5dcea0;
+  --color-success: #5ecf9f;
   --color-success-muted: #143028;
-  --color-info: #8eb4ff;
-  --color-info-muted: #15203d;
-  --color-focus: #4c82ff;
-  --color-sidebar: #090b12;
-  --color-statusbar: #070910;
+  --color-info: #7aa0ff;
+  --color-info-muted: #18233a;
+  --color-focus: #5b8cff;
+  --color-sidebar: #0a0c11;
+  --color-statusbar: #080a0e;
   --color-diff-add-bg: #143028;
   --color-diff-del-bg: #3a2228;
-  --color-diff-hunk: #ff4fd8;
+  --color-diff-hunk: #e56bb0;
   --shadow-sm: none;
-  --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.55);
   --shadow-focus:
-    0 0 0 2px var(--color-bg), 0 0 0 3px var(--color-accent),
-    0 0 12px color-mix(in srgb, var(--color-neon) 45%, transparent);
-  --gradient-brand: linear-gradient(135deg, #4c82ff 0%, #7c3aed 45%, #c026ff 100%);
+    0 0 0 2px var(--color-bg), 0 0 0 3px color-mix(in srgb, var(--color-accent) 75%, transparent);
+  --gradient-brand: linear-gradient(135deg, #3d6eef 0%, #5b5fd6 52%, #c45aaa 100%);
   --gradient-glow:
-    radial-gradient(ellipse at 15% 0%, color-mix(in srgb, #7c3aed 20%, transparent), transparent 55%),
-    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, #c026ff 16%, transparent), transparent 50%);
+    radial-gradient(ellipse at 15% 0%, color-mix(in srgb, #5b8cff 10%, transparent), transparent 55%),
+    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, #e56bb0 6%, transparent), transparent 50%);
 }
