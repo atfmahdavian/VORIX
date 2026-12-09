@@ -26,22 +26,29 @@ export function StashPanel({
 }: StashPanelProps) {
   const [message, setMessage] = useState("");
   const [dropTarget, setDropTarget] = useState<StashEntry | null>(null);
+  const [expanded, setExpanded] = useState(stashes.length > 0);
+  const showDetails = expanded || stashes.length > 0 || message.length > 0;
 
   return (
     <div className="flex min-h-0 flex-col border-t border-[var(--color-border)]">
       <div className="flex shrink-0 items-center justify-between gap-2 px-2 py-1.5">
-        <div className="min-w-0">
+        <button
+          type="button"
+          className="min-w-0 flex-1 text-start"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={showDetails}
+        >
           <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-            Stash
+            Stash{stashes.length > 0 ? ` · ${stashes.length}` : ""}
           </p>
           <p className="truncate text-[10px] text-[var(--color-text-subtle)]">
             {loading
               ? "Loading…"
               : stashes.length === 0
-                ? "No stashed changes"
+                ? "One tap shelves your changes"
                 : `${stashes.length} stashed`}
           </p>
-        </div>
+        </button>
         <Button
           size="sm"
           variant="secondary"
@@ -54,29 +61,32 @@ export function StashPanel({
           onClick={() => {
             onStash(message.trim());
             setMessage("");
+            setExpanded(true);
           }}
         >
-          Stash changes
+          Stash
         </Button>
       </div>
 
-      <div className="shrink-0 px-2 pb-2">
-        <Input
-          placeholder="Optional stash message…"
-          value={message}
-          disabled={busy || !canStash}
-          onChange={(e) => setMessage(e.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && canStash && !busy) {
-              event.preventDefault();
-              onStash(message.trim());
-              setMessage("");
-            }
-          }}
-        />
-      </div>
+      {showDetails ? (
+        <div className="shrink-0 px-2 pb-2">
+          <Input
+            placeholder="Optional stash message…"
+            value={message}
+            disabled={busy || !canStash}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && canStash && !busy) {
+                event.preventDefault();
+                onStash(message.trim());
+                setMessage("");
+              }
+            }}
+          />
+        </div>
+      ) : null}
 
-      {stashes.length > 0 ? (
+      {showDetails && stashes.length > 0 ? (
         <ul className="forge-scroll max-h-44 min-h-0 overflow-auto border-t border-[var(--color-border)]">
           {stashes.map((stash) => {
             const dates = stash.createdAt

@@ -83,7 +83,7 @@ export function FileChangeList({
         </div>
         {pendingCount > 0 && conflictCount === 0 ? (
           <Button size="sm" disabled={busy} onClick={onStageAll}>
-            Include all
+            Stage all
           </Button>
         ) : null}
       </div>
@@ -328,7 +328,7 @@ function SectionBulkActions({
     return (
       <div className="flex gap-0.5">
         <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onStage(paths)}>
-          Include
+          Stage
         </Button>
         <Button size="sm" variant="ghost" disabled={disabled} onClick={onStageAll}>
           All
@@ -342,7 +342,7 @@ function SectionBulkActions({
   if (bucket === "untracked") {
     return (
       <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onStage(paths)}>
-        Include all
+        Stage all
       </Button>
     );
   }
@@ -432,7 +432,7 @@ function FileRow({
         ) : null}
         {bucket === "unstaged" || bucket === "untracked" ? (
           <Button size="sm" variant="ghost" disabled={busy} onClick={onStage}>
-            Include
+            Stage
           </Button>
         ) : null}
         {bucket === "unstaged" ? (

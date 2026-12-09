@@ -753,6 +753,66 @@ export function RepositoryWorkspaceScreen() {
               commitSuccessOptions,
             );
           }}
+          onCommitAndPush={() => {
+            if (!currentBranch) {
+              showFeedback("error", "Commit failed", "Check out a branch first.");
+              return;
+            }
+            if (
+              isProtectedBranch(currentBranch) &&
+              !window.confirm(
+                `Commit directly on ${currentBranch}? Prefer a feature branch when you can.`,
+              )
+            ) {
+              return;
+            }
+            const publish = Boolean(
+              branchStatus?.head && !branchStatus.detached && !branchStatus.upstream,
+            );
+            const ship = computeSafeShip({
+              branch: statusQuery.data?.branch,
+              dirty: statusQuery.data ? !isWorkingTreeClean(statusQuery.data) : false,
+              conflictCount: grouped.conflicted.length,
+              needsPublish: publish,
+            });
+            if (ship.tone === "blocked") {
+              const ok = window.confirm(
+                `Safe Ship blocked (${ship.score}/100)\n\n${ship.reasons.join("\n")}\n\nCommit & push anyway?`,
+              );
+              if (!ok) return;
+            } else if (ship.tone === "caution") {
+              const ok = window.confirm(
+                `Safe Ship caution (${ship.score}/100)\n\n${ship.reasons.join("\n")}\n\nContinue Commit & Push?`,
+              );
+              if (!ok) return;
+            }
+            const shouldStageAll =
+              grouped.staged.length === 0 &&
+              grouped.unstaged.length + grouped.untracked.length > 0;
+            void runMutation(
+              async () => {
+                if (shouldStageAll) {
+                  await nativeApi.stageAllRepositoryPaths(repositoryId);
+                }
+                await nativeApi.commitRepository(
+                  repositoryId,
+                  buildCommitMessage(),
+                  false,
+                );
+                setCommitMessage("");
+                setCoAuthors("");
+                setAmend(false);
+                await nativeApi.pushRepository(
+                  repositoryId,
+                  defaultRemote,
+                  currentBranch,
+                  publish,
+                  false,
+                );
+              },
+              publish ? "Committed & published" : "Committed & pushed",
+            );
+          }}
           canUndoLastCommit={canUndoLastCommit}
           onUndoLastCommit={() =>
             void runMutation(async () => {
