@@ -17,48 +17,6 @@ export interface GeneratedCommitMessage {
   files: CommitChangeSummary[];
 }
 
-const TYPE_RULES: Array<{ type: string; test: (path: string) => boolean }> = [
-  {
-    type: "test",
-    test: (path) =>
-      /(^|\/)(tests?|__tests__|e2e)\//i.test(path) || /\.(test|spec)\.[jt]sx?$/i.test(path),
-  },
-  {
-    type: "docs",
-    test: (path) =>
-      /(^|\/)docs?\//i.test(path) ||
-      /\.(md|mdx|rst|adoc)$/i.test(path) ||
-      /(^|\/)README(\.|$)/i.test(path),
-  },
-  {
-    type: "style",
-    test: (path) =>
-      /\.(css|scss|sass|less)$/i.test(path) ||
-      /(tailwind|tokens)\.(css|ts)$/i.test(path),
-  },
-  {
-    type: "ci",
-    test: (path) =>
-      /(^|\/)\.github\//i.test(path) ||
-      /(^|\/)\.gitlab-ci/i.test(path) ||
-      /(^|\/)(Dockerfile|docker-compose)/i.test(path),
-  },
-  {
-    type: "build",
-    test: (path) =>
-      /(^|\/)(package\.json|pnpm-lock\.yaml|Cargo\.toml|Cargo\.lock|tsconfig.*\.json|vite\.config\.)/i.test(
-        path,
-      ),
-  },
-  {
-    type: "chore",
-    test: (path) =>
-      /(^|\/)\.cursor\//i.test(path) ||
-      /(^|\/)\.vscode\//i.test(path) ||
-      /(^|\/)\.gitignore$/i.test(path),
-  },
-];
-
 function basename(path: string): string {
   return path.split(/[/\\]/).filter(Boolean).at(-1) ?? path;
 }
@@ -98,95 +56,51 @@ function summarizeEntries(
   }));
 }
 
-function pickType(files: CommitChangeSummary[]): string {
-  if (files.every((file) => file.action === "conflict")) return "fix";
-  if (files.every((file) => file.action === "delete")) return "chore";
-  if (files.every((file) => file.action === "add")) {
-    const typed = files.map((file) => TYPE_RULES.find((rule) => rule.test(file.path))?.type);
-    if (typed.every((type) => type === "test")) return "test";
-    if (typed.every((type) => type === "docs")) return "docs";
-    return "feat";
-  }
-
-  const votes = new Map<string, number>();
-  for (const file of files) {
-    const match = TYPE_RULES.find((rule) => rule.test(file.path));
-    const fallback =
-      file.action === "delete"
-        ? "chore"
-        : /\.(ts|tsx|js|jsx|rs|py|go|java)$/i.test(file.path) ||
-            /(^|\/)src\//i.test(file.path)
-          ? "feat"
-          : "chore";
-    const type = match?.type ?? fallback;
-    votes.set(type, (votes.get(type) ?? 0) + 1);
-  }
-  const ranked = [...votes.entries()].sort((a, b) => b[1] - a[1]);
-  const top = ranked[0];
-  if (!top) return "chore";
-  if (top[0] === "chore" && (votes.get("feat") ?? 0) > 0) return "feat";
-  return top[0];
+/** One verb for the whole change set, like GitHub Desktop does. */
+function pickVerb(files: CommitChangeSummary[]): string {
+  if (files.every((file) => file.action === "add")) return "Add";
+  if (files.every((file) => file.action === "delete")) return "Delete";
+  if (files.every((file) => file.action === "rename")) return "Rename";
+  return "Update";
 }
 
-function pickScope(files: CommitChangeSummary[]): string | null {
-  const votes = new Map<string, number>();
-  for (const file of files) {
-    if (!file.scope) continue;
-    votes.set(file.scope, (votes.get(file.scope) ?? 0) + 1);
-  }
-  const ranked = [...votes.entries()].sort((a, b) => b[1] - a[1]);
-  if (!ranked[0]) return null;
-  if (ranked.length > 1 && ranked[0][1] === ranked[1]?.[1]) return null;
-  return ranked[0][0];
+function dirOf(path: string): string {
+  const parts = path.split(/[/\\]/).filter(Boolean);
+  parts.pop();
+  return parts.join("/");
 }
 
-function describeSubject(files: CommitChangeSummary[]): string {
-  if (files.length === 1) {
-    const file = files[0]!;
-    const name = basename(file.path);
-    if (file.action === "add") return `add ${name}`;
-    if (file.action === "delete") return `remove ${name}`;
-    if (file.action === "rename") return `rename ${name}`;
-    if (file.action === "conflict") return `resolve conflicts in ${name}`;
-    return `update ${name}`;
+/** Deepest folder that holds every file, or null when they share nothing. */
+function commonFolder(files: CommitChangeSummary[]): string | null {
+  const dirs = files.map((file) => dirOf(file.path).split("/").filter(Boolean));
+  const first = dirs[0];
+  if (!first || first.length === 0) return null;
+  let length = first.length;
+  for (const dir of dirs.slice(1)) {
+    let i = 0;
+    while (i < length && i < dir.length && dir[i] === first[i]) i += 1;
+    length = i;
   }
-
-  const adds = files.filter((f) => f.action === "add").length;
-  const deletes = files.filter((f) => f.action === "delete").length;
-  const updates = files.filter((f) => f.action === "update" || f.action === "rename").length;
-  const scopes = [...new Set(files.map((f) => f.scope).filter(Boolean))];
-
-  if (scopes.length === 1 && scopes[0]) {
-    return `update ${scopes[0]} (${files.length} files)`;
-  }
-  if (adds && !deletes && !updates) return `add ${adds} files`;
-  if (deletes && !adds && !updates) return `remove ${deletes} files`;
-  if (updates && !adds && !deletes) return `update ${updates} files`;
-  return `update ${files.length} files`;
-}
-
-function formatBody(files: CommitChangeSummary[]): string {
-  const lines = files.slice(0, 12).map((file) => {
-    const verb =
-      file.action === "add"
-        ? "add"
-        : file.action === "delete"
-          ? "remove"
-          : file.action === "rename"
-            ? "rename"
-            : file.action === "conflict"
-              ? "fix"
-              : "update";
-    return `- ${verb} ${file.path}`;
-  });
-  if (files.length > 12) {
-    lines.push(`- …and ${files.length - 12} more`);
-  }
-  return lines.join("\n");
+  if (length === 0) return null;
+  return first.slice(0, length).join("/");
 }
 
 /**
- * Build a conventional-ish commit message from the Changes column.
+ * Summary line in the GitHub Desktop style:
+ * - one file → "Update App.tsx"
+ * - many files in one folder → "Update 4 files in apps/desktop"
+ * - many files across folders → "Update 12 files"
+ */
+function describeSubject(files: CommitChangeSummary[]): string {
+  const verb = pickVerb(files);
+  if (files.length === 1) return `${verb} ${basename(files[0]!.path)}`;
+  const folder = commonFolder(files);
+  if (folder) return `${verb} ${files.length} files in ${folder}`;
+  return `${verb} ${files.length} files`;
+}
+
+/**
+ * Build a short commit summary from the Changes column.
  * Prefers staged files; falls back to working-tree changes when nothing is staged.
  */
 export function generateCommitMessage(
@@ -202,17 +116,13 @@ export function generateCommitMessage(
   const files = staged.length > 0 ? staged : working;
   if (files.length === 0) return null;
 
-  const type = pickType(files);
-  const scope = pickScope(files);
-  const summary = describeSubject(files);
-  const subject = scope ? `${type}(${scope}): ${summary}` : `${type}: ${summary}`;
-  const body = formatBody(files);
-  const full = `${subject}\n\n${body}`;
+  const subject = describeSubject(files);
+  const body = "";
 
   return {
     subject,
     body,
-    full,
+    full: subject,
     source: staged.length > 0 ? "staged" : "working",
     files,
   };

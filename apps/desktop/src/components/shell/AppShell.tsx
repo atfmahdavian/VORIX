@@ -18,17 +18,19 @@ export interface AppShellProps {
 
 export function AppShell({ children }: AppShellProps) {
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-[var(--color-bg)] text-[var(--color-text)]">
-      <TitleBar />
-      <UpdateBanner />
-      <div className="flex min-h-0 flex-1">
-        <Sidebar />
-        <main className="relative min-w-0 flex-1 overflow-hidden">
-          {children}
-          <ActionFeedback />
-        </main>
+    <div className="relative flex h-full flex-col overflow-hidden bg-transparent text-[var(--color-text)]">
+      <div className="relative z-[1] flex min-h-0 flex-1 flex-col">
+        <TitleBar />
+        <UpdateBanner />
+        <div className="flex min-h-0 flex-1">
+          <Sidebar />
+          <main className="relative min-w-0 flex-1 overflow-hidden">
+            {children}
+            <ActionFeedback />
+          </main>
+        </div>
+        <StatusBar />
       </div>
-      <StatusBar />
       <CommandPalette />
       <GlobalSearch />
       <AddRepositoryHost />

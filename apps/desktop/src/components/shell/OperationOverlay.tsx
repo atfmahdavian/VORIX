@@ -69,11 +69,11 @@ export function OperationOverlay() {
             <p className="truncate text-sm font-semibold tracking-tight text-[var(--color-text)]">
               {title}
             </p>
-            <p className="mt-0.5 truncate text-[11px] text-[var(--color-text-muted)]">
+            <p className="mt-0.5 truncate text-micro text-[var(--color-text-muted)]">
               {detail ?? t("operation.hint")}
             </p>
           </div>
-          <span className="shrink-0 forge-mono text-[11px] tabular-nums text-[var(--color-text-subtle)]">
+          <span className="shrink-0 forge-mono text-micro tabular-nums text-[var(--color-text-subtle)]">
             {elapsed}s
           </span>
         </div>
@@ -82,7 +82,7 @@ export function OperationOverlay() {
           <span />
         </div>
 
-        <p className="mt-2.5 text-[10px] leading-relaxed text-[var(--color-text-subtle)]">
+        <p className="mt-2.5 text-micro leading-relaxed text-[var(--color-text-subtle)]">
           {t("operation.hint")}
         </p>
       </div>

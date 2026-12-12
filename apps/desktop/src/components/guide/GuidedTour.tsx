@@ -162,7 +162,7 @@ function TourParagraphs({ text }: { text: string }) {
       {parts.map((part) => (
         <p
           key={part.slice(0, 24)}
-          className="text-[13px] leading-relaxed text-[var(--color-text-muted)] whitespace-pre-line"
+          className="text-body-sm leading-relaxed text-[var(--color-text-muted)] whitespace-pre-line"
         >
           {part}
         </p>
@@ -316,12 +316,12 @@ export function GuidedTour() {
 
       <div className="gm-tour-card max-h-[min(78vh,36rem)] overflow-auto" style={cardStyle}>
         <div className="mb-3 flex items-center justify-between gap-3">
-          <p className="forge-mono text-[10px] uppercase tracking-[0.14em] text-[var(--color-accent)]">
+          <p className="forge-mono text-micro uppercase tracking-[0.14em] text-[var(--color-accent)]">
             {t("tour.of", { current: stepIndex + 1, total: STEP_DEFS.length })}
           </p>
           <button
             type="button"
-            className="text-[11px] font-medium text-[var(--color-text-subtle)] hover:text-[var(--color-text)]"
+            className="text-micro font-medium text-[var(--color-text-subtle)] hover:text-[var(--color-text)]"
             onClick={endTour}
           >
             {t("common.skip")}
@@ -337,17 +337,17 @@ export function GuidedTour() {
           {t(step.titleKey, { name: branding.displayName })}
         </h2>
         {missingRepo ? (
-          <p className="mt-2 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-warning)_40%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-warning)_8%,transparent)] px-2.5 py-2 text-[12px] leading-relaxed text-[var(--color-warning)]">
+          <p className="mt-2 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-warning)_40%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-warning)_8%,transparent)] px-2.5 py-2 text-caption leading-relaxed text-[var(--color-warning)]">
             {t("tour.needRepo")}
           </p>
         ) : null}
         <TourParagraphs text={t(step.bodyKey, { name: branding.displayName })} />
         {tips.length > 0 ? (
-          <ul className="mt-3 space-y-1.5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2">
+          <ul className="gm-glass-chip mt-3 space-y-1.5 rounded-[var(--radius-md)] px-3 py-2">
             {tips.map((tip) => (
               <li
                 key={tip}
-                className="flex gap-2 text-[12px] leading-relaxed text-[var(--color-text-muted)]"
+                className="flex gap-2 text-caption leading-relaxed text-[var(--color-text-muted)]"
               >
                 <span className="mt-1.5 size-1 shrink-0 rounded-full bg-[var(--color-accent)]" />
                 <span>{tip}</span>

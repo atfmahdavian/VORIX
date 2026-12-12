@@ -21,12 +21,12 @@ export function TitleBar() {
       <div className="min-w-0 flex-1" data-tauri-drag-region />
       <button
         type="button"
-        aria-label="Open command palette"
+        aria-label={t("dash.searchCommand")}
         className="gm-glass-chip gm-press flex h-7 w-full max-w-sm items-center justify-between rounded-[var(--radius-md)] px-2.5 text-xs text-[var(--color-text-subtle)] hover:text-[var(--color-text)]"
         onClick={() => setCommandPaletteOpen(true)}
       >
-        <span>Search or run a command</span>
-        <span className="forge-mono text-[10px]">⌘K</span>
+        <span>{t("dash.searchCommand")}</span>
+        <span className="forge-mono text-micro">⌘K</span>
       </button>
       <div className="min-w-0 flex-1" data-tauri-drag-region />
       <ThemeToggle />

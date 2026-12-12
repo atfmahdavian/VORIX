@@ -218,7 +218,7 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "relative flex shrink-0 flex-col border-e border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-sidebar)_88%,transparent)] backdrop-blur-[10px]",
+        "relative flex shrink-0 flex-col border-e border-[color-mix(in_srgb,var(--color-accent)_22%,transparent)] bg-[color-mix(in_srgb,var(--color-sidebar)_90%,transparent)] backdrop-blur-[22px] backdrop-saturate-125",
         collapsed &&
           "w-[var(--sidebar-collapsed-width)] transition-[width] duration-[var(--motion-normal)] ease-[var(--motion-ease)]",
       )}
@@ -242,10 +242,10 @@ export function Sidebar() {
                 title={branding.displayName}
               />
               <div className="min-w-0">
-                <p className="truncate text-[11px] font-semibold leading-tight tracking-tight text-[var(--color-text)]">
+                <p className="truncate text-micro font-semibold leading-tight tracking-tight text-[var(--color-text)]">
                   {branding.displayName}
                 </p>
-                <p className="truncate text-[9px] leading-tight text-[var(--color-text-subtle)]">
+                <p className="truncate text-micro leading-tight text-[var(--color-text-subtle)]">
                   {workspaceName}
                 </p>
               </div>
@@ -342,7 +342,7 @@ export function Sidebar() {
                   data-tour={item.tour}
                   title={t(item.labelKey)}
                   className={cn(
-                    "flex h-7 items-center justify-center gap-1 rounded-[var(--radius-md)] px-1 text-[11px] font-medium transition-colors",
+                    "flex h-7 items-center justify-center gap-1 rounded-[var(--radius-md)] px-1 text-micro font-medium transition-colors",
                     active
                       ? "bg-[var(--color-selection)] text-[var(--color-text)]"
                       : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]",
@@ -360,7 +360,7 @@ export function Sidebar() {
                     )}
                     aria-hidden
                   >
-                    <Icon className="size-3.5" />
+                    <Icon className="size-3" />
                   </span>
                   <span className="truncate">{t(item.labelKey)}</span>
                 </button>
@@ -372,14 +372,14 @@ export function Sidebar() {
 
           <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-2 pb-1.5 pt-1.5">
             {workspacesQuery.data ? (
-              <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/70 p-1.5">
+              <div className="gm-glass-chip rounded-[var(--radius-md)] p-1.5">
                 <div className="flex items-center justify-between gap-1 px-1.5 pb-1">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+                  <p className="text-micro font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
                     {t("shell.workspaces")}
                   </p>
                   <button
                     type="button"
-                    className="flex size-4 items-center justify-center rounded-[var(--radius-sm)] text-[12px] font-semibold leading-none text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]"
+                    className="flex size-4 items-center justify-center rounded-[var(--radius-sm)] text-caption font-semibold leading-none text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]"
                     title={t("newWorkspace", { defaultValue: "New workspace" })}
                     aria-label={t("newWorkspace", { defaultValue: "New workspace" })}
                     onClick={() => setCreateWorkspaceOpen(true)}
@@ -388,7 +388,7 @@ export function Sidebar() {
                   </button>
                 </div>
                 {workspacesQuery.data.length === 0 ? (
-                  <p className="px-1.5 pb-0.5 text-[10px] leading-relaxed text-[var(--color-text-subtle)]">
+                  <p className="px-1.5 pb-0.5 text-micro leading-relaxed text-[var(--color-text-subtle)]">
                     {t("noWorkspacesYet", { defaultValue: "No workspaces yet. Use + to add one." })}
                   </p>
                 ) : null}
@@ -398,7 +398,7 @@ export function Sidebar() {
                       <button
                         type="button"
                         className={cn(
-                          "min-w-0 flex-1 truncate rounded-[var(--radius-sm)] px-2 py-1.5 text-start text-[11px] transition-colors",
+                          "min-w-0 flex-1 truncate rounded-[var(--radius-sm)] px-2 py-1.5 text-start text-micro transition-colors",
                           workspace.id === workspaceId
                             ? "bg-[var(--color-selection)] font-medium text-[var(--color-text)]"
                             : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)]",
@@ -480,12 +480,12 @@ export function Sidebar() {
                 </>
               }
             >
-              <p className="text-[13px] text-[var(--color-text-muted)]">
+              <p className="text-body-sm text-[var(--color-text-muted)]">
                 {deleteWorkspaceTarget?.name}
               </p>
               {deleteWorkspaceError ? (
                 <p
-                  className="mt-2 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-danger)_35%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_8%,transparent)] px-2.5 py-2 text-[12px] text-[var(--color-danger)]"
+                  className="mt-2 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-danger)_35%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_8%,transparent)] px-2.5 py-2 text-caption text-[var(--color-danger)]"
                   role="alert"
                 >
                   {deleteWorkspaceError}
@@ -519,7 +519,7 @@ export function Sidebar() {
                       placeholder={t("shell.filterRepos")}
                       value={filter}
                       onChange={(event) => setFilter(event.target.value)}
-                      className="h-7 border-[var(--color-border)] bg-[var(--color-bg)] text-[11px]"
+                      className="h-7 border-[var(--color-border)] bg-[var(--color-bg)] text-micro"
                     />
                   </div>
                   <div className="gm-repo-rail-body">
@@ -544,13 +544,13 @@ export function Sidebar() {
                         title="Empty sky — awaiting repositories"
                       />
                       <div className="relative">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-accent)]">
+                        <p className="text-micro font-semibold uppercase tracking-[0.14em] text-[var(--color-accent)]">
                           {t("shell.startHere")}
                         </p>
                         <h3 className="mt-1 text-sm font-semibold tracking-tight text-[var(--color-text)]">
                           {t("shell.libraryEmpty")}
                         </h3>
-                        <p className="mt-1 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+                        <p className="mt-1 text-micro leading-relaxed text-[var(--color-text-muted)]">
                           {t("shell.libraryEmptyBody")}
                         </p>
                         <div className="mt-3 space-y-1.5">
@@ -566,7 +566,7 @@ export function Sidebar() {
                               <span className="block text-xs font-semibold text-[var(--color-text)]">
                                 {t("shell.openOneRepo")}
                               </span>
-                              <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
+                              <span className="mt-0.5 block text-micro leading-snug text-[var(--color-text-subtle)]">
                                 {t("shell.openOneHint")}
                               </span>
                             </span>
@@ -583,7 +583,7 @@ export function Sidebar() {
                               <span className="block text-xs font-semibold text-[var(--color-text)]">
                                 {t("shell.importManyRepos")}
                               </span>
-                              <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
+                              <span className="mt-0.5 block text-micro leading-snug text-[var(--color-text-subtle)]">
                                 {t("shell.importManyHint")}
                               </span>
                             </span>
@@ -600,7 +600,7 @@ export function Sidebar() {
                               <span className="block text-xs font-semibold text-[var(--color-text)]">
                                 {t("shell.cloneFromUrl")}
                               </span>
-                              <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
+                              <span className="mt-0.5 block text-micro leading-snug text-[var(--color-text-subtle)]">
                                 {t("shell.cloneHint")}
                               </span>
                             </span>
@@ -617,7 +617,7 @@ export function Sidebar() {
                               <span className="block text-xs font-semibold text-[var(--color-text)]">
                                 {t("shell.startNewRepo")}
                               </span>
-                              <span className="mt-0.5 block text-[10px] leading-snug text-[var(--color-text-subtle)]">
+                              <span className="mt-0.5 block text-micro leading-snug text-[var(--color-text-subtle)]">
                                 {t("shell.initHint")}
                               </span>
                             </span>
@@ -693,7 +693,7 @@ export function Sidebar() {
                 ? t("library.removeLeaveLibraryMany", { count: unregisterCount })
                 : t("library.removeLeaveLibrary")}
             </p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+            <p className="mt-0.5 text-micro leading-relaxed text-[var(--color-text-muted)]">
               {t("library.removeCanReadd")}
             </p>
           </div>
@@ -710,7 +710,7 @@ export function Sidebar() {
                   {repo.name}
                 </span>
                 {repo.path ? (
-                  <span className="mt-0.5 block truncate forge-mono text-[10px] text-[var(--color-text-subtle)]">
+                  <span className="mt-0.5 block truncate forge-mono text-micro text-[var(--color-text-subtle)]">
                     {repo.path}
                   </span>
                 ) : null}

@@ -64,6 +64,12 @@ export function CommandPalette() {
         run: () => setView("settings"),
       },
       {
+        id: "design-system",
+        label: "Open design system",
+        hint: "Internal",
+        run: () => setView("design"),
+      },
+      {
         id: "profile",
         label: "Edit profile and photo",
         hint: "Account",
@@ -215,7 +221,7 @@ export function CommandPalette() {
                 }}
               >
                 <span>{action.label}</span>
-                <span className="text-[11px] text-[var(--color-text-subtle)]">
+                <span className="text-micro text-[var(--color-text-subtle)]">
                   {action.hint}
                 </span>
               </button>

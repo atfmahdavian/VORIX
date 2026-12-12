@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { Repository } from "@gitmanager/shared-types";
 import { EmptyState, LoadingState } from "@gitmanager/ui";
 import { formatDualCalendarDate } from "@/lib/commit-date";
@@ -26,6 +27,7 @@ export function WorkspaceTimeline({
   repositories,
   onOpenCommit,
 }: WorkspaceTimelineProps) {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [events, setEvents] = useState<TimelineEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +75,7 @@ export function WorkspaceTimeline({
         setEvents(merged);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Could not load timeline");
+          setError(err instanceof Error ? err.message : t("dash.timelineError"));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -86,26 +88,26 @@ export function WorkspaceTimeline({
   }, [repositories]);
 
   return (
-    <section className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] shadow-[var(--shadow-sm)]">
+    <section className="gm-glass overflow-hidden rounded-[var(--radius-lg)]">
       <div className="border-b border-[var(--color-border)] px-4 py-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-          Cross-repo timeline
+        <p className="text-micro font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+          {t("dash.crossRepo")}
         </p>
         <p className="mt-1 text-sm text-[var(--color-text)]">
-          One stream across your workspace — Gregorian + شمسی on every commit.
+          {t("dash.crossRepoDesc")}
         </p>
       </div>
       {loading ? (
         <div className="p-4">
-          <LoadingState label="Scanning repositories…" />
+          <LoadingState label={t("dash.scanningRepos")} />
         </div>
       ) : error ? (
         <div className="p-4">
-          <EmptyState compact title="Timeline unavailable" description={error} />
+          <EmptyState compact title={t("dash.timelineUnavailable")} description={error} />
         </div>
       ) : events.length === 0 ? (
         <div className="p-4">
-          <EmptyState compact title="No recent commits" description="" />
+          <EmptyState compact title={t("dash.noRecentCommits")} description="" />
         </div>
       ) : (
         <ul className="divide-y divide-[var(--color-border)]">
@@ -122,11 +124,11 @@ export function WorkspaceTimeline({
                     <p className="truncate text-sm text-[var(--color-text)]">
                       {event.subject}
                     </p>
-                    <span className="shrink-0 forge-mono text-[10px] text-[var(--color-accent)]">
+                    <span className="shrink-0 forge-mono text-micro text-[var(--color-accent)]">
                       {event.shortHash}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--color-text-muted)]">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro text-[var(--color-text-muted)]">
                     <span className="font-medium text-[var(--color-text)]">
                       {event.repositoryName}
                     </span>

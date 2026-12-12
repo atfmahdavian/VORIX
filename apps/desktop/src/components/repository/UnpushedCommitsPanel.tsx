@@ -51,12 +51,12 @@ export function UnpushedCommitsPanel({
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
         >
-          <p className="text-[11px] font-medium text-[var(--color-text)]">
+          <p className="text-micro font-medium text-[var(--color-text)]">
             {count > 0
               ? `${count} unpushed commit${count === 1 ? "" : "s"}`
               : "Unpushed commits"}
           </p>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-[var(--color-text-subtle)]">
+          <p className="mt-0.5 text-micro leading-relaxed text-[var(--color-text-subtle)]">
             {subtitle}
           </p>
         </button>
@@ -129,14 +129,14 @@ export function UnpushedCommitsPanel({
                     title="Open in History"
                   >
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0 truncate text-[11px] text-[var(--color-text)]">
+                      <span className="min-w-0 truncate text-micro text-[var(--color-text)]">
                         {commit.subject}
                       </span>
-                      <span className="shrink-0 forge-mono text-[10px] text-[var(--color-text-subtle)]">
+                      <span className="shrink-0 forge-mono text-micro text-[var(--color-text-subtle)]">
                         {commit.shortHash}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[10px] text-[var(--color-text-subtle)]">
+                    <p className="mt-0.5 text-micro text-[var(--color-text-subtle)]">
                       {dates.gregorian}
                       {isTip ? " · tip" : ""}
                     </p>

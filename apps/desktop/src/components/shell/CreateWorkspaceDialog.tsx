@@ -97,7 +97,7 @@ export function CreateWorkspaceDialog() {
         }}
       />
       {error ? (
-        <p className="mt-2 text-[11px] text-[var(--color-danger)]" role="alert">
+        <p className="mt-2 text-micro text-[var(--color-danger)]" role="alert">
           {error}
         </p>
       ) : null}

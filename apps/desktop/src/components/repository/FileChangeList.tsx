@@ -1,4 +1,5 @@
 import { useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import type { StatusEntry } from "@gitmanager/shared-types";
 import {
   Button,
@@ -33,6 +34,8 @@ export interface FileChangeListProps {
   lockedPaths?: string[];
   onLockPaths?: (paths: string[]) => void;
   onUnlockPaths?: (paths: string[]) => void;
+  /** Open the .gitignore editor for this repository. */
+  onEditGitignore?: () => void;
   busy?: boolean;
 }
 
@@ -122,8 +125,10 @@ export function FileChangeList({
   lockedPaths = [],
   onLockPaths,
   onUnlockPaths,
+  onEditGitignore,
   busy,
 }: FileChangeListProps) {
+  const { t } = useTranslation();
   const [resolvePath, setResolvePath] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextState | null>(null);
   const [lockedOpen, setLockedOpen] = useState(false);
@@ -159,15 +164,15 @@ export function FileChangeList({
       if (included || partial) {
         items.push({
           id: "exclude",
-          label: "Exclude from commit",
-          hint: "Unstage this file",
+          label: t("files.excludeFromCommit"),
+          hint: t("files.unstageFile"),
           onSelect: () => onUnstage([row.path]),
         });
       } else {
         items.push({
           id: "include",
-          label: "Include in commit",
-          hint: "Stage this file",
+          label: t("files.includeInCommit"),
+          hint: t("files.stageFile"),
           onSelect: () => onStage([row.path]),
         });
       }
@@ -178,15 +183,15 @@ export function FileChangeList({
         locked
           ? {
               id: "unlock",
-              label: "Unlock for commit",
-              hint: "Allow including this file again",
+              label: t("files.unlockForCommit"),
+              hint: t("files.unlockHint"),
               separatorBefore: true,
               onSelect: () => onUnlockPaths([row.path]),
             }
           : {
               id: "lock",
-              label: "Lock from commit",
-              hint: "Hide until you unlock it",
+              label: t("files.lockFromCommit"),
+              hint: t("files.lockHint"),
               separatorBefore: true,
               onSelect: () => onLockPaths([row.path]),
             },
@@ -197,8 +202,8 @@ export function FileChangeList({
       if (onResolveOurs) {
         items.push({
           id: "ours",
-          label: "Use ours",
-          hint: "Keep our version",
+          label: t("files.useOurs"),
+          hint: t("files.keepOurs"),
           separatorBefore: items.length > 0,
           onSelect: () => onResolveOurs([row.path]),
         });
@@ -206,8 +211,8 @@ export function FileChangeList({
       if (onResolveTheirs) {
         items.push({
           id: "theirs",
-          label: "Use theirs",
-          hint: "Take their version",
+          label: t("files.useTheirs"),
+          hint: t("files.takeTheirs"),
           separatorBefore: !onResolveOurs && items.length > 0,
           onSelect: () => onResolveTheirs([row.path]),
         });
@@ -217,8 +222,8 @@ export function FileChangeList({
     if (!row.conflicted && (row.unstaged || row.untracked)) {
       items.push({
         id: "discard",
-        label: row.untracked ? "Delete file…" : "Discard changes…",
-        hint: row.untracked ? "Remove untracked file" : "Restore from HEAD",
+        label: row.untracked ? t("files.deleteFile") : t("files.discardChanges"),
+        hint: row.untracked ? t("files.removeUntracked") : t("files.restoreHead"),
         danger: true,
         separatorBefore: true,
         onSelect: () => onDiscardPaths([row.path]),
@@ -228,8 +233,8 @@ export function FileChangeList({
     if (onIgnorePaths && !row.conflicted) {
       items.push({
         id: "ignore-file",
-        label: `Ignore ${name}`,
-        hint: "Add to .gitignore",
+        label: t("files.ignoreFile", { name }),
+        hint: t("files.addToGitignore"),
         separatorBefore: true,
         onSelect: () =>
           onIgnorePaths([ignorePatternForPath(row.path)], [row.path]),
@@ -237,8 +242,8 @@ export function FileChangeList({
       if (extensionPattern && extensionPattern !== name) {
         items.push({
           id: "ignore-ext",
-          label: `Ignore all ${extensionPattern}`,
-          hint: "Add extension rule to .gitignore",
+          label: t("files.ignoreAllExt", { pattern: extensionPattern }),
+          hint: t("files.addExtRule"),
           onSelect: () => onIgnorePaths([extensionPattern], [row.path]),
         });
       }
@@ -246,8 +251,8 @@ export function FileChangeList({
 
     items.push({
       id: "copy-path",
-      label: "Copy path",
-      hint: "Relative path",
+      label: t("files.copyPath"),
+      hint: t("files.relativePath"),
       separatorBefore: true,
       onSelect: () => {
         void navigator.clipboard.writeText(row.path);
@@ -255,7 +260,7 @@ export function FileChangeList({
     });
     items.push({
       id: "copy-name",
-      label: "Copy file name",
+      label: t("files.copyFileName"),
       onSelect: () => {
         void navigator.clipboard.writeText(name);
       },
@@ -264,8 +269,8 @@ export function FileChangeList({
     if (onRevealPath) {
       items.push({
         id: "reveal",
-        label: "Reveal in Finder",
-        hint: "Show on disk",
+        label: t("files.revealInFinder"),
+        hint: t("files.showOnDisk"),
         separatorBefore: true,
         onSelect: () => onRevealPath(row.path),
       });
@@ -273,7 +278,7 @@ export function FileChangeList({
     if (onOpenPathInEditor) {
       items.push({
         id: "editor",
-        label: "Open in editor",
+        label: t("files.openInEditor"),
         onSelect: () => onOpenPathInEditor(row.path),
       });
     }
@@ -281,6 +286,7 @@ export function FileChangeList({
     return items;
   }, [
     contextMenu,
+    t,
     lockedSet,
     onDiscardPaths,
     onIgnorePaths,
@@ -297,9 +303,11 @@ export function FileChangeList({
   if (rows.length === 0) {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-4 text-center">
-        <p className="text-sm font-medium text-[var(--color-text)]">No local changes</p>
+        <p className="text-sm font-medium text-[var(--color-text)]">
+          {t("files.noLocalChanges")}
+        </p>
         <p className="text-xs text-[var(--color-text-muted)]">
-          Edit files in this repository to see them here.
+          {t("files.noLocalChangesDesc")}
         </p>
       </div>
     );
@@ -327,15 +335,9 @@ export function FileChangeList({
                 }
               }}
               disabled={busy || conflictCount > 0 || selectableRows.length === 0}
-              aria-label={
-                allIncluded
-                  ? "Exclude all files from commit"
-                  : "Include all files in commit"
-              }
+              aria-label={allIncluded ? t("files.excludeAll") : t("files.includeAll")}
               title={
-                allIncluded
-                  ? "Uncheck to leave all files out of this commit"
-                  : "Check to include every changed file in this commit"
+                allIncluded ? t("files.uncheckAllHint") : t("files.checkAllHint")
               }
               onChange={() => {
                 if (allIncluded || (includedCount > 0 && pendingCount === 0)) onUnstageAll();
@@ -343,35 +345,49 @@ export function FileChangeList({
               }}
             />
             <span className="min-w-0">
-              <span className="block text-[12px] font-semibold text-[var(--color-text)]">
-                Select for commit
+              <span className="block text-caption font-semibold text-[var(--color-text)]">
+                {t("files.selectForCommit")}
               </span>
-              <span className="block truncate text-[10px] text-[var(--color-text-subtle)]">
+              <span className="block truncate text-micro text-[var(--color-text-subtle)]">
                 {includedCount > 0
-                  ? `${includedCount} will commit`
-                  : "Nothing selected"}
-                {excludedCount > 0 ? ` · ${excludedCount} skipped` : ""}
-                {lockedRows.length > 0 ? ` · ${lockedRows.length} locked` : ""}
+                  ? t("files.willCommit", { count: includedCount })
+                  : t("files.nothingSelected")}
+                {excludedCount > 0
+                  ? ` · ${t("files.skipped", { count: excludedCount })}`
+                  : ""}
+                {lockedRows.length > 0
+                  ? ` · ${t("files.lockedCount", { count: lockedRows.length })}`
+                  : ""}
               </span>
             </span>
           </label>
+          {onEditGitignore ? (
+            <button
+              type="button"
+              className="shrink-0 forge-mono text-micro text-[var(--color-text-subtle)] hover:text-[var(--color-accent)]"
+              title={t("files.editGitignoreTitle")}
+              onClick={onEditGitignore}
+            >
+              .gitignore
+            </button>
+          ) : null}
           {pendingCount > 0 && conflictCount === 0 ? (
             <button
               type="button"
-              className="shrink-0 text-[11px] font-medium text-[var(--color-accent)] hover:underline disabled:opacity-40"
+              className="shrink-0 text-micro font-medium text-[var(--color-accent)] hover:underline disabled:opacity-40"
               disabled={busy}
               onClick={onStageAll}
             >
-              Select all
+              {t("files.selectAll")}
             </button>
           ) : includedCount > 0 ? (
             <button
               type="button"
-              className="shrink-0 text-[11px] font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:underline disabled:opacity-40"
+              className="shrink-0 text-micro font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:underline disabled:opacity-40"
               disabled={busy}
               onClick={onUnstageAll}
             >
-              Clear
+              {t("common.clear")}
             </button>
           ) : null}
         </div>
@@ -379,11 +395,11 @@ export function FileChangeList({
           <div className="mt-1.5 flex justify-end">
             <button
               type="button"
-              className="text-[10px] text-[var(--color-text-subtle)] hover:text-[var(--color-danger)] hover:underline disabled:opacity-40"
+              className="text-micro text-[var(--color-text-subtle)] hover:text-[var(--color-danger)] hover:underline disabled:opacity-40"
               disabled={busy}
               onClick={onRequestDiscardAll}
             >
-              Discard unselected…
+              {t("files.discardUnselected")}
             </button>
           </div>
         ) : null}
@@ -392,10 +408,10 @@ export function FileChangeList({
       {conflictCount > 0 ? (
         <div className="mx-2 mt-2 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-danger)_45%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_12%,transparent)] px-3 py-2">
           <p className="text-xs font-semibold text-[var(--color-danger)]">
-            {conflictCount} merge conflict{conflictCount === 1 ? "" : "s"}
+            {t("files.conflicts", { count: conflictCount })}
           </p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
-            Pick a side or edit the file, then include it in the commit.
+          <p className="mt-0.5 text-micro leading-relaxed text-[var(--color-text-muted)]">
+            {t("files.conflictsHint")}
           </p>
         </div>
       ) : null}
@@ -430,23 +446,39 @@ export function FileChangeList({
 
         {lockedRows.length > 0 ? (
           <div className="border-t border-[var(--color-border)]">
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-start hover:bg-[var(--color-bg-subtle)]"
-              onClick={() => setLockedOpen((value) => !value)}
-            >
-              <span className="min-w-0">
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-                  Locked · hidden
+            <div className="flex items-start justify-between gap-2 px-2.5 py-2 hover:bg-[var(--color-bg-subtle)]">
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 items-start gap-1.5 text-start"
+                onClick={() => setLockedOpen((value) => !value)}
+                title={t("files.lockedTitleHint")}
+              >
+                <span className="mt-0.5 shrink-0 text-[var(--color-text-subtle)]">
+                  <LockGlyph />
                 </span>
-                <span className="block truncate text-[10px] text-[var(--color-text-muted)]">
-                  {lockedRows.length} file{lockedRows.length === 1 ? "" : "s"} blocked from commit
+                <span className="min-w-0">
+                  <span className="block text-micro font-semibold text-[var(--color-text)]">
+                    {t("files.lockedFiles")}
+                  </span>
+                  <span className="block truncate text-micro text-[var(--color-text-muted)]">
+                    {t("files.lockedBody", {
+                      count: lockedRows.length,
+                      action: lockedOpen ? t("files.hide") : t("files.showList"),
+                    })}
+                  </span>
                 </span>
-              </span>
-              <span className="forge-mono text-[10px] text-[var(--color-text-subtle)]">
-                {lockedOpen ? "Hide" : "Show"}
-              </span>
-            </button>
+              </button>
+              {onUnlockPaths ? (
+                <button
+                  type="button"
+                  className="shrink-0 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-1.5 py-0.5 text-micro font-medium text-[var(--color-text-muted)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
+                  disabled={busy}
+                  onClick={() => onUnlockPaths(lockedPaths)}
+                >
+                  {t("files.unlockAll")}
+                </button>
+              ) : null}
+            </div>
             {lockedOpen ? (
               <ul className="pb-1">
                 {lockedRows.map((row) => (
@@ -491,17 +523,15 @@ export function FileChangeList({
 
       <Dialog
         open={resolvePath !== null}
-        title="Resolve conflict?"
+        title={t("files.resolveTitle")}
         description={
-          resolvePath
-            ? `Choose a side for ${resolvePath}, or stage the file after editing it yourself.`
-            : undefined
+          resolvePath ? t("files.resolveDesc", { path: resolvePath }) : undefined
         }
         onClose={() => setResolvePath(null)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setResolvePath(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             {onResolveOurs ? (
               <Button
@@ -511,7 +541,7 @@ export function FileChangeList({
                   setResolvePath(null);
                 }}
               >
-                Use ours
+                {t("files.useOurs")}
               </Button>
             ) : null}
             {onResolveTheirs ? (
@@ -522,7 +552,7 @@ export function FileChangeList({
                   setResolvePath(null);
                 }}
               >
-                Use theirs
+                {t("files.useTheirs")}
               </Button>
             ) : null}
             <Button
@@ -531,7 +561,7 @@ export function FileChangeList({
                 setResolvePath(null);
               }}
             >
-              Stage current
+              {t("files.stageCurrent")}
             </Button>
           </>
         }
@@ -567,6 +597,7 @@ function ChangeRowItem({
   onResolveClick: () => void;
   onContextMenu: (event: ReactMouseEvent, row: ChangeRow) => void;
 }) {
+  const { t } = useTranslation();
   const { name, dir } = fileLabel(row.path);
   const active = selectedPath === row.path;
   const included = row.staged && !row.conflicted;
@@ -585,8 +616,8 @@ function ChangeRowItem({
       >
         {row.conflicted ? (
           <span
-            className="flex size-3.5 shrink-0 items-center justify-center text-[10px] font-bold text-[var(--color-danger)]"
-            title="Conflict"
+            className="flex size-3.5 shrink-0 items-center justify-center text-micro font-bold text-[var(--color-danger)]"
+            title={t("files.conflict")}
             aria-hidden
           >
             !
@@ -594,7 +625,7 @@ function ChangeRowItem({
         ) : locked ? (
           <span
             className="flex size-3.5 shrink-0 items-center justify-center text-[var(--color-warning)]"
-            title="Locked from commit"
+            title={t("files.lockedFromCommit")}
             aria-hidden
           >
             <LockGlyph />
@@ -610,15 +641,15 @@ function ChangeRowItem({
             disabled={busy}
             aria-label={
               included
-                ? `Exclude ${row.path} from commit`
-                : `Include ${row.path} in commit`
+                ? t("files.excludeFromCommit")
+                : t("files.includeInCommit")
             }
             title={
               included
                 ? partial
-                  ? "Partially included — click to exclude"
-                  : "Included in commit — click to skip"
-                : "Not in commit — click to include"
+                  ? t("files.partialHint")
+                  : t("files.includedHint")
+                : t("files.notIncludedHint")
             }
             onChange={() => {
               if (included || partial) onUnstage([row.path]);
@@ -635,7 +666,7 @@ function ChangeRowItem({
           <span className="min-w-0 flex-1">
             <span
               className={cn(
-                "block truncate text-[12px]",
+                "block truncate text-caption",
                 locked
                   ? "text-[var(--color-text-muted)]"
                   : included
@@ -646,14 +677,14 @@ function ChangeRowItem({
               {name}
             </span>
             {dir ? (
-              <span className="block truncate forge-mono text-[10px] text-[var(--color-text-subtle)]">
+              <span className="block truncate forge-mono text-micro text-[var(--color-text-subtle)]">
                 {dir}
               </span>
             ) : null}
           </span>
           <span
             className={cn(
-              "hidden shrink-0 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[9px] font-medium sm:inline",
+              "hidden shrink-0 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-micro font-medium sm:inline",
               locked
                 ? "bg-[color-mix(in_srgb,var(--color-warning)_14%,transparent)] text-[var(--color-warning)]"
                 : included
@@ -664,14 +695,14 @@ function ChangeRowItem({
             )}
           >
             {locked
-              ? "locked"
+              ? t("files.statusLocked")
               : row.conflicted
-                ? "conflict"
+                ? t("files.statusConflict")
                 : partial
-                  ? "partial"
+                  ? t("files.statusPartial")
                   : included
-                    ? "commit"
-                    : "skip"}
+                    ? t("files.statusCommit")
+                    : t("files.statusSkip")}
           </span>
           <StatusMark
             xy={row.entry.xy}
@@ -684,43 +715,43 @@ function ChangeRowItem({
           {locked && onUnlockPaths ? (
             <button
               type="button"
-              className="rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[10px] text-[var(--color-accent)] hover:bg-[var(--color-bg-muted)] disabled:opacity-40"
+              className="rounded-[var(--radius-sm)] px-1.5 py-0.5 text-micro text-[var(--color-accent)] hover:bg-[var(--color-bg-muted)] disabled:opacity-40"
               disabled={busy}
-              title="Unlock for commit"
+              title={t("files.unlockForCommit")}
               onClick={() => onUnlockPaths([row.path])}
             >
-              Unlock
+              {t("files.unlock")}
             </button>
           ) : null}
           {!locked && onLockPaths && !row.conflicted ? (
             <button
               type="button"
-              className="rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[10px] text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-warning)] disabled:opacity-40"
+              className="rounded-[var(--radius-sm)] px-1.5 py-0.5 text-micro text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-warning)] disabled:opacity-40"
               disabled={busy}
-              title="Lock from commit"
+              title={t("files.lockTitle")}
               onClick={() => onLockPaths([row.path])}
             >
-              Lock
+              {t("files.lock")}
             </button>
           ) : null}
           {row.conflicted ? (
             <button
               type="button"
-              className="rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[10px] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-text)] disabled:opacity-40"
+              className="rounded-[var(--radius-sm)] px-1.5 py-0.5 text-micro text-[var(--color-text-muted)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-text)] disabled:opacity-40"
               disabled={busy}
               onClick={onResolveClick}
             >
-              Resolve
+              {t("files.resolve")}
             </button>
           ) : !locked && row.unstaged && !row.untracked ? (
             <button
               type="button"
-              className="rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[10px] text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-danger)] disabled:opacity-40"
+              className="rounded-[var(--radius-sm)] px-1.5 py-0.5 text-micro text-[var(--color-text-subtle)] hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-danger)] disabled:opacity-40"
               disabled={busy}
-              title="Discard changes in working tree"
+              title={t("files.discardTitle")}
               onClick={() => onDiscardPaths([row.path])}
             >
-              Discard
+              {t("files.discard")}
             </button>
           ) : null}
         </div>
@@ -762,11 +793,12 @@ function StatusMark({
   untracked?: boolean;
   partial?: boolean;
 }) {
+  const { t } = useTranslation();
   if (conflicted) {
     return (
       <span
-        className="w-4 shrink-0 text-center forge-mono text-[10px] font-semibold text-[var(--color-danger)]"
-        title="Conflict"
+        className="w-4 shrink-0 text-center forge-mono text-micro font-semibold text-[var(--color-danger)]"
+        title={t("files.conflict")}
       >
         U
       </span>
@@ -775,8 +807,8 @@ function StatusMark({
   if (untracked) {
     return (
       <span
-        className="w-4 shrink-0 text-center forge-mono text-[10px] font-semibold text-[var(--color-success)]"
-        title="New file"
+        className="w-4 shrink-0 text-center forge-mono text-micro font-semibold text-[var(--color-success)]"
+        title={t("files.newFile")}
       >
         A
       </span>
@@ -792,17 +824,17 @@ function StatusMark({
         : "text-[var(--color-warning)]";
   const label =
     letter === "A"
-      ? "added"
+      ? t("files.added")
       : letter === "D"
-        ? "deleted"
+        ? t("files.deleted")
         : letter === "R"
-          ? "renamed"
+          ? t("files.renamed")
           : partial
-            ? "partially staged"
-            : "modified";
+            ? t("files.partiallyStaged")
+            : t("files.modified");
   return (
     <span
-      className={cn("w-4 shrink-0 text-center forge-mono text-[10px] font-medium", tone)}
+      className={cn("w-4 shrink-0 text-center forge-mono text-micro font-medium", tone)}
       title={label}
       aria-label={label}
     >

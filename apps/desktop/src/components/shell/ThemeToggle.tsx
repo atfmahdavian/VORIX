@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { ThemePreference } from "@gitmanager/shared-types";
 import { cn } from "@gitmanager/ui";
 import { useSettingsQuery, useUpdateSettingsMutation } from "@/hooks/queries";
+import { useAppliedTheme } from "@/hooks/use-applied-theme";
 import { applyTheme, resolveTheme } from "@/lib/theme";
 
 const ORDER: ThemePreference[] = ["system", "light", "dark"];
@@ -48,9 +49,10 @@ export function ThemeToggle({ className }: { className?: string }) {
   const { t } = useTranslation();
   const settingsQuery = useSettingsQuery();
   const updateSettings = useUpdateSettingsMutation();
-  const theme: ThemePreference = settingsQuery.data?.theme ?? "system";
-  const label = t(`theme.${theme === "system" ? "system" : theme}`);
-  const next = ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length];
+  const preference: ThemePreference = settingsQuery.data?.theme ?? "system";
+  const applied = useAppliedTheme();
+  const label = t(`theme.${applied}`);
+  const next = ORDER[(ORDER.indexOf(preference) + 1) % ORDER.length];
 
   const change = async (value: ThemePreference) => {
     applyTheme(resolveTheme(value));
@@ -65,14 +67,16 @@ export function ThemeToggle({ className }: { className?: string }) {
     <button
       type="button"
       className={cn(
-        "gm-glass-chip gm-press inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-md)] px-2 text-[11px] text-[var(--color-text-subtle)] hover:text-[var(--color-text)]",
+        "gm-glass-chip gm-press inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-md)] px-2 text-micro text-[var(--color-text-subtle)] hover:text-[var(--color-text)]",
         className,
       )}
-      title={t("theme.cycle", { mode: label })}
+      title={t("theme.cycle", {
+        mode: preference === "system" ? t("theme.system") : label,
+      })}
       aria-label={t("theme.cycle", { mode: label })}
       onClick={() => void change(next)}
     >
-      <ThemeGlyph theme={theme} />
+      <ThemeGlyph theme={applied} />
       <span className="hidden sm:inline">{label}</span>
     </button>
   );

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { ContributorActivity as ContributorRow } from "@gitmanager/shared-types";
 import { LoadingState, cn } from "@gitmanager/ui";
 import { ResolvedGitAvatar } from "@/components/repository/GitProfileCard";
@@ -19,12 +20,13 @@ export function ContributorActivityPanel({
   scannedRepos,
   totalRepos,
 }: ContributorActivityProps) {
+  const { t } = useTranslation();
   if (loading) {
     return (
-      <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-4 py-4 shadow-[var(--shadow-sm)]">
+      <section className="gm-glass rounded-[var(--radius-lg)] px-4 py-4">
         <Header scanned={scannedRepos} total={totalRepos} />
         <div className="mt-4">
-          <LoadingState label="Scanning contributor activity…" />
+          <LoadingState label={t("dash.scanningContributors")} />
         </div>
       </section>
     );
@@ -32,7 +34,7 @@ export function ContributorActivityPanel({
 
   if (error) {
     return (
-      <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-4 py-4 shadow-[var(--shadow-sm)]">
+      <section className="gm-glass rounded-[var(--radius-lg)] px-4 py-4">
         <Header scanned={scannedRepos} total={totalRepos} />
         <p className="mt-3 text-xs text-[var(--color-danger)]" role="alert">
           {error}
@@ -43,10 +45,10 @@ export function ContributorActivityPanel({
 
   if (contributors.length === 0) {
     return (
-      <section className="rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] bg-[var(--color-bg-elevated)]/70 px-4 py-5">
+      <section className="gm-glass-chip rounded-[var(--radius-lg)] border-dashed px-4 py-5">
         <Header scanned={scannedRepos} total={totalRepos} />
         <p className="mt-3 text-xs leading-relaxed text-[var(--color-text-subtle)]">
-          No commit authors found yet. Open repositories with history to see who is active.
+          {t("dash.noAuthors")}
         </p>
       </section>
     );
@@ -56,10 +58,10 @@ export function ContributorActivityPanel({
   const maxChanges = Math.max(1, ...contributors.map((c) => c.changes));
 
   return (
-    <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-4 py-4 shadow-[var(--shadow-sm)]">
+    <section className="gm-glass rounded-[var(--radius-lg)] px-4 py-4">
       <Header scanned={scannedRepos} total={totalRepos} />
-      <p className="mt-1 text-[10px] text-[var(--color-text-subtle)]">
-        Commits and line changes (additions + deletions) across workspace repos · merges skipped
+      <p className="mt-1 text-micro text-[var(--color-text-subtle)]">
+        {t("dash.commitsAndChanges")}
       </p>
 
       <ul className="mt-4 space-y-3">
@@ -80,7 +82,7 @@ export function ContributorActivityPanel({
                   />
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-[var(--color-text)]">
-                      {person.name || "Unknown"}
+                      {person.name || t("dash.unknownAuthor")}
                     </p>
                     {(() => {
                       const gh = profileFromLoginOrEmail({
@@ -91,7 +93,7 @@ export function ContributorActivityPanel({
                         return (
                           <button
                             type="button"
-                            className="mt-0.5 truncate text-[10px] text-[var(--color-accent)] hover:underline"
+                            className="mt-0.5 truncate text-micro text-[var(--color-accent)] hover:underline"
                             onClick={() => void openExternal(gh.htmlUrl)}
                           >
                             @{gh.login}
@@ -100,7 +102,7 @@ export function ContributorActivityPanel({
                       }
                       if (person.email) {
                         return (
-                          <p className="mt-0.5 truncate forge-mono text-[10px] text-[var(--color-text-subtle)]">
+                          <p className="mt-0.5 truncate forge-mono text-micro text-[var(--color-text-subtle)]">
                             {person.email}
                           </p>
                         );
@@ -109,26 +111,29 @@ export function ContributorActivityPanel({
                     })()}
                   </div>
                 </div>
-                <div className="shrink-0 text-end forge-mono text-[10px] text-[var(--color-text-muted)]">
+                <div className="shrink-0 text-end forge-mono text-micro text-[var(--color-text-muted)]">
                   <p>
-                    <span className="text-[var(--color-accent)]">{person.commits}</span> commits
+                    <span className="text-[var(--color-accent)]">{person.commits}</span>{" "}
+                    {t("dash.commitsCount", { count: person.commits })}
                   </p>
                   <p className="mt-0.5">
-                    <span className="text-[var(--color-neon)]">{formatCount(person.changes)}</span>{" "}
-                    changes
+                    <span className="text-[var(--color-neon)]">
+                      {formatCount(person.changes)}
+                    </span>{" "}
+                    {t("dash.changesCount", { count: person.changes })}
                   </p>
                 </div>
               </div>
 
               <div className="mt-2.5 space-y-1.5">
                 <Meter
-                  label="Commits"
+                  label={t("dash.meterCommits")}
                   width={commitPct}
                   tone="accent"
                   detail={`${person.commits}`}
                 />
                 <Meter
-                  label="Line changes"
+                  label={t("dash.meterLineChanges")}
                   width={changePct}
                   tone="neon"
                   detail={`+${formatCount(person.additions)} / −${formatCount(person.deletions)}`}
@@ -149,14 +154,15 @@ function Header({
   scanned?: number;
   total?: number;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-baseline justify-between gap-2">
       <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
-        People activity
+        {t("dash.peopleActivity")}
       </h2>
       {typeof scanned === "number" && typeof total === "number" ? (
-        <span className="forge-mono text-[10px] text-[var(--color-text-subtle)]">
-          {scanned}/{total} repos
+        <span className="forge-mono text-micro text-[var(--color-text-subtle)]">
+          {t("dash.scannedRepos", { scanned, total })}
         </span>
       ) : null}
     </div>
@@ -176,7 +182,7 @@ function Meter({
 }) {
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between gap-2 text-[10px] text-[var(--color-text-subtle)]">
+      <div className="mb-1 flex items-center justify-between gap-2 text-micro text-[var(--color-text-subtle)]">
         <span>{label}</span>
         <span className="forge-mono">{detail}</span>
       </div>

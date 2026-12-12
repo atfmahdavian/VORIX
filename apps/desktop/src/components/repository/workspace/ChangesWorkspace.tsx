@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type {
   BlameSummary,
   CommitSummary,
@@ -76,6 +77,7 @@ export interface ChangesWorkspaceProps {
   onResolveOurs?: (paths: string[]) => void;
   onResolveTheirs?: (paths: string[]) => void;
   onIgnorePaths?: (patterns: string[], paths: string[]) => void;
+  onEditGitignore?: () => void;
   onRevealPath?: (path: string) => void;
   onOpenPathInEditor?: (path: string) => void;
   lockedPaths?: string[];
@@ -150,6 +152,7 @@ export function ChangesWorkspace({
   onResolveOurs,
   onResolveTheirs,
   onIgnorePaths,
+  onEditGitignore,
   onRevealPath,
   onOpenPathInEditor,
   lockedPaths = [],
@@ -176,6 +179,7 @@ export function ChangesWorkspace({
   onLoadBlame,
   repositoryId = null,
 }: ChangesWorkspaceProps) {
+  const { t } = useTranslation();
   const onProtectedBranch = isProtectedBranch(branchName);
   const [confirmDiscardAll, setConfirmDiscardAll] = useState(false);
   const [discardPaths, setDiscardPaths] = useState<string[] | null>(null);
@@ -222,24 +226,10 @@ export function ChangesWorkspace({
   }, [grouped.staged]);
 
   const preview = useMemo(() => generateCommitMessage(grouped), [grouped]);
-  const autoSuggestedRef = useRef(false);
-
-  useEffect(() => {
-    if (changedCount === 0) {
-      autoSuggestedRef.current = false;
-      return;
-    }
-    if (hasMessage || amend || autoSuggestedRef.current || busy) return;
-    const generated = generateCommitMessage(grouped);
-    if (!generated?.full) return;
-    autoSuggestedRef.current = true;
-    onCommitMessage(generated.full);
-  }, [amend, busy, changedCount, grouped, hasMessage, onCommitMessage]);
 
   const handleSuggestMessage = () => {
     const generated = generateCommitMessage(grouped);
     if (!generated) return;
-    autoSuggestedRef.current = true;
     onCommitMessage(generated.full);
   };
 
@@ -250,7 +240,7 @@ export function ChangesWorkspace({
   if (loading) {
     return (
       <section className="flex min-h-0 flex-1 items-center justify-center">
-        <LoadingState label="Loading changes…" />
+        <LoadingState label={t("common.loading")} />
       </section>
     );
   }
@@ -287,6 +277,7 @@ export function ChangesWorkspace({
                     lockedPaths={lockedPaths}
                     onLockPaths={onLockPaths}
                     onUnlockPaths={onUnlockPaths}
+                    onEditGitignore={onEditGitignore}
                     busy={busy}
                   />
                 </div>
@@ -321,7 +312,7 @@ export function ChangesWorkspace({
                 <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--color-border)] px-2.5 py-1.5">
                   {selectedPath ? (
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-[var(--color-text-muted)]">
+                      <span className="text-micro text-[var(--color-text-muted)]">
                         {diffKind === "staged" ? "Staged diff" : "Working tree"}
                       </span>
                       {(() => {
@@ -336,7 +327,7 @@ export function ChangesWorkspace({
                             <button
                               type="button"
                               className={cn(
-                                "rounded-[calc(var(--radius-sm)-1px)] px-1.5 py-0.5 text-[10px]",
+                                "rounded-[calc(var(--radius-sm)-1px)] px-1.5 py-0.5 text-micro",
                                 diffKind === "unstaged"
                                   ? "bg-[var(--color-selection)] text-[var(--color-text)]"
                                   : "text-[var(--color-text-subtle)] hover:text-[var(--color-text)]",
@@ -348,7 +339,7 @@ export function ChangesWorkspace({
                             <button
                               type="button"
                               className={cn(
-                                "rounded-[calc(var(--radius-sm)-1px)] px-1.5 py-0.5 text-[10px]",
+                                "rounded-[calc(var(--radius-sm)-1px)] px-1.5 py-0.5 text-micro",
                                 diffKind === "staged"
                                   ? "bg-[var(--color-selection)] text-[var(--color-text)]"
                                   : "text-[var(--color-text-subtle)] hover:text-[var(--color-text)]",
@@ -362,7 +353,7 @@ export function ChangesWorkspace({
                       })()}
                     </div>
                   ) : (
-                    <span className="flex-1 text-[11px] text-[var(--color-text-subtle)]">
+                    <span className="flex-1 text-micro text-[var(--color-text-subtle)]">
                       Select a file to review its diff
                     </span>
                   )}
@@ -403,14 +394,14 @@ export function ChangesWorkspace({
                     <div className="shrink-0 space-y-2 border-t border-[var(--color-border)] px-3 py-2">
                       {todoHits.length > 0 ? (
                         <div>
-                          <p className="text-[11px] font-medium text-[var(--color-warning)]">
+                          <p className="text-micro font-medium text-[var(--color-warning)]">
                             {todoHits.length} TODO/FIXME in this diff
                           </p>
                           <ul className="mt-1 space-y-0.5">
                             {todoHits.slice(0, 4).map((hit, index) => (
                               <li
                                 key={`${hit.kind}-${index}`}
-                                className="truncate forge-mono text-[11px] text-[var(--color-text-muted)]"
+                                className="truncate forge-mono text-micro text-[var(--color-text-muted)]"
                               >
                                 <span className="text-[var(--color-warning)]">{hit.kind}</span>{" "}
                                 {hit.text || hit.line}
@@ -422,7 +413,7 @@ export function ChangesWorkspace({
                       {selectedPath && onLoadBlame ? (
                         <div>
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-[11px] text-[var(--color-text-muted)]">Blame</p>
+                            <p className="text-micro text-[var(--color-text-muted)]">Blame</p>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -434,7 +425,7 @@ export function ChangesWorkspace({
                             </Button>
                           </div>
                           {blame ? (
-                            <ul className="mt-1 space-y-0.5 text-[11px] text-[var(--color-text-muted)]">
+                            <ul className="mt-1 space-y-0.5 text-micro text-[var(--color-text-muted)]">
                               {blame.authors.map((author) => (
                                 <li key={`${author.email}-${author.name}`}>
                                   {author.name} · {author.lines}/{blame.totalLines}
@@ -462,7 +453,7 @@ export function ChangesWorkspace({
               >
                 <div className="relative flex min-h-0 flex-1 flex-col gap-3 p-3">
                   {conflictCount > 0 ? (
-                    <p className="rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-danger)_40%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_8%,transparent)] px-2.5 py-2 text-[11px] text-[var(--color-danger)]">
+                    <p className="rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-danger)_40%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_8%,transparent)] px-2.5 py-2 text-micro text-[var(--color-danger)]">
                       Resolve conflicts, then stage and commit.
                     </p>
                   ) : null}
@@ -487,24 +478,35 @@ export function ChangesWorkspace({
                       <div className="mb-1.5 flex items-center justify-between gap-2">
                         <label
                           htmlFor="vorix-commit-message"
-                          className="text-[11px] font-medium text-[var(--color-text-muted)]"
+                          className="text-micro font-medium text-[var(--color-text-muted)]"
                         >
                           Summary
                         </label>
-                        <span
-                          className={cn(
-                            "forge-mono text-[10px]",
-                            subjectLen > 72
-                              ? "text-[var(--color-warning)]"
-                              : "text-[var(--color-text-subtle)]",
-                          )}
-                        >
-                          {subjectLen}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-1.5 py-0.5 text-micro font-medium text-[var(--color-text-muted)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] disabled:opacity-50"
+                            disabled={busy || changedCount === 0}
+                            title={t("common.suggestHint")}
+                            onClick={handleSuggestMessage}
+                          >
+                            {t("common.suggest")}
+                          </button>
+                          <span
+                            className={cn(
+                              "forge-mono text-micro",
+                              subjectLen > 72
+                                ? "text-[var(--color-warning)]"
+                                : "text-[var(--color-text-subtle)]",
+                            )}
+                          >
+                            {subjectLen}
+                          </span>
+                        </div>
                       </div>
                       <textarea
                         id="vorix-commit-message"
-                        className="min-h-[8rem] flex-1 resize-none rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg)] p-3 text-sm leading-5 text-[var(--color-text)] placeholder:text-[var(--color-text-subtle)] focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]"
+                        className="gm-field min-h-[8rem] flex-1 resize-none py-2 text-sm leading-5"
                         value={commitMessage}
                         onChange={(e) => onCommitMessage(e.target.value)}
                         placeholder="Describe your change…"
@@ -525,7 +527,7 @@ export function ChangesWorkspace({
                   )}
 
                   {onProtectedBranch && changedCount > 0 ? (
-                    <p className="text-[11px] text-[var(--color-warning)]">
+                    <p className="text-micro text-[var(--color-warning)]">
                       On protected branch <span className="font-medium">{branchName}</span>
                     </p>
                   ) : null}
@@ -551,18 +553,18 @@ export function ChangesWorkspace({
 
                   {showAdvanced && (sinceYouLeftLoading || sinceYouLeft.length > 0) ? (
                     <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-2">
-                      <p className="text-[11px] font-medium text-[var(--color-text)]">
+                      <p className="text-micro font-medium text-[var(--color-text)]">
                         Since you left
                       </p>
                       {sinceYouLeftLoading ? (
-                        <p className="mt-1 text-[11px] text-[var(--color-text-subtle)]">Loading…</p>
+                        <p className="mt-1 text-micro text-[var(--color-text-subtle)]">Loading…</p>
                       ) : (
                         <ul className="mt-1.5 space-y-1">
                           {sinceYouLeft.slice(0, 4).map((commit) => (
                             <li key={commit.hash}>
                               <button
                                 type="button"
-                                className="flex w-full items-center justify-between gap-2 text-start text-[11px] hover:text-[var(--color-accent)]"
+                                className="flex w-full items-center justify-between gap-2 text-start text-micro hover:text-[var(--color-accent)]"
                                 onClick={() => onOpenSinceCommit?.(commit.hash)}
                               >
                                 <span className="min-w-0 truncate">{commit.subject}</span>
@@ -580,29 +582,29 @@ export function ChangesWorkspace({
                   {(changedCount > 0 || amend) && (
                     <div className="mt-auto flex flex-col gap-2 border-t border-[var(--color-border)] pt-3">
                       {stagedCount > 0 ? (
-                        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]/60 px-2.5 py-2">
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+                        <div className="gm-glass-chip rounded-[var(--radius-md)] px-2.5 py-2">
+                          <p className="text-micro font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
                             In this commit · {stagedCount}
                           </p>
                           <ul className="mt-1.5 flex flex-wrap gap-1">
                             {includedPreview.map((path) => (
                               <li
                                 key={path}
-                                className="max-w-[9.5rem] truncate rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-accent)_12%,transparent)] px-1.5 py-0.5 forge-mono text-[9px] text-[var(--color-accent)]"
+                                className="max-w-[9.5rem] truncate rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-accent)_12%,transparent)] px-1.5 py-0.5 forge-mono text-micro text-[var(--color-accent)]"
                                 title={path}
                               >
                                 {path.split(/[/\\]/).at(-1)}
                               </li>
                             ))}
                             {stagedCount > includedPreview.length ? (
-                              <li className="px-1 py-0.5 text-[9px] text-[var(--color-text-subtle)]">
+                              <li className="px-1 py-0.5 text-micro text-[var(--color-text-subtle)]">
                                 +{stagedCount - includedPreview.length} more
                               </li>
                             ) : null}
                           </ul>
                         </div>
                       ) : unstagedCount > 0 && !amend ? (
-                        <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] px-2.5 py-2 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+                        <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] px-2.5 py-2 text-micro leading-relaxed text-[var(--color-text-muted)]">
                           Tick files on the left to choose what goes into this commit.
                           Unticked files stay out.
                         </p>
@@ -637,7 +639,7 @@ export function ChangesWorkspace({
                       {canShip ? (
                         <button
                           type="button"
-                          className="text-center text-[11px] text-[var(--color-text-subtle)] hover:text-[var(--color-text-muted)]"
+                          className="text-center text-micro text-[var(--color-text-subtle)] hover:text-[var(--color-text-muted)]"
                           disabled={!canCommitStaged || busy}
                           onClick={runPrimaryCommit}
                         >
@@ -662,9 +664,29 @@ export function ChangesWorkspace({
                         </Button>
                       ) : null}
 
+                      {lockedPaths.length > 0 ? (
+                        <div className="gm-glass-chip flex items-start justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5">
+                          <p className="text-micro leading-relaxed text-[var(--color-text-muted)]">
+                            {lockedPaths.length} locked file
+                            {lockedPaths.length === 1 ? "" : "s"} stay out of this commit. The files
+                            on disk do not change.
+                          </p>
+                          {onUnlockPaths ? (
+                            <button
+                              type="button"
+                              className="shrink-0 text-micro font-medium text-[var(--color-accent)] hover:underline"
+                              disabled={busy}
+                              onClick={() => onUnlockPaths(lockedPaths)}
+                            >
+                              Unlock all
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
+
                       <button
                         type="button"
-                        className="text-start text-[11px] text-[var(--color-text-subtle)] hover:text-[var(--color-text-muted)]"
+                        className="text-start text-micro text-[var(--color-text-subtle)] hover:text-[var(--color-text-muted)]"
                         onClick={() => setShowAdvanced((v) => !v)}
                       >
                         {showAdvanced ? "Less" : "More options"}
@@ -673,19 +695,11 @@ export function ChangesWorkspace({
                       {showAdvanced ? (
                         <div className="space-y-2">
                           <div className="flex flex-wrap gap-1">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={busy || changedCount === 0}
-                              onClick={handleSuggestMessage}
-                            >
-                              Re-suggest
-                            </Button>
                             {CONVENTIONAL_TYPES.map((type) => (
                               <button
                                 key={type}
                                 type="button"
-                                className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-1.5 py-0.5 forge-mono text-[10px] text-[var(--color-text-muted)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
+                                className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-1.5 py-0.5 forge-mono text-micro text-[var(--color-text-muted)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
                                 disabled={busy}
                                 onClick={() =>
                                   onCommitMessage(
@@ -717,10 +731,10 @@ export function ChangesWorkspace({
                             Amend last commit
                           </label>
                           {onCoAuthors ? (
-                            <label className="block text-[11px] text-[var(--color-text-muted)]">
+                            <label className="block text-micro text-[var(--color-text-muted)]">
                               Co-authors
                               <textarea
-                                className="mt-1 min-h-[3rem] w-full resize-y rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] p-2 forge-mono text-[11px]"
+                                className="gm-field mt-1 min-h-[3rem] w-full resize-y py-2 forge-mono text-micro"
                                 placeholder={"Name <email@example.com>"}
                                 value={coAuthors}
                                 onChange={(e) => onCoAuthors(e.target.value)}
@@ -732,7 +746,7 @@ export function ChangesWorkspace({
                               {preview.files.slice(0, 5).map((file) => (
                                 <li
                                   key={file.path}
-                                  className="max-w-[10rem] truncate rounded-[var(--radius-sm)] bg-[var(--color-bg-muted)] px-1.5 py-0.5 forge-mono text-[9px] text-[var(--color-text-subtle)]"
+                                  className="max-w-[10rem] truncate rounded-[var(--radius-sm)] bg-[var(--color-bg-muted)] px-1.5 py-0.5 forge-mono text-micro text-[var(--color-text-subtle)]"
                                   title={file.path}
                                 >
                                   {file.path.split(/[/\\]/).at(-1)}

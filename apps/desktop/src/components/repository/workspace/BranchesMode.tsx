@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { CleanupBranch, GitBranch, GitWorktree } from "@gitmanager/shared-types";
 import { Button, Dialog, EmptyState, Input, LoadingState, Table } from "@gitmanager/ui";
 
@@ -45,6 +46,7 @@ export function BranchesMode({
   onAddWorktree,
   onRemoveWorktree,
 }: BranchesModeProps) {
+  const { t } = useTranslation();
   const [newName, setNewName] = useState("");
   const [renameTarget, setRenameTarget] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -60,19 +62,20 @@ export function BranchesMode({
   if (loading) {
     return (
       <section className="flex min-h-0 flex-1 items-center justify-center">
-        <LoadingState label="Loading branches…" />
+        <LoadingState label={t("branches.loading")} />
       </section>
     );
   }
 
   const local = branches.filter((b) => !b.isRemote);
   const remote = branches.filter((b) => b.isRemote);
+  const headLabel = currentBranch ?? t("branches.currentBranchLabel");
 
   return (
     <section className="forge-scroll min-h-0 flex-1 space-y-4 overflow-auto p-3">
       <div className="flex flex-wrap items-end gap-2">
         <Input
-          placeholder="New branch name"
+          placeholder={t("branches.newName")}
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
         />
@@ -84,26 +87,26 @@ export function BranchesMode({
             setNewName("");
           }}
         >
-          Create and checkout
+          {t("branches.createAndCheckout")}
         </Button>
       </div>
 
       <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-3">
         <p className="text-xs font-semibold text-[var(--color-text)]">
-          Merge into {currentBranch ?? "current branch"}
+          {t("branches.mergeTitle", { branch: headLabel })}
         </p>
-        <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-          Bring another branch into HEAD. Conflicts stay in Changes for Ours/Theirs.
+        <p className="mt-0.5 text-micro text-[var(--color-text-muted)]">
+          {t("branches.mergeDesc")}
         </p>
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="min-w-[12rem] flex-1 text-[11px] text-[var(--color-text-muted)]">
-            Source branch
+          <label className="min-w-[12rem] flex-1 text-micro text-[var(--color-text-muted)]">
+            {t("branches.sourceBranch")}
             <select
-              className="mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-2 text-sm text-[var(--color-text)]"
+              className="gm-field mt-1 w-full text-sm"
               value={mergeSource}
               onChange={(e) => setMergeSource(e.target.value)}
             >
-              <option value="">Select…</option>
+              <option value="">{t("branches.selectBranch")}</option>
               {local
                 .filter((b) => b.name !== currentBranch)
                 .map((b) => (
@@ -119,7 +122,7 @@ export function BranchesMode({
               checked={mergeFfOnly}
               onChange={(e) => setMergeFfOnly(e.target.checked)}
             />
-            Fast-forward only
+            {t("branches.ffOnly")}
           </label>
           <Button
             disabled={busy || !mergeSource}
@@ -128,29 +131,33 @@ export function BranchesMode({
               onMerge(mergeSource, mergeFfOnly);
             }}
           >
-            Merge
+            {t("branches.merge")}
           </Button>
         </div>
       </div>
 
       <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-3">
         <p className="text-xs font-semibold text-[var(--color-text)]">
-          Rebase onto upstream
+          {t("branches.rebaseTitle")}
         </p>
-        <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-          Replay {currentBranch ?? "current branch"} onto{" "}
-          {upstream ?? "@{upstream}"} (or another ref). Conflicts stay in Changes.
+        <p className="mt-0.5 text-micro text-[var(--color-text-muted)]">
+          {t("branches.rebaseDesc", {
+            branch: headLabel,
+            upstream: upstream ?? "@{upstream}",
+          })}
         </p>
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="min-w-[12rem] flex-1 text-[11px] text-[var(--color-text-muted)]">
-            Onto (optional)
+          <label className="min-w-[12rem] flex-1 text-micro text-[var(--color-text-muted)]">
+            {t("branches.onto")}
             <select
-              className="mt-1 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-2 text-sm text-[var(--color-text)]"
+              className="gm-field mt-1 w-full text-sm"
               value={rebaseOnto}
               onChange={(e) => setRebaseOnto(e.target.value)}
             >
               <option value="">
-                {upstream ? `Upstream (${upstream})` : "Tracked upstream"}
+                {upstream
+                  ? t("branches.upstreamOption", { name: upstream })
+                  : t("branches.trackedUpstream")}
               </option>
               {local
                 .filter((b) => b.name !== currentBranch)
@@ -170,7 +177,7 @@ export function BranchesMode({
             disabled={busy}
             onClick={() => onRebase(rebaseOnto.trim() || null)}
           >
-            Rebase
+            {t("branches.rebase")}
           </Button>
         </div>
       </div>
@@ -179,11 +186,10 @@ export function BranchesMode({
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-xs font-semibold text-[var(--color-text)]">
-              Branch cleanup
+              {t("branches.cleanupTitle")}
             </p>
-            <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-              Merged into HEAD or upstream deleted — safe candidates only (not
-              main/master).
+            <p className="mt-0.5 text-micro text-[var(--color-text-muted)]">
+              {t("branches.cleanupDesc")}
             </p>
           </div>
           {onRefreshCleanup ? (
@@ -193,26 +199,26 @@ export function BranchesMode({
               disabled={busy}
               onClick={onRefreshCleanup}
             >
-              Scan
+              {t("branches.scan")}
             </Button>
           ) : null}
         </div>
         {cleanupBranches.length === 0 ? (
-          <p className="mt-2 text-[11px] text-[var(--color-text-muted)]">
-            No cleanup candidates.
+          <p className="mt-2 text-micro text-[var(--color-text-muted)]">
+            {t("branches.noCleanup")}
           </p>
         ) : (
           <ul className="mt-2 divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
             {cleanupBranches.map((branch) => (
               <li
                 key={branch.name}
-                className="flex items-center justify-between gap-2 px-3 py-2 text-[12px]"
+                className="flex items-center justify-between gap-2 px-3 py-2 text-caption"
               >
                 <div className="min-w-0">
                   <p className="truncate forge-mono text-[var(--color-text)]">
                     {branch.name}
                   </p>
-                  <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+                  <p className="truncate text-micro text-[var(--color-text-muted)]">
                     {branch.reason}
                   </p>
                 </div>
@@ -222,7 +228,7 @@ export function BranchesMode({
                   disabled={busy}
                   onClick={() => onDelete(branch.name)}
                 >
-                  Delete
+                  {t("branches.delete")}
                 </Button>
               </li>
             ))}
@@ -234,20 +240,27 @@ export function BranchesMode({
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-3">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold text-[var(--color-text)]">Worktrees</p>
-              <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                Extra working directories linked to this repository.
+              <p className="text-xs font-semibold text-[var(--color-text)]">
+                {t("branches.worktreesTitle")}
+              </p>
+              <p className="mt-0.5 text-micro text-[var(--color-text-muted)]">
+                {t("branches.worktreesDesc")}
               </p>
             </div>
             {onRefreshWorktrees ? (
-              <Button size="sm" variant="secondary" disabled={busy} onClick={onRefreshWorktrees}>
-                Refresh
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={onRefreshWorktrees}
+              >
+                {t("common.refresh")}
               </Button>
             ) : null}
           </div>
           <div className="mt-2 flex flex-wrap items-end gap-2">
-            <label className="min-w-[12rem] flex-1 text-[11px] text-[var(--color-text-muted)]">
-              Path
+            <label className="min-w-[12rem] flex-1 text-micro text-[var(--color-text-muted)]">
+              {t("branches.path")}
               <Input
                 className="mt-1"
                 value={wtPath}
@@ -255,8 +268,8 @@ export function BranchesMode({
                 placeholder="../repo-hotfix"
               />
             </label>
-            <label className="min-w-[10rem] flex-1 text-[11px] text-[var(--color-text-muted)]">
-              Branch
+            <label className="min-w-[10rem] flex-1 text-micro text-[var(--color-text-muted)]">
+              {t("branches.branch")}
               <Input
                 className="mt-1"
                 value={wtBranch}
@@ -270,7 +283,7 @@ export function BranchesMode({
                 checked={wtCreate}
                 onChange={(e) => setWtCreate(e.target.checked)}
               />
-              Create branch
+              {t("branches.createBranch")}
             </label>
             <Button
               disabled={busy || !wtPath.trim() || !wtBranch.trim()}
@@ -284,24 +297,24 @@ export function BranchesMode({
                 setWtBranch("");
               }}
             >
-              Add worktree
+              {t("branches.addWorktree")}
             </Button>
           </div>
           {worktrees.length === 0 ? (
-            <p className="mt-2 text-[11px] text-[var(--color-text-muted)]">
-              Only the main worktree is linked.
+            <p className="mt-2 text-micro text-[var(--color-text-muted)]">
+              {t("branches.onlyMainWorktree")}
             </p>
           ) : (
             <ul className="mt-2 divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
               {worktrees.map((wt, index) => (
                 <li
                   key={wt.path}
-                  className="flex items-center justify-between gap-2 px-3 py-2 text-[12px]"
+                  className="flex items-center justify-between gap-2 px-3 py-2 text-caption"
                 >
                   <div className="min-w-0">
                     <p className="truncate forge-mono text-[var(--color-text)]">{wt.path}</p>
-                    <p className="truncate text-[11px] text-[var(--color-text-muted)]">
-                      {wt.branch ?? (wt.isDetached ? "detached" : "—")}
+                    <p className="truncate text-micro text-[var(--color-text-muted)]">
+                      {wt.branch ?? (wt.isDetached ? t("branches.detached") : "—")}
                       {wt.head ? ` · ${wt.head.slice(0, 7)}` : ""}
                       {index === 0 ? " · main" : ""}
                     </p>
@@ -313,7 +326,7 @@ export function BranchesMode({
                       disabled={busy}
                       onClick={() => onRemoveWorktree(wt.path)}
                     >
-                      Remove
+                      {t("common.remove")}
                     </Button>
                   ) : null}
                 </li>
@@ -323,7 +336,8 @@ export function BranchesMode({
         </div>
       ) : null}
       <BranchTable
-        title="Local"
+        title={t("branches.local")}
+        emptyTitle={t("branches.noLocal")}
         branches={local}
         currentBranch={currentBranch}
         onCheckout={onCheckout}
@@ -334,7 +348,8 @@ export function BranchesMode({
         onDelete={setDeleteTarget}
       />
       <BranchTable
-        title="Remote"
+        title={t("branches.remote")}
+        emptyTitle={t("branches.noRemote")}
         branches={remote}
         currentBranch={currentBranch}
         onCheckout={setCheckoutTarget}
@@ -344,12 +359,12 @@ export function BranchesMode({
       />
       <Dialog
         open={Boolean(renameTarget)}
-        title="Rename branch"
+        title={t("branches.renameTitle")}
         onClose={() => setRenameTarget(null)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setRenameTarget(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               onClick={() => {
@@ -359,7 +374,7 @@ export function BranchesMode({
                 }
               }}
             >
-              Rename
+              {t("common.rename")}
             </Button>
           </>
         }
@@ -368,17 +383,15 @@ export function BranchesMode({
       </Dialog>
       <Dialog
         open={Boolean(deleteTarget)}
-        title="Delete branch?"
+        title={t("branches.deleteTitle")}
         description={
-          deleteTarget
-            ? `Delete local branch ${deleteTarget}. This uses a safe delete and fails if the branch is unmerged.`
-            : undefined
+          deleteTarget ? t("branches.deleteDesc", { name: deleteTarget }) : undefined
         }
         onClose={() => setDeleteTarget(null)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="danger"
@@ -387,24 +400,22 @@ export function BranchesMode({
                 setDeleteTarget(null);
               }}
             >
-              Delete
+              {t("branches.delete")}
             </Button>
           </>
         }
       />
       <Dialog
         open={Boolean(checkoutTarget)}
-        title="Check out remote branch?"
+        title={t("branches.checkoutTitle")}
         description={
-          checkoutTarget
-            ? `Create or switch to a local branch that tracks ${checkoutTarget}.`
-            : undefined
+          checkoutTarget ? t("branches.checkoutDesc", { name: checkoutTarget }) : undefined
         }
         onClose={() => setCheckoutTarget(null)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setCheckoutTarget(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               onClick={() => {
@@ -412,7 +423,7 @@ export function BranchesMode({
                 setCheckoutTarget(null);
               }}
             >
-              Check out
+              {t("branches.checkOut")}
             </Button>
           </>
         }
@@ -423,6 +434,7 @@ export function BranchesMode({
 
 function BranchTable({
   title,
+  emptyTitle,
   branches,
   currentBranch,
   onCheckout,
@@ -431,6 +443,7 @@ function BranchTable({
   remoteMode,
 }: {
   title: string;
+  emptyTitle: string;
   branches: GitBranch[];
   currentBranch?: string | null;
   onCheckout: (name: string) => void;
@@ -438,11 +451,12 @@ function BranchTable({
   onDelete: (name: string) => void;
   remoteMode?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <Table
       rows={branches}
       rowKey={(row) => row.name}
-      empty={<EmptyState title={`No ${title.toLowerCase()} branches`} description="" />}
+      empty={<EmptyState title={emptyTitle} description="" />}
       columns={[
         {
           id: "name",
@@ -450,7 +464,7 @@ function BranchTable({
           cell: (row) => (
             <span className="forge-mono text-xs">
               {row.name}
-              {row.isCurrent ? " · current" : ""}
+              {row.isCurrent ? ` · ${t("branches.current")}` : ""}
             </span>
           ),
         },
@@ -461,13 +475,13 @@ function BranchTable({
             <div className="flex justify-end gap-1">
               {!row.isCurrent ? (
                 <Button size="sm" variant="ghost" onClick={() => onCheckout(row.name)}>
-                  Checkout
+                  {t("branches.checkout")}
                 </Button>
               ) : null}
               {!remoteMode ? (
                 <>
                   <Button size="sm" variant="ghost" onClick={() => onRename(row.name)}>
-                    Rename
+                    {t("common.rename")}
                   </Button>
                   <Button
                     size="sm"
@@ -478,7 +492,7 @@ function BranchTable({
                       onDelete(row.name);
                     }}
                   >
-                    Delete
+                    {t("branches.delete")}
                   </Button>
                 </>
               ) : null}

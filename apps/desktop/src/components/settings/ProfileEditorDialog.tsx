@@ -160,10 +160,10 @@ export function ProfileEditorDialog() {
           size="lg"
         />
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+          <p className="text-micro font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
             {t("profile.photo")}
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
+          <p className="mt-0.5 text-micro text-[var(--color-text-muted)]">
             {t("profile.photoHint")}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -193,7 +193,7 @@ export function ProfileEditorDialog() {
               {t("profile.githubPhoto")}
             </Button>
           </div>
-          <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--color-text-subtle)]">
+          <p className="mt-1.5 text-micro leading-relaxed text-[var(--color-text-subtle)]">
             {t("profile.localNote")}
           </p>
         </div>
@@ -201,7 +201,7 @@ export function ProfileEditorDialog() {
 
       {account ? (
         <div className="mt-4 space-y-2 border-t border-[var(--color-border)] pt-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+          <p className="text-micro font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
             {t("profile.accountFields")}
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -233,14 +233,14 @@ export function ProfileEditorDialog() {
             onChange={(event) => setBio(event.target.value)}
           />
           {error ? (
-            <p className="text-[11px] text-[var(--color-danger)]" role="alert">
+            <p className="text-micro text-[var(--color-danger)]" role="alert">
               {error}
             </p>
           ) : null}
         </div>
       ) : (
-        <div className="mt-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]/50 px-3 py-2.5">
-          <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+        <div className="gm-glass-chip mt-4 rounded-[var(--radius-md)] px-3 py-2.5">
+          <p className="text-micro leading-relaxed text-[var(--color-text-muted)]">
             {t("profile.signInFirst")}
           </p>
           <Button

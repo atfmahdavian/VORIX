@@ -41,7 +41,7 @@ export function UpdateBanner() {
     <div
       data-tour="tour-update-banner"
       className={cn(
-        "flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-3 py-2.5 text-[13px]",
+        "flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-3 py-2.5 text-body-sm",
         phase === "error"
           ? "border-[color-mix(in_srgb,var(--color-danger)_35%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_12%,transparent)]"
           : "border-[color-mix(in_srgb,var(--color-accent)_40%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-accent)_14%,transparent)]",
@@ -54,7 +54,7 @@ export function UpdateBanner() {
             <p className="font-semibold text-[var(--color-text)]">
               {t("update.availableTitle", { version })}
             </p>
-            <p className="mt-0.5 text-[12px] text-[var(--color-text-muted)]">
+            <p className="mt-0.5 text-caption text-[var(--color-text-muted)]">
               {canInstallNative
                 ? t("update.availableNative", {
                     current: currentVersion ?? "—",

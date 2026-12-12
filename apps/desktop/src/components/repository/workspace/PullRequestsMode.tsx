@@ -95,7 +95,7 @@ export function PullRequestsMode({
           <h2 className="text-sm font-semibold text-[var(--color-text)]">
             GitHub & repository tools
           </h2>
-          <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
+          <p className="mt-0.5 text-micro text-[var(--color-text-muted)]">
             PRs · issues · CI · hooks · LFS · .gitignore (via GitHub CLI where needed)
           </p>
         </div>
@@ -110,7 +110,7 @@ export function PullRequestsMode({
         <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">
           Create pull request
         </h3>
-        <p className="text-[11px] text-[var(--color-text-muted)]">
+        <p className="text-micro text-[var(--color-text-muted)]">
           From {currentBranch ?? "current branch"}
           {base ? ` → ${base}` : ""}
         </p>
@@ -120,13 +120,13 @@ export function PullRequestsMode({
           onChange={(e) => setTitle(e.target.value)}
         />
         <textarea
-          className="min-h-[5rem] w-full resize-y rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] p-2 text-[12px] text-[var(--color-text)] focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]"
+          className="gm-field min-h-[5rem] w-full resize-y py-2 text-caption"
           placeholder="Description (optional)"
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />
         <div className="flex flex-wrap items-end gap-2">
-          <label className="min-w-[8rem] flex-1 text-[11px] text-[var(--color-text-muted)]">
+          <label className="min-w-[8rem] flex-1 text-micro text-[var(--color-text-muted)]">
             Base branch
             <Input
               className="mt-1"
@@ -196,17 +196,17 @@ export function PullRequestsMode({
                       <p className="truncate text-sm text-[var(--color-text)]">
                         #{pr.number} {pr.title}
                         {pr.isDraft ? (
-                          <span className="ms-2 text-[10px] text-[var(--color-text-subtle)]">
+                          <span className="ms-2 text-micro text-[var(--color-text-subtle)]">
                             draft
                           </span>
                         ) : null}
                         {selectedPrNumber === pr.number ? (
-                          <span className="ms-2 text-[10px] text-[var(--color-accent)]">
+                          <span className="ms-2 text-micro text-[var(--color-accent)]">
                             checks
                           </span>
                         ) : null}
                       </p>
-                      <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+                      <p className="truncate text-micro text-[var(--color-text-muted)]">
                         {pr.author ? (
                           <span
                             role="link"
@@ -272,7 +272,7 @@ export function PullRequestsMode({
           {ciLoading ? (
             <LoadingState label="Loading checks…" />
           ) : ciChecks.length === 0 ? (
-            <p className="text-[11px] text-[var(--color-text-muted)]">
+            <p className="text-micro text-[var(--color-text-muted)]">
               No checks reported for this pull request.
             </p>
           ) : (
@@ -280,11 +280,11 @@ export function PullRequestsMode({
               {ciChecks.map((check) => (
                 <li
                   key={`${check.name}-${check.state}`}
-                  className="flex items-center justify-between gap-2 px-3 py-2 text-[12px]"
+                  className="flex items-center justify-between gap-2 px-3 py-2 text-caption"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-[var(--color-text)]">{check.name}</p>
-                    <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+                    <p className="truncate text-micro text-[var(--color-text-muted)]">
                       {check.state}
                       {check.bucket ? ` · ${check.bucket}` : ""}
                     </p>
@@ -317,7 +317,7 @@ export function PullRequestsMode({
               onChange={(e) => setIssueTitle(e.target.value)}
             />
             <textarea
-              className="min-h-[4rem] w-full resize-y rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] p-2 text-[12px] text-[var(--color-text)]"
+              className="gm-field min-h-[4rem] w-full resize-y py-2 text-caption"
               placeholder="Description (optional)"
               value={issueBody}
               onChange={(e) => setIssueBody(e.target.value)}
@@ -336,7 +336,7 @@ export function PullRequestsMode({
           </div>
         ) : null}
         {issues.length === 0 ? (
-          <p className="text-[11px] text-[var(--color-text-muted)]">No open issues.</p>
+          <p className="text-micro text-[var(--color-text-muted)]">No open issues.</p>
         ) : (
           <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
             {issues.map((issue) => (
@@ -345,7 +345,7 @@ export function PullRequestsMode({
                   <p className="truncate text-sm text-[var(--color-text)]">
                     #{issue.number} {issue.title}
                   </p>
-                  <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+                  <p className="truncate text-micro text-[var(--color-text-muted)]">
                     {issue.state}
                     {issue.author ? ` · ${issue.author}` : ""}
                   </p>
@@ -364,20 +364,20 @@ export function PullRequestsMode({
           Submodules
         </h3>
         {submodules.length === 0 ? (
-          <p className="text-[11px] text-[var(--color-text-muted)]">No submodules detected.</p>
+          <p className="text-micro text-[var(--color-text-muted)]">No submodules detected.</p>
         ) : (
-          <ul className="space-y-1 text-[12px]">
+          <ul className="space-y-1 text-caption">
             {submodules.map((mod) => (
               <li
                 key={mod.path}
                 className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1.5"
               >
                 <span className="font-medium">{mod.name}</span>
-                <span className="ms-2 forge-mono text-[10px] text-[var(--color-text-subtle)]">
+                <span className="ms-2 forge-mono text-micro text-[var(--color-text-subtle)]">
                   {mod.path}
                 </span>
                 {mod.head ? (
-                  <span className="ms-2 forge-mono text-[10px] text-[var(--color-accent)]">
+                  <span className="ms-2 forge-mono text-micro text-[var(--color-accent)]">
                     {mod.head.slice(0, 7)}
                   </span>
                 ) : null}
@@ -391,7 +391,7 @@ export function PullRequestsMode({
         <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-subtle)]">
           Git LFS
         </h3>
-        <p className="text-[12px] text-[var(--color-text-muted)]">
+        <p className="text-caption text-[var(--color-text-muted)]">
           {lfs?.tracked
             ? `Git LFS is available · ${lfs.filterCount} filter pattern${lfs.filterCount === 1 ? "" : "s"}`
             : "Git LFS not detected for this repository (or `git lfs` is not installed)."}
@@ -417,18 +417,18 @@ export function PullRequestsMode({
           Git hooks
         </h3>
         {hooks.length === 0 ? (
-          <p className="text-[11px] text-[var(--color-text-muted)]">
+          <p className="text-micro text-[var(--color-text-muted)]">
             No active hooks (sample hooks are hidden).
           </p>
         ) : (
-          <ul className="space-y-1 text-[12px]">
+          <ul className="space-y-1 text-caption">
             {hooks.map((hook) => (
               <li
                 key={hook.path}
                 className="rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1.5"
               >
                 <span className="font-medium">{hook.name}</span>
-                <span className="ms-2 text-[10px] text-[var(--color-text-subtle)]">
+                <span className="ms-2 text-micro text-[var(--color-text-subtle)]">
                   {hook.executable ? "executable" : "not executable"}
                 </span>
               </li>
@@ -451,7 +451,7 @@ export function PullRequestsMode({
           </Button>
         </div>
         <textarea
-          className="min-h-[12rem] w-full resize-y rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] p-3 forge-mono text-[12px] leading-5 text-[var(--color-text)] focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]"
+          className="gm-field min-h-[12rem] w-full resize-y py-2 forge-mono text-caption leading-5"
           value={gitignore}
           onChange={(e) => onGitignoreChange(e.target.value)}
           spellCheck={false}

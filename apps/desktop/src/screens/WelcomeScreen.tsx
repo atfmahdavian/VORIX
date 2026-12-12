@@ -212,7 +212,7 @@ export function WelcomeScreen() {
                   <span className="block truncate text-sm font-semibold text-[var(--color-text)]">
                     {folderName}
                   </span>
-                  <span className="mt-0.5 block truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
+                  <span className="mt-0.5 block truncate forge-mono text-micro text-[var(--color-text-subtle)]">
                     {selectedPath}
                   </span>
                 </>
@@ -221,7 +221,7 @@ export function WelcomeScreen() {
                   <span className="block text-sm font-semibold text-[var(--color-text)]">
                     {t("welcome.chooseFolder")}
                   </span>
-                  <span className="mt-0.5 block text-[11px] text-[var(--color-text-subtle)]">
+                  <span className="mt-0.5 block text-micro text-[var(--color-text-subtle)]">
                     {t("welcome.noFolder")}
                   </span>
                 </>

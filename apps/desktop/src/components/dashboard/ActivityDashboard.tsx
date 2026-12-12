@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type {
   ContributorActivity,
   RecentRepository,
@@ -54,6 +55,7 @@ export function ActivityDashboard({
   totalRepos,
   onOpenCommit,
 }: ActivityDashboardProps) {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [events, setEvents] = useState<DashEvent[]>([]);
   const today = formatDualCalendarDate(new Date().toISOString());
@@ -135,14 +137,17 @@ export function ActivityDashboard({
     const normalize = (value: number, ceiling: number) =>
       Math.min(1, ceiling <= 0 ? 0 : value / ceiling);
     return [
-      { label: "Repos", value: normalize(stats.totalRepos, 40) },
-      { label: "Active", value: normalize(stats.activeRepos, Math.max(8, stats.totalRepos)) },
-      { label: "Commits", value: normalize(events.length, MAX_EVENTS) },
-      { label: "Authors", value: normalize(stats.authors, 12) },
-      { label: "Remote", value: normalize(remoteCount, Math.max(1, stats.totalRepos)) },
-      { label: "Stars", value: normalize(favoriteCount, Math.max(6, stats.totalRepos)) },
+      { label: t("dash.radarRepos"), value: normalize(stats.totalRepos, 40) },
+      {
+        label: t("dash.radarActive"),
+        value: normalize(stats.activeRepos, Math.max(8, stats.totalRepos)),
+      },
+      { label: t("dash.radarCommits"), value: normalize(events.length, MAX_EVENTS) },
+      { label: t("dash.radarAuthors"), value: normalize(stats.authors, 12) },
+      { label: t("dash.radarRemote"), value: normalize(remoteCount, Math.max(1, stats.totalRepos)) },
+      { label: t("dash.radarStars"), value: normalize(favoriteCount, Math.max(6, stats.totalRepos)) },
     ];
-  }, [repositories, stats, events.length, favoriteCount]);
+  }, [repositories, stats, events.length, favoriteCount, t]);
 
   return (
     <div className="gm-glass gm-soft-in relative space-y-5 overflow-hidden rounded-[calc(var(--radius-xl)+4px)] p-4 sm:p-5">
@@ -186,17 +191,17 @@ export function ActivityDashboard({
 
       <header className="relative flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <div className="gm-glass-chip inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)]">
+          <div className="gm-glass-chip inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-micro font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)]">
             <span
               className="gm-pulse-dot size-1.5 rounded-full"
               style={{ background: "var(--gradient-brand)" }}
             />
-            Activity cockpit
+            {t("dash.cockpit")}
           </div>
           <h2 className="mt-2 text-xl font-semibold tracking-tight text-[var(--color-text)]">
-            Your workspace pulse
+            {t("dash.pulseTitle")}
           </h2>
-          <p className="mt-1 text-[12px] text-[var(--color-text-muted)]">
+          <p className="mt-1 text-caption text-[var(--color-text-muted)]">
             {today.gregorian}
             <span className="mx-1.5 text-[var(--color-text-subtle)]">·</span>
             <span dir="rtl">{today.jalali}</span>
@@ -205,42 +210,54 @@ export function ActivityDashboard({
         <VorixMotionArt
           variant="constellation"
           className="h-10 w-40 max-w-full opacity-80"
-          title="Activity constellation"
+          title={t("dash.constellation")}
         />
       </header>
 
       <div className="gm-stagger relative grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <StatChip label="Repos" value={String(stats.totalRepos)} hint="in library" />
         <StatChip
-          label="Commits today"
+          label={t("dash.statRepos")}
+          value={String(stats.totalRepos)}
+          hint={t("dash.statReposHint")}
+        />
+        <StatChip
+          label={t("dash.statCommitsToday")}
           value={String(stats.commitsToday)}
-          hint="across scanned repos"
+          hint={t("dash.statCommitsTodayHint")}
           accent
         />
-        <StatChip label="Active repos" value={String(stats.activeRepos)} hint="with recent history" />
-        <StatChip label="Authors" value={String(stats.authors)} hint="in the stream" />
+        <StatChip
+          label={t("dash.statActive")}
+          value={String(stats.activeRepos)}
+          hint={t("dash.statActiveHint")}
+        />
+        <StatChip
+          label={t("dash.statAuthors")}
+          value={String(stats.authors)}
+          hint={t("dash.statAuthorsHint")}
+        />
       </div>
 
       <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <section className="gm-glass overflow-hidden rounded-[var(--radius-lg)]">
           <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] px-3.5 py-2.5">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
-                Latest commits
+            <div className="space-y-0.5">
+              <p className="text-micro font-semibold uppercase leading-5 tracking-[0.1em] text-[var(--color-text-subtle)]">
+                {t("dash.latestCommits")}
               </p>
-              <p className="text-[11px] text-[var(--color-text-muted)]">
-                Fresh history across the workspace
+              <p className="text-micro leading-5 text-[var(--color-text-muted)]">
+                {t("dash.latestCommitsHint")}
               </p>
             </div>
             <CartoonSpider uid="dash-perch" path="perch" size={28} className="opacity-70" title="" />
           </div>
           {loading ? (
             <div className="p-4">
-              <LoadingState label="Gathering commits…" />
+              <LoadingState label={t("dash.gathering")} />
             </div>
           ) : events.length === 0 ? (
             <div className="p-4">
-              <EmptyState compact title="No recent commits" />
+              <EmptyState compact title={t("dash.noRecentCommits")} />
             </div>
           ) : (
             <ul className="max-h-[28rem] divide-y divide-[var(--color-border)] overflow-auto forge-scroll">
@@ -260,14 +277,14 @@ export function ActivityDashboard({
                       />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2">
-                          <span className="truncate text-[13px] font-medium text-[var(--color-text)]">
+                          <span className="truncate text-body-sm font-medium text-[var(--color-text)]">
                             {event.subject}
                           </span>
-                          <span className="shrink-0 forge-mono text-[10px] text-[var(--color-accent)]">
+                          <span className="shrink-0 forge-mono text-micro text-[var(--color-accent)]">
                             {event.shortHash}
                           </span>
                         </span>
-                        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-[var(--color-text-muted)]">
+                        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-micro text-[var(--color-text-muted)]">
                           <span className="font-medium text-[var(--color-text)]">
                             {event.repositoryName}
                           </span>
@@ -289,14 +306,16 @@ export function ActivityDashboard({
         <div className="space-y-4">
           <section className="gm-glass rounded-[var(--radius-lg)] px-3.5 py-3">
             <div className="mb-3 flex items-baseline justify-between gap-2">
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
-                Commit hours
+              <h3 className="text-micro font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+                {t("dash.commitHours")}
               </h3>
-              <span className="text-[10px] text-[var(--color-text-subtle)]">last stream</span>
+              <span className="text-micro text-[var(--color-text-subtle)]">
+                {t("dash.lastStream")}
+              </span>
             </div>
             <HourHeatmap buckets={hourHeat} />
-            <p className="mt-2 text-[10px] text-[var(--color-text-subtle)]">
-              When commits land across your scanned repositories
+            <p className="mt-2 text-micro text-[var(--color-text-subtle)]">
+              {t("dash.commitHoursHint")}
             </p>
           </section>
 
@@ -309,11 +328,11 @@ export function ActivityDashboard({
               title=""
             />
             <div className="mb-2 flex items-baseline justify-between gap-2">
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
-                Spider pulse
+              <h3 className="text-micro font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+                {t("dash.spiderPulse")}
               </h3>
-              <span className="text-[10px] text-[var(--color-text-subtle)]">
-                {groups.length} folders · {recent.length} recent
+              <span className="text-micro text-[var(--color-text-subtle)]">
+                {t("dash.spiderMeta", { folders: groups.length, recent: recent.length })}
               </span>
             </div>
             <ActivityRadar axes={radarAxes} />
@@ -323,8 +342,8 @@ export function ActivityDashboard({
 
       <div className="relative">
         <div className="mb-2 flex items-center gap-2">
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
-            Library charts
+          <h3 className="text-micro font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+            {t("dash.libraryCharts")}
           </h3>
           <CartoonSpider uid="dash-charts" path="perch" size={24} className="opacity-60" title="" />
         </div>
@@ -390,11 +409,11 @@ function StatChip({
           "border-[color-mix(in_srgb,var(--color-accent)_40%,var(--glass-border))] shadow-[0_0_18px_color-mix(in_srgb,var(--color-accent)_18%,transparent)]",
       )}
     >
-      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
+      <p className="text-micro font-semibold uppercase tracking-[0.1em] text-[var(--color-text-subtle)]">
         {label}
       </p>
       <p className="mt-1 text-2xl font-semibold tracking-tight text-[var(--color-text)]">{value}</p>
-      <p className="mt-0.5 text-[10px] text-[var(--color-text-subtle)]">{hint}</p>
+      <p className="mt-0.5 text-micro text-[var(--color-text-subtle)]">{hint}</p>
     </div>
   );
 }
@@ -410,11 +429,16 @@ function buildHourHeat(events: DashEvent[]) {
 }
 
 function HourHeatmap({ buckets }: { buckets: { hour: number; count: number }[] }) {
+  const { t } = useTranslation();
   const max = Math.max(1, ...buckets.map((b) => b.count));
   return (
-    <div className="grid grid-cols-12 gap-1" role="img" aria-label="Commits by hour of day">
+    <div
+      className="grid grid-cols-12 gap-1"
+      role="img"
+      aria-label={t("dash.heatAria")}
+    >
       {buckets.map((bucket) => {
-        const intensity = bucket.count === 0 ? 0 : 0.18 + (bucket.count / max) * 0.82;
+        const intensity = bucket.count === 0 ? 0 : 0.42 + (bucket.count / max) * 0.58;
         return (
           <div
             key={bucket.hour}
@@ -423,8 +447,12 @@ function HourHeatmap({ buckets }: { buckets: { hour: number; count: number }[] }
             style={{
               background:
                 bucket.count === 0
-                  ? "var(--color-bg-muted)"
+                  ? "color-mix(in srgb, var(--color-bg-muted) 62%, transparent)"
                   : `color-mix(in srgb, var(--color-accent) ${Math.round(intensity * 100)}%, var(--color-bg-muted))`,
+              boxShadow:
+                bucket.count === 0
+                  ? "inset 0 0 0 1px color-mix(in srgb, var(--color-border) 60%, transparent)"
+                  : "inset 0 1px 0 color-mix(in srgb, #ffffff 22%, transparent)",
             }}
           />
         );
@@ -438,6 +466,7 @@ function ActivityRadar({
 }: {
   axes: { label: string; value: number }[];
 }) {
+  const { t } = useTranslation();
   const size = 200;
   const cx = size / 2;
   const cy = size / 2;
@@ -468,7 +497,7 @@ function ActivityRadar({
         viewBox={`0 0 ${size} ${size}`}
         className="h-[11.5rem] w-[11.5rem]"
         role="img"
-        aria-label="Workspace activity radar"
+        aria-label={t("dash.radarAria")}
       >
         {levels.map((level) => (
           <polygon
@@ -480,7 +509,7 @@ function ActivityRadar({
               })
               .join(" ")}
             fill="none"
-            stroke="var(--color-border)"
+            stroke="color-mix(in srgb, var(--color-border) 70%, var(--color-accent))"
             strokeWidth="1"
           />
         ))}
@@ -493,14 +522,14 @@ function ActivityRadar({
               y1={cy}
               x2={tip.x}
               y2={tip.y}
-              stroke="var(--color-border)"
+              stroke="color-mix(in srgb, var(--color-border) 70%, var(--color-accent))"
               strokeWidth="1"
             />
           );
         })}
         <polygon
           points={polygon}
-          fill="color-mix(in srgb, var(--color-accent) 28%, transparent)"
+          fill="color-mix(in srgb, var(--color-accent) 34%, transparent)"
           stroke="var(--color-accent)"
           strokeWidth="1.5"
         />

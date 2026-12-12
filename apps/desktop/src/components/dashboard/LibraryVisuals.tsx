@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { RecentRepository, Repository, RepositoryGroup } from "@gitmanager/shared-types";
 import { cn } from "@gitmanager/ui";
 import { ResizableColumns } from "@/components/shell/ResizableColumns";
@@ -16,6 +17,7 @@ export function LibraryVisuals({
   recent,
   favoriteCount,
 }: LibraryVisualsProps) {
+  const { t } = useTranslation();
   const composition = useMemo(() => {
     const withRemote = repositories.filter((r) => Boolean(r.remoteUrl)).length;
     const localOnly = repositories.length - withRemote;
@@ -63,32 +65,32 @@ export function LibraryVisuals({
           maxSize: 480,
           className: "!border-e-0 bg-transparent pe-2",
           children: (
-            <VisualPanel title="Library mix" subtitle="Remote vs local-only">
+            <VisualPanel title={t("dash.libraryMix")} subtitle={t("dash.libraryMixSub")}>
               <DonutChart
                 segments={[
                   {
-                    label: "With remote",
+                    label: t("dash.withRemote"),
                     value: composition.withRemote,
                     color: "var(--color-accent)",
                   },
                   {
-                    label: "Local only",
+                    label: t("dash.localOnly"),
                     value: composition.localOnly,
                     color: "var(--color-neon)",
                   },
                 ]}
                 centerLabel={String(composition.total)}
-                centerHint="repos"
+                centerHint={t("dash.reposUnit")}
               />
               <Legend
                 items={[
                   {
-                    label: "With remote",
+                    label: t("dash.withRemote"),
                     value: composition.withRemote,
                     color: "var(--color-accent)",
                   },
                   {
-                    label: "Local only",
+                    label: t("dash.localOnly"),
                     value: composition.localOnly,
                     color: "var(--color-neon)",
                   },
@@ -104,13 +106,12 @@ export function LibraryVisuals({
           maxSize: 520,
           className: "!border-e-0 bg-transparent px-1",
           children: (
-            <VisualPanel title="Open rhythm" subtitle="Last 7 days">
+            <VisualPanel title={t("dash.openRhythm")} subtitle={t("dash.last7")}>
               <ActivityBars days={activity} />
-              <p className="mt-3 text-[10px] text-[var(--color-text-subtle)]">
-                Opens tracked from Recent · peak{" "}
-                <span className="font-medium text-[var(--color-text-muted)]">
-                  {Math.max(0, ...activity.map((d) => d.count))}
-                </span>
+              <p className="mt-3 text-micro text-[var(--color-text-subtle)]">
+                {t("dash.opensTracked", {
+                  peak: Math.max(0, ...activity.map((d) => d.count)),
+                })}
               </p>
             </VisualPanel>
           ),
@@ -122,16 +123,16 @@ export function LibraryVisuals({
           minSize: 240,
           className: "!border-e-0 bg-transparent ps-2",
           children: (
-            <VisualPanel title="Placement" subtitle="Folders vs root">
+            <VisualPanel title={t("dash.placement")} subtitle={t("dash.placementSub")}>
               <StackMeter
                 segments={[
                   {
-                    label: "In folders",
+                    label: t("dash.inFolders"),
                     value: composition.inFolder,
                     color: "var(--color-accent)",
                   },
                   {
-                    label: "At root",
+                    label: t("dash.atRoot"),
                     value: composition.atRoot,
                     color: "var(--color-neon)",
                   },
@@ -139,8 +140,8 @@ export function LibraryVisuals({
               />
               <div className="mt-4 space-y-2">
                 {folderBars.rows.length === 0 ? (
-                  <p className="text-[11px] text-[var(--color-text-subtle)]">
-                    No folder assignments yet — drag repos onto folders in the sidebar.
+                  <p className="text-micro text-[var(--color-text-subtle)]">
+                    {t("dash.noFolders")}
                   </p>
                 ) : (
                   folderBars.rows.map((row) => (
@@ -155,19 +156,15 @@ export function LibraryVisuals({
                 )}
                 {folderBars.unfiled > 0 ? (
                   <BarRow
-                    label="Root"
+                    label={t("dash.root")}
                     value={folderBars.unfiled}
                     max={Math.max(folderBars.max, folderBars.unfiled)}
                     tone="neon"
                   />
                 ) : null}
               </div>
-              <p className="mt-3 text-[10px] text-[var(--color-text-subtle)]">
-                Favorites cover{" "}
-                <span className="font-medium text-[var(--color-text-muted)]">
-                  {favoriteShare}%
-                </span>{" "}
-                of the library
+              <p className="mt-3 text-micro text-[var(--color-text-subtle)]">
+                {t("dash.favoritesCover", { percent: favoriteShare })}
               </p>
             </VisualPanel>
           ),
@@ -199,7 +196,7 @@ function VisualPanel({
         <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
           {title}
         </h2>
-        <span className="truncate text-[10px] text-[var(--color-text-subtle)]">{subtitle}</span>
+        <span className="truncate text-micro text-[var(--color-text-subtle)]">{subtitle}</span>
       </div>
       {children}
     </div>
@@ -258,7 +255,7 @@ function DonutChart({
         <span className="text-xl font-semibold tracking-tight text-[var(--color-text)]">
           {centerLabel}
         </span>
-        <span className="text-[10px] uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+        <span className="text-micro uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
           {centerHint}
         </span>
       </div>
@@ -276,7 +273,7 @@ function Legend({
       {items.map((item) => (
         <li
           key={item.label}
-          className="flex items-center justify-between gap-2 text-[11px] text-[var(--color-text-muted)]"
+          className="flex items-center justify-between gap-2 text-micro text-[var(--color-text-muted)]"
         >
           <span className="inline-flex items-center gap-2">
             <span
@@ -298,18 +295,19 @@ function ActivityBars({
 }: {
   days: { key: string; label: string; count: number }[];
 }) {
+  const { t } = useTranslation();
   const max = Math.max(1, ...days.map((d) => d.count));
   return (
     <div
       className="flex h-28 items-end gap-1.5"
       role="img"
-      aria-label="Repository opens over the last seven days"
+      aria-label={t("dash.opensAria")}
     >
       {days.map((day) => {
         const height = Math.max(day.count === 0 ? 4 : 10, Math.round((day.count / max) * 100));
         return (
           <div key={day.key} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-            <span className="forge-mono text-[9px] text-[var(--color-text-subtle)]">
+            <span className="forge-mono text-micro text-[var(--color-text-subtle)]">
               {day.count || ""}
             </span>
             <div className="flex h-20 w-full items-end justify-center rounded-[var(--radius-sm)] bg-[var(--color-bg-muted)]/55 px-1 pb-1">
@@ -325,7 +323,7 @@ function ActivityBars({
                 title={`${day.label}: ${day.count}`}
               />
             </div>
-            <span className="text-[9px] font-medium uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
+            <span className="text-micro font-medium uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
               {day.label}
             </span>
           </div>
@@ -366,7 +364,7 @@ function StackMeter({
         {segments.map((segment) => (
           <span
             key={segment.label}
-            className="inline-flex items-center gap-1.5 text-[10px] text-[var(--color-text-subtle)]"
+            className="inline-flex items-center gap-1.5 text-micro text-[var(--color-text-subtle)]"
           >
             <span className="size-1.5 rounded-full" style={{ background: segment.color }} />
             {segment.label}{" "}
@@ -393,7 +391,7 @@ function BarRow({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
       <div className="min-w-0">
-        <div className="mb-1 truncate text-[11px] text-[var(--color-text-muted)]">{label}</div>
+        <div className="mb-1 truncate text-micro text-[var(--color-text-muted)]">{label}</div>
         <div className="h-1.5 overflow-hidden rounded-full bg-[var(--color-bg-muted)]">
           <div
             className="h-full rounded-full transition-[width] duration-300"
@@ -405,7 +403,7 @@ function BarRow({
           />
         </div>
       </div>
-      <span className="forge-mono text-[11px] text-[var(--color-text)]">{value}</span>
+      <span className="forge-mono text-micro text-[var(--color-text)]">{value}</span>
     </div>
   );
 }

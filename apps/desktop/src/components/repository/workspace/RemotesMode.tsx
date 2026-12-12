@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { GitRemote } from "@gitmanager/shared-types";
 import { Button, Dialog, EmptyState, Input, LoadingState, Table } from "@gitmanager/ui";
 import { maskRemoteUrl } from "@/lib/remote-url";
@@ -28,6 +29,7 @@ export function RemotesMode({
   onPush,
   onPublish,
 }: RemotesModeProps) {
+  const { t } = useTranslation();
   const [name, setName] = useState("origin");
   const [url, setUrl] = useState("");
   const [selectedRemote, setSelectedRemote] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export function RemotesMode({
   if (loading) {
     return (
       <section className="flex min-h-0 flex-1 items-center justify-center">
-        <LoadingState label="Loading remotes…" />
+        <LoadingState label={t("remotes.loading")} />
       </section>
     );
   }
@@ -61,13 +63,13 @@ export function RemotesMode({
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">
           <Input
-            placeholder="Remote name"
+            placeholder={t("remotes.namePlaceholder")}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
           <Input
             className="min-w-[16rem] flex-1"
-            placeholder="URL"
+            placeholder={t("remotes.urlPlaceholder")}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
@@ -76,13 +78,13 @@ export function RemotesMode({
               if (name.trim() && url.trim()) onAdd(name.trim(), url.trim());
             }}
           >
-            Add remote
+            {t("remotes.add")}
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {activeRemote ? (
             <span className="text-xs text-[var(--color-text-subtle)]">
-              Selected: <span className="forge-mono">{activeRemote}</span>
+              {t("remotes.selected")} <span className="forge-mono">{activeRemote}</span>
             </span>
           ) : null}
           <Button
@@ -91,7 +93,7 @@ export function RemotesMode({
             disabled={!activeRemote}
             onClick={() => onFetch(activeRemote)}
           >
-            Fetch
+            {t("common.fetch")}
           </Button>
           <Button
             variant="secondary"
@@ -99,7 +101,7 @@ export function RemotesMode({
             disabled={!activeRemote || !branchForSync}
             onClick={() => onPull(activeRemote, branchForSync)}
           >
-            Pull
+            {t("common.pull")}
           </Button>
           <Button
             variant="secondary"
@@ -109,7 +111,7 @@ export function RemotesMode({
               if (activeRemote && branchForSync) onPush(activeRemote, branchForSync);
             }}
           >
-            Push
+            {t("common.push")}
           </Button>
           {onPublish ? (
             <Button
@@ -120,7 +122,7 @@ export function RemotesMode({
                 if (activeRemote && branchForSync) onPublish(activeRemote, branchForSync);
               }}
             >
-              Publish
+              {t("common.publish")}
             </Button>
           ) : null}
         </div>
@@ -128,11 +130,13 @@ export function RemotesMode({
       <Table
         rows={remotes}
         rowKey={(row) => row.name}
-        empty={<EmptyState title="No remotes" description="Add a remote to push or pull." />}
+        empty={
+          <EmptyState title={t("remotes.emptyTitle")} description={t("remotes.emptyDesc")} />
+        }
         columns={[
           {
             id: "name",
-            header: "Name",
+            header: t("remotes.name"),
             cell: (row) => (
               <button
                 type="button"
@@ -149,7 +153,7 @@ export function RemotesMode({
           },
           {
             id: "fetch",
-            header: "Fetch URL",
+            header: t("remotes.fetchUrl"),
             className: "font-mono text-xs",
             cell: (row) => maskRemoteUrl(row.fetchUrl),
           },
@@ -163,10 +167,10 @@ export function RemotesMode({
                   variant={row.name === activeRemote ? "secondary" : "ghost"}
                   onClick={() => setSelectedRemote(row.name)}
                 >
-                  Select
+                  {t("common.select")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => onFetch(row.name)}>
-                  Fetch
+                  {t("common.fetch")}
                 </Button>
                 <Button
                   size="sm"
@@ -176,14 +180,14 @@ export function RemotesMode({
                     setEditUrl(row.fetchUrl);
                   }}
                 >
-                  Edit URL
+                  {t("remotes.editUrl")}
                 </Button>
                 <Button
                   size="sm"
                   variant="danger"
                   onClick={() => setRemoveTarget(row.name)}
                 >
-                  Remove
+                  {t("common.remove")}
                 </Button>
               </div>
             ),
@@ -192,12 +196,12 @@ export function RemotesMode({
       />
       <Dialog
         open={Boolean(editRemote)}
-        title="Edit remote URL"
+        title={t("remotes.editTitle")}
         onClose={() => setEditRemote(null)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setEditRemote(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               onClick={() => {
@@ -207,7 +211,7 @@ export function RemotesMode({
                 }
               }}
             >
-              Save
+              {t("common.save")}
             </Button>
           </>
         }
@@ -216,17 +220,15 @@ export function RemotesMode({
       </Dialog>
       <Dialog
         open={Boolean(removeTarget)}
-        title="Remove remote?"
+        title={t("remotes.removeTitle")}
         description={
-          removeTarget
-            ? `Remove ${removeTarget} from this repository. The remote server is not changed.`
-            : undefined
+          removeTarget ? t("remotes.removeDesc", { name: removeTarget }) : undefined
         }
         onClose={() => setRemoveTarget(null)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setRemoveTarget(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="danger"
@@ -235,7 +237,7 @@ export function RemotesMode({
                 setRemoveTarget(null);
               }}
             >
-              Remove
+              {t("common.remove")}
             </Button>
           </>
         }

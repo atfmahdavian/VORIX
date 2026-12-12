@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { DiffQuery } from "@gitmanager/shared-types";
 import { Button, Dialog, EmptyState } from "@gitmanager/ui";
 import { CartoonSpiderCorners } from "@/components/art/CartoonSpider";
@@ -49,6 +50,7 @@ import { useFeedbackStore } from "@/stores/feedback-store";
 import { useUiStore } from "@/stores/ui-store";
 
 export function RepositoryWorkspaceScreen() {
+  const { t } = useTranslation();
   const repositoryId = useUiStore((s) => s.activeRepositoryId);
   const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
   const setView = useUiStore((s) => s.setView);
@@ -116,6 +118,7 @@ export function RepositoryWorkspaceScreen() {
   >(null);
   const [gitignore, setGitignore] = useState("");
   const [gitignoreSaved, setGitignoreSaved] = useState("");
+  const [gitignoreOpen, setGitignoreOpen] = useState(false);
   const [lockedPaths, setLockedPaths] = useState<string[]>([]);
   const [filePreview, setFilePreview] = useState<
     Awaited<ReturnType<typeof nativeApi.readRepositoryFilePreview>> | null
@@ -1056,6 +1059,7 @@ export function RepositoryWorkspaceScreen() {
               setGitignoreSaved(next);
             }, "Added to .gitignore")
           }
+          onEditGitignore={() => setGitignoreOpen(true)}
           onRevealPath={(path) =>
             void runMutation(
               () =>
@@ -1489,6 +1493,45 @@ export function RepositoryWorkspaceScreen() {
           }}
         />
       ) : null}
+
+      <Dialog
+        open={gitignoreOpen}
+        title={t("gitignore.title")}
+        description={t("gitignore.desc")}
+        className="max-w-2xl"
+        onClose={() => setGitignoreOpen(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setGitignoreOpen(false)}>
+              {gitignore === gitignoreSaved ? t("common.close") : t("common.cancel")}
+            </Button>
+            <Button
+              disabled={gitignore === gitignoreSaved || busy}
+              loading={busy}
+              onClick={() => {
+                void runMutation(async () => {
+                  await nativeApi.setRepositoryGitignore(repositoryId, gitignore);
+                  setGitignoreSaved(gitignore);
+                  setGitignoreOpen(false);
+                }, t("gitignore.saved"));
+              }}
+            >
+              {t("gitignore.save")}
+            </Button>
+          </>
+        }
+      >
+        <textarea
+          className="gm-field min-h-[16rem] w-full resize-y py-2 forge-mono text-caption leading-5"
+          value={gitignore}
+          onChange={(event) => setGitignore(event.target.value)}
+          spellCheck={false}
+          placeholder="node_modules/&#10;dist/&#10;*.log"
+        />
+        <p className="mt-1.5 text-micro text-[var(--color-text-subtle)]">
+          {t("gitignore.tip")}
+        </p>
+      </Dialog>
 
       <Dialog
         open={stashPullPrompt !== null}

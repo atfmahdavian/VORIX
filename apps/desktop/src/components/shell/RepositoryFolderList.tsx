@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { Repository, RepositoryGroup } from "@gitmanager/shared-types";
 import { Button, ContextMenu, Dialog, Dropdown, Input, cn } from "@gitmanager/ui";
@@ -639,12 +640,10 @@ export function RepositoryFolderList({
 
   const draggingId = pointerDrag?.active ? pointerDrag.item.id : null;
   // Keep the drag chip on screen, clear of the pointer.
-  const ghostX = pointerDrag
-    ? Math.max(8, Math.min(pointerDrag.x + 14, window.innerWidth - 260))
-    : 0;
-  const ghostY = pointerDrag
-    ? Math.max(8, Math.min(pointerDrag.y + 16, window.innerHeight - 56))
-    : 0;
+  const ghostPoint = (value: number, limit: number) =>
+    Number.isFinite(value) ? Math.max(4, Math.min(value, limit)) : 0;
+  const ghostX = ghostPoint((pointerDrag?.x ?? 0) + 14, window.innerWidth - 240);
+  const ghostY = ghostPoint((pointerDrag?.y ?? 0) + 16, window.innerHeight - 52);
 
   const renderRepos = (groupId: string | null) =>
     (reposByGroup.get(groupId) ?? []).map((repo) => (
@@ -744,7 +743,7 @@ export function RepositoryFolderList({
             {showSelectionChrome ? (
               <input
                 type="checkbox"
-                className="size-3.5 shrink-0 accent-[var(--color-accent)]"
+                className="gm-tree-check"
                 checked={folderAllSelected}
                 ref={(node) => {
                   if (node) node.indeterminate = folderSomeSelected;
@@ -804,10 +803,10 @@ export function RepositoryFolderList({
               >
                 <FolderIcon open={!isCollapsed} />
               </span>
-              <span className="min-w-0 flex-1 truncate text-xs font-semibold tracking-tight text-[var(--color-text)]">
+              <span className="min-w-0 flex-1 truncate text-caption font-semibold tracking-tight text-[var(--color-text)]">
                 {group.name}
               </span>
-              <span className="gm-tree-badge">{count}</span>
+              {count > 0 ? <span className="gm-tree-badge">{count}</span> : null}
             </button>
             <Dropdown
               label="⋯"
@@ -963,12 +962,11 @@ export function RepositoryFolderList({
 
   const bulkBar =
     selectedCount > 0 ? (
-      <div className="gm-repo-bulk space-y-1.5">
-        <div className="flex items-center gap-2 px-0.5">
-          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+      <div className="gm-repo-bulk">
+        <div className="gm-repo-bulk-head">
+          <label className="gm-repo-bulk-all">
             <input
               type="checkbox"
-              className="size-3.5 shrink-0 accent-[var(--color-accent)]"
               checked={allSelected}
               ref={(node) => {
                 if (node) node.indeterminate = someSelected;
@@ -976,7 +974,7 @@ export function RepositoryFolderList({
               aria-label={allSelected ? t("library.deselectAll") : t("library.selectAll")}
               onChange={toggleSelectAll}
             />
-            <span className="min-w-0 truncate text-[11px] font-medium text-[var(--color-text)]">
+            <span className="gm-repo-bulk-label">
               {allSelected
                 ? t("library.allSelected")
                 : t("library.selectedOf", {
@@ -987,64 +985,75 @@ export function RepositoryFolderList({
           </label>
           <button
             type="button"
-            className="shrink-0 text-[10px] text-[var(--color-accent)] hover:underline"
+            className="gm-repo-bulk-clear"
+            title={t("common.clear")}
+            aria-label={t("common.clear")}
             onClick={() => {
               clearSelection();
               setSelectMode(false);
             }}
           >
-            {t("common.clear")}
+            <span aria-hidden className="gm-repo-bulk-x">
+              ×
+            </span>
           </button>
         </div>
-        <div className="flex flex-wrap gap-1">
-          <Button
-            size="sm"
-            variant="secondary"
+        <div className="gm-repo-bulk-actions">
+          <button
+            type="button"
+            className="gm-bulk-chip"
             disabled={bulkBusy || busy || !workspaceId}
             onClick={() => {
               const ids = [...selected];
               window.setTimeout(() => openMoveDialog(ids), 0);
             }}
           >
+            <MenuMoveIcon />
             {selectedCount > 1
               ? t("library.moveCount", { count: selectedCount })
               : t("common.move")}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
+          </button>
+          <button
+            type="button"
+            className="gm-bulk-chip"
             disabled={bulkBusy || busy}
             onClick={() => void runBulk("fetch", "selected")}
           >
+            <MenuFetchIcon />
             {t("common.fetch")}
-          </Button>
-          <Button
-            size="sm"
-            variant={behindCount > 0 ? "primary" : "secondary"}
+          </button>
+          <button
+            type="button"
+            className={cn("gm-bulk-chip", behindCount > 0 && "gm-bulk-chip--accent")}
             disabled={bulkBusy || busy}
             onClick={() => void runBulk("pull", "selected")}
           >
+            <MenuPullIcon />
             {t("common.pull")}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
+          </button>
+          <button
+            type="button"
+            className="gm-bulk-chip"
             disabled={bulkBusy || busy}
             onClick={() => void runBulk("push", "selected")}
           >
+            <MenuPushIcon />
             {t("common.push")}
-          </Button>
-          <Button
-            size="sm"
-            variant="danger"
+          </button>
+          <span className="gm-repo-bulk-spacer" aria-hidden />
+          <button
+            type="button"
+            className="gm-bulk-chip gm-bulk-chip--danger"
+            title={t("common.remove")}
+            aria-label={t("common.remove")}
             disabled={bulkBusy || busy}
             onClick={() => {
               const ids = [...selected];
               window.setTimeout(() => onUnregister(ids), 0);
             }}
           >
-            {t("common.remove")}
-          </Button>
+            <MenuRemoveIcon />
+          </button>
         </div>
       </div>
     ) : null;
@@ -1055,7 +1064,7 @@ export function RepositoryFolderList({
         <>
           <div className="gm-repo-rail-head">
             <p className="gm-repo-rail-title">
-              {libraryChrome.title}
+              {libraryChrome.title}{" "}
               {libraryChrome.count > 0 ? (
                 <span className="gm-repo-rail-count">{libraryChrome.count}</span>
               ) : null}
@@ -1068,7 +1077,7 @@ export function RepositoryFolderList({
               placeholder={libraryChrome.filterPlaceholder}
               value={libraryChrome.filter}
               onChange={(event) => libraryChrome.onFilterChange(event.target.value)}
-              className="h-7 border-[var(--color-border)] bg-[var(--color-bg)] text-[11px]"
+              className="h-7 border-[var(--color-border)] bg-[var(--color-bg)] text-micro"
             />
           </div>
         </>
@@ -1083,8 +1092,8 @@ export function RepositoryFolderList({
         className={cn("gm-repo-rail-body forge-scroll", !libraryChrome && "px-0")}
       >
         {repositories.length === 0 && groups.length === 0 ? (
-          <div className="mx-0.5 mt-1 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] bg-[var(--color-bg)]/35 px-3 py-3">
-            <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+          <div className="gm-glass-chip mx-0.5 mt-1 rounded-[var(--radius-md)] px-3 py-3">
+            <p className="text-micro leading-relaxed text-[var(--color-text-muted)]">
               {t("library.emptyHint")}
             </p>
           </div>
@@ -1102,28 +1111,31 @@ export function RepositoryFolderList({
         )}
       </div>
 
-      {pointerDrag?.active ? (
-        <div
-          className={cn(
-            "gm-library-drag-ghost",
-            dropSite?.blocked && "gm-library-drag-ghost--blocked",
-          )}
-          style={{ left: ghostX, top: ghostY }}
-        >
-          <span className="gm-tree-icon gm-tree-icon--brand text-white">
-            {pointerDrag.item.kind === "group" ? <FolderIcon open /> : <RepoIcon />}
-          </span>
-          <span className="truncate text-[var(--color-text)]">{pointerDrag.item.label}</span>
-          {dropSite ? (
-            <>
-              <span className="gm-library-drag-ghost__arrow" aria-hidden>
-                →
+      {pointerDrag?.active
+        ? createPortal(
+            <div
+              className={cn(
+                "gm-library-drag-ghost",
+                dropSite?.blocked && "gm-library-drag-ghost--blocked",
+              )}
+              style={{ transform: `translate3d(${ghostX}px, ${ghostY}px, 0)` }}
+            >
+              <span className="gm-tree-icon gm-tree-icon--brand text-white">
+                {pointerDrag.item.kind === "group" ? <FolderIcon open /> : <RepoIcon />}
               </span>
-              <span className="min-w-0 truncate">{dropSite.label}</span>
-            </>
-          ) : null}
-        </div>
-      ) : null}
+              <span className="truncate text-[var(--color-text)]">{pointerDrag.item.label}</span>
+              {dropSite ? (
+                <>
+                  <span className="gm-library-drag-ghost__arrow" aria-hidden>
+                    →
+                  </span>
+                  <span className="min-w-0 truncate">{dropSite.label}</span>
+                </>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
 
       <Dialog
         open={folderDialog !== null}
@@ -1192,13 +1204,13 @@ export function RepositoryFolderList({
                 ? t("library.manySelected", { count: moveTargets.length })
                 : t("library.oneSelected")}
             </p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+            <p className="mt-0.5 text-micro leading-relaxed text-[var(--color-text-muted)]">
               Pick a destination folder below, or Library root.
             </p>
           </div>
         </div>
 
-        <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+        <p className="mb-1.5 text-micro font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
           Moving
         </p>
         <ul className="gm-move-repo-list" aria-label={t("library.repositoriesToMove")}>
@@ -1212,7 +1224,7 @@ export function RepositoryFolderList({
                   {repo.name}
                 </span>
                 {repo.path ? (
-                  <span className="mt-0.5 block truncate forge-mono text-[10px] text-[var(--color-text-subtle)]">
+                  <span className="mt-0.5 block truncate forge-mono text-micro text-[var(--color-text-subtle)]">
                     {repo.path}
                   </span>
                 ) : null}
@@ -1221,7 +1233,7 @@ export function RepositoryFolderList({
           ))}
         </ul>
 
-        <p className="mb-1.5 mt-3 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+        <p className="mb-1.5 mt-3 text-micro font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
           Destination folder
         </p>
         <div className="gm-move-folder-list" role="listbox" aria-label={t("library.destinationFolder")}>
@@ -1248,7 +1260,7 @@ export function RepositoryFolderList({
                   {option.label}
                 </span>
                 {active ? (
-                  <span className="shrink-0 text-[10px] font-semibold text-[var(--color-accent)]">
+                  <span className="shrink-0 text-micro font-semibold text-[var(--color-accent)]">
                     Selected
                   </span>
                 ) : null}
@@ -1257,7 +1269,7 @@ export function RepositoryFolderList({
           })}
         </div>
         {groups.length === 0 ? (
-          <p className="mt-2 text-[11px] text-[var(--color-text-subtle)]">
+          <p className="mt-2 text-micro text-[var(--color-text-subtle)]">
             No folders yet. Create one with Folder, then move repositories into it.
           </p>
         ) : null}
@@ -1497,7 +1509,7 @@ const RepoRow = memo(function RepoRow({
       <div
         title={statusTitle || repo.path}
         className={cn(
-          "gm-tree-repo flex w-full items-center gap-0.5 rounded-[var(--radius-md)] py-0.5 ps-0.5 pe-0.5 text-start",
+          "gm-tree-repo flex min-h-7 w-full items-center gap-0.5 rounded-[var(--radius-md)] py-0 ps-0.5 pe-0.5 text-start",
           active && "gm-tree-repo--active",
           !active && selected && "gm-tree-repo--selected",
         )}
@@ -1518,13 +1530,15 @@ const RepoRow = memo(function RepoRow({
         {showCheckbox ? (
           <input
             type="checkbox"
-            className="size-3.5 shrink-0 accent-[var(--color-accent)]"
+            className="gm-tree-check"
             checked={selected}
             aria-label={`Select ${repo.name}`}
             onChange={onToggleSelect}
             onPointerDown={(event) => event.stopPropagation()}
           />
         ) : null}
+        {/* Same width as the folder chevron, so icons line up at every level. */}
+        <span className="w-[1.15rem] shrink-0" aria-hidden />
         <button
           type="button"
           className="min-w-0 flex-1 cursor-grab text-start active:cursor-grabbing"
@@ -1546,7 +1560,7 @@ const RepoRow = memo(function RepoRow({
                 />
               ) : null}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[12px] font-medium leading-5 text-[var(--color-text)]">
+            <span className="min-w-0 flex-1 truncate text-caption font-medium leading-5 text-[var(--color-text)]">
               {repo.name}
             </span>
             {status?.branch ? (
@@ -1554,9 +1568,9 @@ const RepoRow = memo(function RepoRow({
                 <span className="truncate">{status.branch}</span>
               </span>
             ) : null}
-            {ahead > 0 || behind > 0 || conflicted > 0 ? (
-              <span className="flex shrink-0 items-center gap-1 text-[10px] tabular-nums">
-                {ahead > 0 ? (
+            {behind > 0 || conflicted > 0 || ahead > 0 ? (
+              <span className="flex shrink-0 items-center gap-1 text-micro tabular-nums">
+                {ahead > 0 && behind === 0 ? (
                   <button
                     type="button"
                     className="gm-tree-sync inline-flex items-center gap-0.5 hover:text-[var(--color-accent)]"

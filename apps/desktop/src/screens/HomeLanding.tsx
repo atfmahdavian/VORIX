@@ -194,7 +194,7 @@ function SignatureSection({ onSetupWorkspace }: { onSetupWorkspace: () => void }
           <Button size="lg" onClick={onSetupWorkspace}>
             {t("home.setupWorkspace")}
           </Button>
-          <p className="forge-mono text-[11px] text-[var(--color-text-subtle)]">
+          <p className="forge-mono text-micro text-[var(--color-text-subtle)]">
             {branding.repositoryName} · {t("home.localFirst")}
           </p>
         </div>

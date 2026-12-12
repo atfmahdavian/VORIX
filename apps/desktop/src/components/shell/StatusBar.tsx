@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { useGitQuery, useRepositoryStatusQuery, useSettingsQuery } from "@/hooks/queries";
+import { useGitQuery, useRepositoryStatusQuery } from "@/hooks/queries";
+import { useAppliedTheme } from "@/hooks/use-applied-theme";
 import { isWorkingTreeClean } from "@/lib/repository-status";
-import { resolveTheme } from "@/lib/theme";
 import { nativeApi } from "@/services/native";
 import { useUiStore } from "@/stores/ui-store";
 import { useUpdateStore } from "@/stores/update-store";
@@ -9,11 +9,10 @@ import { useUpdateStore } from "@/stores/update-store";
 export function StatusBar() {
   const { t } = useTranslation();
   const gitQuery = useGitQuery();
-  const settingsQuery = useSettingsQuery();
   const activeRepositoryId = useUiStore((s) => s.activeRepositoryId);
   const setView = useUiStore((s) => s.setView);
   const statusQuery = useRepositoryStatusQuery(activeRepositoryId);
-  const theme = settingsQuery.data ? resolveTheme(settingsQuery.data.theme) : "dark";
+  const theme = useAppliedTheme();
   const runtime = nativeApi.runtime();
   const updatePhase = useUpdateStore((s) => s.phase);
   const currentVersion = useUpdateStore((s) => s.currentVersion);
@@ -28,7 +27,7 @@ export function StatusBar() {
   const updateReady = updatePhase === "available";
 
   return (
-    <footer className="gm-glass-chrome flex h-[var(--statusbar-height)] shrink-0 items-center justify-between border-t px-3 forge-mono text-[11px] text-[var(--color-text-subtle)]">
+    <footer className="gm-glass-chrome flex h-[var(--statusbar-height)] shrink-0 items-center justify-between border-t px-3 forge-mono text-micro text-[var(--color-text-subtle)]">
       <div className="flex min-w-0 items-center gap-2.5 truncate">
         <span>
           {runtime === "web"

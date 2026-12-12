@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Dialog, EmptyState, Input } from "@gitmanager/ui";
 import { useRepositoriesQuery, useWorkspacesQuery } from "@/hooks/queries";
 import { nativeApi } from "@/services/native";
@@ -9,6 +10,7 @@ import { useUiStore } from "@/stores/ui-store";
  * Full-text commit/file indexing is deferred — this is not a global index.
  */
 export function GlobalSearch() {
+  const { t } = useTranslation();
   const open = useUiStore((s) => s.searchOpen);
   const setOpen = useUiStore((s) => s.setSearchOpen);
   const activeWorkspaceId = useUiStore((s) => s.activeWorkspaceId);
@@ -33,15 +35,15 @@ export function GlobalSearch() {
   return (
     <Dialog
       open={open}
-      title="Find repositories"
-      description="Search registered repositories in the current workspace. Commit and file indexing is not available yet."
+      title={t("dash.findTitle")}
+      description={t("dash.findDesc")}
       onClose={() => {
         setOpen(false);
         setQuery("");
       }}
     >
       <Input
-        placeholder="Filter by name or path…"
+        placeholder={t("dash.filterPlaceholder")}
         autoFocus
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -51,8 +53,8 @@ export function GlobalSearch() {
           <li>
             <EmptyState
               compact
-              title="No repositories found"
-              description="Register or clone a repository, then search again."
+              title={t("dash.noResults")}
+              description={t("dash.noResultsDesc")}
             />
           </li>
         ) : (
@@ -69,7 +71,7 @@ export function GlobalSearch() {
                 }}
               >
                 <span className="text-sm text-[var(--color-text)]">{repo.name}</span>
-                <span className="truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
+                <span className="truncate forge-mono text-micro text-[var(--color-text-subtle)]">
                   {repo.path}
                 </span>
               </button>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { GitTag } from "@gitmanager/shared-types";
 import { Button, Dialog, EmptyState, Input, LoadingState } from "@gitmanager/ui";
 
@@ -23,6 +24,7 @@ export function TagsMode({
   onPush,
   onRefresh,
 }: TagsModeProps) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function TagsMode({
   if (loading) {
     return (
       <section className="flex min-h-0 flex-1 items-center justify-center">
-        <LoadingState label="Loading tags…" />
+        <LoadingState label={t("tags.loading")} />
       </section>
     );
   }
@@ -39,13 +41,13 @@ export function TagsMode({
     <section className="forge-scroll min-h-0 flex-1 space-y-4 overflow-auto p-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-[var(--color-text)]">Tags</h2>
-          <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-            Create annotated or lightweight tags, then push to {defaultRemote ?? "origin"}.
+          <h2 className="text-sm font-semibold text-[var(--color-text)]">{t("workspace.tags")}</h2>
+          <p className="mt-0.5 text-micro text-[var(--color-text-muted)]">
+            {t("tags.desc", { remote: defaultRemote ?? "origin" })}
           </p>
         </div>
         <Button size="sm" variant="secondary" disabled={busy} onClick={onRefresh}>
-          Refresh
+          {t("common.refresh")}
         </Button>
       </div>
 
@@ -54,13 +56,13 @@ export function TagsMode({
           placeholder="v1.2.0"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          label="Tag name"
+          label={t("tags.tagName")}
         />
         <Input
-          placeholder="Optional annotation"
+          placeholder={t("tags.messagePlaceholder")}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          label="Message"
+          label={t("tags.message")}
         />
         <Button
           disabled={busy || !name.trim()}
@@ -70,16 +72,12 @@ export function TagsMode({
             setMessage("");
           }}
         >
-          Create tag
+          {t("tags.create")}
         </Button>
       </div>
 
       {tags.length === 0 ? (
-        <EmptyState
-          compact
-          title="No tags yet"
-          description="Tag a release version from the tip commit."
-        />
+        <EmptyState compact title={t("tags.emptyTitle")} description={t("tags.emptyDesc")} />
       ) : (
         <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
           {tags.map((tag) => (
@@ -91,12 +89,12 @@ export function TagsMode({
                 <p className="truncate text-sm font-medium text-[var(--color-text)]">
                   {tag.name}
                   {tag.isAnnotated ? (
-                    <span className="ms-2 text-[10px] font-normal text-[var(--color-accent)]">
-                      annotated
+                    <span className="ms-2 text-micro font-normal text-[var(--color-accent)]">
+                      {t("tags.annotated")}
                     </span>
                   ) : null}
                 </p>
-                <p className="truncate forge-mono text-[11px] text-[var(--color-text-subtle)]">
+                <p className="truncate forge-mono text-micro text-[var(--color-text-subtle)]">
                   {tag.target}
                   {tag.message ? ` · ${tag.message}` : ""}
                 </p>
@@ -108,7 +106,7 @@ export function TagsMode({
                   disabled={busy}
                   onClick={() => onPush(tag.name)}
                 >
-                  Push
+                  {t("common.push")}
                 </Button>
                 <Button
                   size="sm"
@@ -116,7 +114,7 @@ export function TagsMode({
                   disabled={busy}
                   onClick={() => setDeleteTarget(tag.name)}
                 >
-                  Delete
+                  {t("common.delete")}
                 </Button>
               </div>
             </li>
@@ -126,17 +124,13 @@ export function TagsMode({
 
       <Dialog
         open={deleteTarget !== null}
-        title="Delete tag?"
-        description={
-          deleteTarget
-            ? `Delete local tag ${deleteTarget}. Remote tags are not removed unless you push a delete separately.`
-            : undefined
-        }
+        title={t("tags.deleteTitle")}
+        description={deleteTarget ? t("tags.deleteDesc", { name: deleteTarget }) : undefined}
         onClose={() => setDeleteTarget(null)}
         footer={
           <>
             <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="danger"
@@ -145,7 +139,7 @@ export function TagsMode({
                 setDeleteTarget(null);
               }}
             >
-              Delete
+              {t("common.delete")}
             </Button>
           </>
         }

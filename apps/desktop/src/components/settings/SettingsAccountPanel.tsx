@@ -110,7 +110,7 @@ export function SettingsAccountPanel({
   return (
     <aside
       className={cn(
-        "gm-settings-account pointer-events-auto w-full max-w-[17.5rem] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/92 shadow-[var(--shadow-md)] backdrop-blur-md",
+        "gm-glass-strong gm-settings-account pointer-events-auto w-full max-w-[17.5rem] overflow-hidden rounded-[var(--radius-lg)]",
         className,
       )}
       aria-label={t("settings.account.panelAria")}
@@ -125,7 +125,7 @@ export function SettingsAccountPanel({
           aria-hidden
         />
 
-        <p className="relative text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)]">
+        <p className="relative text-micro font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)]">
           {signedIn
             ? t("settings.account.githubAccount", { defaultValue: "GitHub account" })
             : t("settings.account.notLinked", { defaultValue: "GitHub not linked" })}
@@ -139,21 +139,21 @@ export function SettingsAccountPanel({
             size="lg"
           />
           <div className="min-w-0 flex-1 pt-0.5">
-            <p className="truncate text-[13px] font-semibold tracking-tight text-[var(--color-text)]">
+            <p className="truncate text-body-sm font-semibold tracking-tight text-[var(--color-text)]">
               {displayName}
             </p>
             {account ? (
               <button
                 type="button"
-                className="mt-0.5 block max-w-full truncate text-start text-[11px] text-[var(--color-accent)] hover:underline"
+                className="mt-0.5 block max-w-full truncate text-start text-micro text-[var(--color-accent)] hover:underline"
                 onClick={() => void openExternal(account.htmlUrl)}
               >
                 @{account.login}
               </button>
             ) : login ? (
-              <p className="mt-0.5 truncate text-[11px] text-[var(--color-text-subtle)]">@{login}</p>
+              <p className="mt-0.5 truncate text-micro text-[var(--color-text-subtle)]">@{login}</p>
             ) : (
-              <p className="mt-0.5 text-[11px] text-[var(--color-text-subtle)]">
+              <p className="mt-0.5 text-micro text-[var(--color-text-subtle)]">
                 {auth?.cliInstalled === false
                   ? t("settings.account.cliMissing", {
                       defaultValue: "GitHub CLI (gh) not found",
@@ -163,7 +163,7 @@ export function SettingsAccountPanel({
             )}
             <span
               className={cn(
-                "mt-2 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium",
+                "mt-2 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-micro font-medium",
                 signedIn
                   ? "bg-[var(--color-success-muted)] text-[var(--color-success)]"
                   : "bg-[var(--color-bg-muted)] text-[var(--color-text-subtle)]",
@@ -183,13 +183,13 @@ export function SettingsAccountPanel({
         </div>
 
         {account?.bio ? (
-          <p className="relative mt-3 line-clamp-3 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+          <p className="relative mt-3 line-clamp-3 text-micro leading-relaxed text-[var(--color-text-muted)]">
             {account.bio}
           </p>
         ) : null}
 
         {meta.length > 0 ? (
-          <p className="relative mt-2 text-[10px] leading-relaxed text-[var(--color-text-subtle)]">
+          <p className="relative mt-2 text-micro leading-relaxed text-[var(--color-text-subtle)]">
             {meta.join(" · ")}
           </p>
         ) : null}
@@ -220,16 +220,16 @@ export function SettingsAccountPanel({
         </div>
 
         <div className="relative mt-3.5 border-t border-[var(--color-border)] pt-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)]">
+          <p className="text-micro font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)]">
             {t("settings.account.commitIdentity", { defaultValue: "Commit identity" })}
           </p>
-          <p className="mt-1.5 truncate text-[12px] font-medium text-[var(--color-text)]">
+          <p className="mt-1.5 truncate text-caption font-medium text-[var(--color-text)]">
             {gitName || t("settings.account.identityMissing", { defaultValue: "Not set" })}
           </p>
-          <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+          <p className="truncate text-micro text-[var(--color-text-muted)]">
             {gitEmail || t("settings.account.identityMissingEmail", { defaultValue: "No email" })}
           </p>
-          <p className="mt-1 text-[10px] leading-relaxed text-[var(--color-text-subtle)]">
+          <p className="mt-1 text-micro leading-relaxed text-[var(--color-text-subtle)]">
             {t("settings.account.identityHint", {
               defaultValue: "Your commits are authored with this local Git identity.",
             })}

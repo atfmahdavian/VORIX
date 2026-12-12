@@ -79,7 +79,7 @@ export function InitRepositoryDialog({
               Browse
             </Button>
           </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--color-text-subtle)]">
+          <p className="mt-1.5 text-micro leading-relaxed text-[var(--color-text-subtle)]">
             Choose the folder that holds the project files. A folder that is not empty is fine. The
             dialog stops only if the folder already has a <code>.git</code> directory.
           </p>
@@ -94,7 +94,7 @@ export function InitRepositoryDialog({
           />
           <span>
             Bare repository
-            <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--color-text-subtle)]">
+            <span className="mt-0.5 block text-micro leading-relaxed text-[var(--color-text-subtle)]">
               No working files, history only. Use it to keep a copy on a server. It needs an empty
               folder. Most projects do not need this.
             </span>
@@ -103,7 +103,7 @@ export function InitRepositoryDialog({
 
         {error ? (
           <p
-            className="rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-danger)_35%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_8%,transparent)] px-2.5 py-2 text-[12px] leading-relaxed text-[var(--color-danger)]"
+            className="rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-danger)_35%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-danger)_8%,transparent)] px-2.5 py-2 text-caption leading-relaxed text-[var(--color-danger)]"
             role="alert"
           >
             {error}

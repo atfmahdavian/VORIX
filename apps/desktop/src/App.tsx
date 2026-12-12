@@ -7,6 +7,7 @@ import { useSettingsQuery } from "@/hooks/queries";
 import { applyDocumentLocale, isAppLocale } from "@/i18n";
 import { applyTheme, resolveTheme } from "@/lib/theme";
 import { DashboardScreen } from "@/screens/DashboardScreen";
+import { DesignSystemScreen } from "@/screens/DesignSystemScreen";
 import { RepositoryWorkspaceScreen } from "@/screens/RepositoryWorkspaceScreen";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 import { WelcomeScreen } from "@/screens/WelcomeScreen";
@@ -81,6 +82,7 @@ function BootRouter() {
   }, [settingsQuery.data]);
 
   if (currentView === "settings") return <SettingsScreen />;
+  if (currentView === "design") return <DesignSystemScreen />;
   if (currentView === "repository") return <RepositoryWorkspaceScreen />;
   if (currentView === "dashboard") return <DashboardScreen />;
   return <WelcomeScreen />;

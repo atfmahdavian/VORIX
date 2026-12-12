@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useTranslation } from "react-i18next";
 import type { DiffLine, FileDiff, FilePreview } from "@gitmanager/shared-types";
 import { Button, Input, LoadingState, cn } from "@gitmanager/ui";
 import {
@@ -52,6 +53,7 @@ export function DiffViewer({
   repositoryId = null,
   commitHash = null,
 }: DiffViewerProps) {
+  const { t } = useTranslation();
   const hunks = useMemo(
     () => (diff?.raw && stagingMode ? extractHunkPatches(diff.raw) : []),
     [diff?.raw, stagingMode],
@@ -149,7 +151,7 @@ export function DiffViewer({
   if (isLoading) {
     return (
       <div className="flex h-full min-h-[12rem] items-center justify-center">
-        <LoadingState label="Loading diff…" />
+        <LoadingState label={t("diff.loading")} />
       </div>
     );
   }
@@ -166,7 +168,7 @@ export function DiffViewer({
     return (
       <div className="flex h-full min-h-[12rem] items-center justify-center px-4">
         <p className="text-sm text-[var(--color-text-muted)]">
-          Select a file to preview its changes.
+          {t("diff.selectFile")}
         </p>
       </div>
     );
@@ -175,7 +177,7 @@ export function DiffViewer({
     if (filePreviewLoading) {
       return (
         <div className="flex h-full min-h-[12rem] items-center justify-center">
-          <LoadingState label="Loading preview…" />
+          <LoadingState label={t("diff.loadingPreview")} />
         </div>
       );
     }
@@ -190,8 +192,8 @@ export function DiffViewer({
               className="max-h-full max-w-full rounded-[var(--radius-md)] border border-[var(--color-border)] object-contain"
             />
           </div>
-          <p className="shrink-0 px-3 py-2 text-[11px] text-[var(--color-text-subtle)]">
-            Worktree preview · {(filePreview.size / 1024).toFixed(1)} KB
+          <p className="shrink-0 px-3 py-2 text-micro text-[var(--color-text-subtle)]">
+            {t("diff.worktreePreview", { size: (filePreview.size / 1024).toFixed(1) })}
           </p>
         </div>
       );
@@ -199,11 +201,11 @@ export function DiffViewer({
     return (
       <div className="flex h-full min-h-[12rem] flex-col justify-center gap-1 px-4">
         <p className="text-sm text-[var(--color-text)]">
-          {IMAGE_EXT.test(diff.path) ? "Image file" : "Binary file"}
+          {IMAGE_EXT.test(diff.path) ? t("diff.imageFile") : t("diff.binaryFile")}
         </p>
         <p className="forge-mono text-xs text-[var(--color-text-muted)]">{diff.path}</p>
         <p className="text-xs text-[var(--color-text-subtle)]">
-          {filePreview?.text ?? "No text diff is available."}
+          {filePreview?.text ?? t("diff.noTextDiff")}
         </p>
       </div>
     );
@@ -217,9 +219,11 @@ export function DiffViewer({
         <div className="flex h-full min-h-0 flex-col">
           <DiffHeader diff={diff} />
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-6 text-center">
-            <p className="text-sm font-medium text-[var(--color-text)]">No text changes here</p>
+            <p className="text-sm font-medium text-[var(--color-text)]">
+              {t("diff.noTextChanges")}
+            </p>
             <p className="max-w-sm text-xs leading-relaxed text-[var(--color-text-muted)]">
-              Nothing to show in split view for this file.
+              {t("diff.splitEmpty")}
             </p>
           </div>
         </div>
@@ -228,12 +232,12 @@ export function DiffViewer({
     return (
       <div className="flex h-full min-h-0 flex-col">
         <DiffHeader diff={diff} />
-        <p className="shrink-0 px-3 py-1.5 text-[11px] text-[var(--color-text-subtle)]">
-          Adds and deletes in separate columns. Lines are not paired.
+        <p className="shrink-0 px-3 py-1.5 text-micro text-[var(--color-text-subtle)]">
+          {t("diff.splitHint")}
         </p>
         <div className="grid min-h-0 flex-1 grid-cols-2 gap-px overflow-hidden bg-[var(--color-border)]">
-          <LineColumn title="Removed" lines={deletions} tone="delete" />
-          <LineColumn title="Added" lines={additions} tone="add" />
+          <LineColumn title={t("diff.removed")} lines={deletions} tone="delete" />
+          <LineColumn title={t("diff.added")} lines={additions} tone="add" />
         </div>
       </div>
     );
@@ -271,18 +275,20 @@ export function DiffViewer({
       />
       {isEmptyDiff && !showFullFile && fileLines.length === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-6 text-center">
-          <p className="text-sm font-medium text-[var(--color-text)]">No text changes here</p>
+          <p className="text-sm font-medium text-[var(--color-text)]">
+            {t("diff.noTextChanges")}
+          </p>
           <p className="max-w-sm text-xs leading-relaxed text-[var(--color-text-muted)]">
             {stagingMode === "staged"
-              ? "This file has nothing staged for commit. Select it from the working tree, or stage changes first."
+              ? t("diff.nothingStaged")
               : stagingMode === "unstaged"
-                ? "No working-tree diff for this file. It may already be staged — check the checkbox in the file list."
-                : "Git returned an empty diff for this path."}
+                ? t("diff.noWorktreeDiff")
+                : t("diff.emptyDiff")}
           </p>
         </div>
       ) : (
         <div className="forge-scroll min-h-0 flex-1 overflow-auto">
-          <div className="min-w-full pb-3 forge-mono text-[12px] leading-5">
+          <div className="min-w-full pb-3 forge-mono text-caption leading-5">
             {showFullFile && fileLines.length > 0
               ? fileLines.map((text, index) => {
                   const lineNo = index + 1;
@@ -372,6 +378,7 @@ function renderExpandableDiff({
   searchQuery: string;
   lineRefs: React.MutableRefObject<Map<number, HTMLDivElement>>;
 }) {
+  const { t } = useTranslation();
   const gapsBefore = new Map<number, CollapsedGap[]>();
   const gapsAfter: CollapsedGap[] = [];
   for (const gap of gaps) {
@@ -392,7 +399,7 @@ function renderExpandableDiff({
       nodes.push(
         <div key={`expanded-${gap.id}`}>
           <ExpandBar
-            label={`Hide ${count} line${count === 1 ? "" : "s"}`}
+            label={t("diff.hideLines", { count })}
             onClick={() => onCollapseGap(gap.id)}
           />
           {contextLinesFromFile(fileLines, gap.start, gap.end).map((line) => (
@@ -418,7 +425,7 @@ function renderExpandableDiff({
     nodes.push(
       <ExpandBar
         key={`gap-${gap.id}`}
-        label={`Show ${count} line${count === 1 ? "" : "s"}`}
+        label={t("diff.showLines", { count })}
         detail={`${gap.start}–${gap.end}`}
         onClick={() => onExpandGap(gap.id)}
       />,
@@ -508,7 +515,7 @@ function ExpandBar({
   return (
     <button
       type="button"
-      className="flex w-full items-center justify-center gap-2 border-y border-dashed border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-accent)_6%,transparent)] px-3 py-1.5 text-[11px] font-medium text-[var(--color-accent)] transition-colors hover:bg-[color-mix(in_srgb,var(--color-accent)_12%,transparent)]"
+      className="flex w-full items-center justify-center gap-2 border-y border-dashed border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-accent)_6%,transparent)] px-3 py-1.5 text-micro font-medium text-[var(--color-accent)] transition-colors hover:bg-[color-mix(in_srgb,var(--color-accent)_12%,transparent)]"
       onClick={onClick}
     >
       <span aria-hidden>···</span>
@@ -546,39 +553,46 @@ function DiffHeader({
   canExpand?: boolean;
   fileLoading?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="shrink-0 space-y-2 border-b border-[var(--color-border)] px-3 py-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-[13px] text-[var(--color-text)]">{diff.path}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px]">
+          <p className="truncate text-body-sm text-[var(--color-text)]">{diff.path}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-3 text-micro">
             {diff.oldPath && diff.oldPath !== diff.path ? (
-              <span className="text-[var(--color-text-muted)]">renamed from {diff.oldPath}</span>
+              <span className="text-[var(--color-text-muted)]">
+                {t("diff.renamedFrom", { path: diff.oldPath })}
+              </span>
             ) : null}
-            <span className="text-[var(--color-success)]">+{diff.additions} added</span>
-            <span className="text-[var(--color-danger)]">−{diff.deletions} removed</span>
+            <span className="text-[var(--color-success)]">
+              {t("diff.addedCount", { count: diff.additions })}
+            </span>
+            <span className="text-[var(--color-danger)]">
+              {t("diff.removedCount", { count: diff.deletions })}
+            </span>
             {diff.isTruncated ? (
-              <span className="text-[var(--color-warning)]">truncated</span>
+              <span className="text-[var(--color-warning)]">{t("diff.truncated")}</span>
             ) : null}
             {fileLoading ? (
-              <span className="text-[var(--color-text-subtle)]">Loading file…</span>
+              <span className="text-[var(--color-text-subtle)]">{t("diff.loadingFile")}</span>
             ) : null}
           </div>
         </div>
         {canExpand && onToggleFullFile ? (
           <Button size="sm" variant="ghost" onClick={onToggleFullFile}>
-            {showFullFile ? "Show diff" : "Whole file"}
+            {showFullFile ? t("diff.showDiff") : t("diff.wholeFile")}
           </Button>
         ) : null}
       </div>
       {onSearchChange ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <Input
-            aria-label="Search in file"
-            placeholder="Search in file…"
+            aria-label={t("diff.searchAria")}
+            placeholder={t("diff.searchPlaceholder")}
             value={search ?? ""}
             onChange={(event) => onSearchChange(event.target.value)}
-            className="h-7 min-w-[12rem] flex-1 border-[var(--color-border)] bg-[var(--color-bg)] text-[11px]"
+            className="h-7 min-w-[12rem] flex-1 border-[var(--color-border)] bg-[var(--color-bg)] text-micro"
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
@@ -587,7 +601,7 @@ function DiffHeader({
               }
             }}
           />
-          <span className="forge-mono text-[10px] text-[var(--color-text-subtle)]">
+          <span className="forge-mono text-micro text-[var(--color-text-subtle)]">
             {search?.trim()
               ? searchCount
                 ? `${searchIndex}/${searchCount}`
@@ -599,7 +613,7 @@ function DiffHeader({
             variant="ghost"
             disabled={!searchCount}
             onClick={onSearchPrev}
-            title="Previous match"
+            title={t("diff.prevMatch")}
           >
             ↑
           </Button>
@@ -608,7 +622,7 @@ function DiffHeader({
             variant="ghost"
             disabled={!searchCount}
             onClick={onSearchNext}
-            title="Next match"
+            title={t("diff.nextMatch")}
           >
             ↓
           </Button>
@@ -669,7 +683,7 @@ function DiffLine({
 
   if (line.kind === "meta" && (line.text.startsWith("---") || line.text.startsWith("+++"))) {
     return (
-      <div className="px-3 py-0.5 text-[11px] text-[var(--color-text-subtle)]">{line.text}</div>
+      <div className="px-3 py-0.5 text-micro text-[var(--color-text-subtle)]">{line.text}</div>
     );
   }
 
@@ -722,18 +736,19 @@ function LineColumn({
   lines: FileDiff["lines"];
   tone: "add" | "delete";
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-0 flex-col bg-[var(--color-bg)]">
-      <p className="shrink-0 border-b border-[var(--color-border)] px-2 py-1 text-[11px] text-[var(--color-text-muted)]">
+      <p className="shrink-0 border-b border-[var(--color-border)] px-2 py-1 text-micro text-[var(--color-text-muted)]">
         {title}
       </p>
       <div
-        className={`forge-scroll min-h-0 flex-1 overflow-auto p-2 forge-mono text-[12px] leading-5 ${
+        className={`forge-scroll min-h-0 flex-1 overflow-auto p-2 forge-mono text-caption leading-5 ${
           tone === "add" ? "bg-[var(--color-diff-add-bg)]" : "bg-[var(--color-diff-del-bg)]"
         }`}
       >
         {lines.length === 0 ? (
-          <span className="text-[var(--color-text-subtle)]">None</span>
+          <span className="text-[var(--color-text-subtle)]">{t("diff.none")}</span>
         ) : (
           lines.map((line, index) => (
             <div key={index} className="whitespace-pre">

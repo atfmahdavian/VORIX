@@ -208,7 +208,7 @@ export function SettingsScreen() {
           className="gm-rise relative mx-auto w-full max-w-5xl"
           style={{ "--gm-rise-delay": "0ms" } as CSSProperties}
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)] backdrop-blur-md">
+          <div className="gm-glass-chip inline-flex items-center gap-2 rounded-full px-3 py-1 text-micro font-semibold uppercase tracking-[0.14em] text-[var(--color-text-subtle)]">
             <span
               className="gm-pulse-dot size-1.5 rounded-full"
               style={{ background: "var(--gradient-brand)" }}
@@ -246,7 +246,7 @@ export function SettingsScreen() {
                   type="button"
                   onClick={() => void persistLocale(code)}
                   className={cn(
-                    "rounded-[var(--radius-lg)] border px-3 py-2.5 text-start transition-all duration-300 ease-[var(--motion-ease)]",
+                    "rounded-[var(--radius-lg)] border px-3 py-2.5 text-start transition-[background-color,border-color,box-shadow] duration-[var(--motion-normal)] ease-[var(--motion-ease)]",
                     active
                       ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)] shadow-[var(--shadow-sm)]"
                       : "border-[var(--color-border)] bg-[var(--color-bg)]/60 hover:border-[var(--color-border-strong)] hover:shadow-[var(--shadow-md)]",
@@ -255,7 +255,7 @@ export function SettingsScreen() {
                   <p className="text-xs font-semibold text-[var(--color-text)]">
                     {t(`languages.${code}`)}
                   </p>
-                  <p className="mt-0.5 forge-mono text-[10px] uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+                  <p className="mt-0.5 forge-mono text-micro uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
                     {code}
                   </p>
                 </button>
@@ -300,7 +300,7 @@ export function SettingsScreen() {
                   type="button"
                   onClick={() => void persistTheme(option.id)}
                   className={cn(
-                    "group relative overflow-hidden rounded-[var(--radius-lg)] border p-3 text-start transition-all duration-300 ease-[var(--motion-ease)]",
+                    "group relative overflow-hidden rounded-[var(--radius-lg)] border p-3 text-start transition-[background-color,border-color,box-shadow] duration-[var(--motion-normal)] ease-[var(--motion-ease)]",
                     active
                       ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)] shadow-[var(--shadow-sm)]"
                       : "border-[var(--color-border)] bg-[var(--color-bg)]/60 hover:-translate-y-0.5 hover:border-[var(--color-border-strong)] hover:shadow-[var(--shadow-md)]",
@@ -315,9 +315,9 @@ export function SettingsScreen() {
                     <div className="gm-theme-preview-shine" />
                   </div>
                   <p className="text-xs font-semibold text-[var(--color-text)]">{option.label}</p>
-                  <p className="mt-0.5 text-[11px] text-[var(--color-text-subtle)]">{option.hint}</p>
+                  <p className="mt-0.5 text-micro text-[var(--color-text-subtle)]">{option.hint}</p>
                   {active ? (
-                    <span className="absolute end-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-[var(--color-accent)] text-[10px] font-bold text-[var(--color-accent-contrast)]">
+                    <span className="absolute end-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-[var(--color-accent)] text-micro font-bold text-[var(--color-accent-contrast)]">
                       ✓
                     </span>
                   ) : null}
@@ -349,8 +349,8 @@ export function SettingsScreen() {
           >
             {t("settings.guide.start")}
           </Button>
-          <div className="mt-5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+          <div className="gm-glass-chip mt-5 rounded-[var(--radius-md)] p-3">
+            <p className="text-micro font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
               {t("settings.guide.handbookTitle")}
             </p>
             <ul className="mt-2 space-y-2">
@@ -359,7 +359,7 @@ export function SettingsScreen() {
               ).map((item) => (
                 <li
                   key={item.slice(0, 32)}
-                  className="flex gap-2 text-[12px] leading-relaxed text-[var(--color-text-muted)]"
+                  className="flex gap-2 text-caption leading-relaxed text-[var(--color-text-muted)]"
                 >
                   <span className="mt-1.5 size-1 shrink-0 rounded-full bg-[var(--color-accent)]" />
                   <span>{item}</span>
@@ -379,7 +379,7 @@ export function SettingsScreen() {
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-micro font-medium",
                 gitReady
                   ? "bg-[var(--color-success-muted)] text-[var(--color-success)]"
                   : "bg-[var(--color-danger-muted)] text-[var(--color-danger)]",
@@ -398,7 +398,7 @@ export function SettingsScreen() {
                   : t("settings.git.notFound")}
             </span>
             {gitReady && gitQuery.data?.version ? (
-              <span className="forge-mono text-[11px] text-[var(--color-text-subtle)]">
+              <span className="forge-mono text-micro text-[var(--color-text-subtle)]">
                 {gitQuery.data.version}
               </span>
             ) : null}
@@ -412,11 +412,11 @@ export function SettingsScreen() {
             </Button>
           </div>
           {gitReady && gitQuery.data?.executablePath ? (
-            <p className="mb-3 truncate rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)]/80 px-3 py-2 forge-mono text-[11px] text-[var(--color-text-subtle)]">
+            <p className="mb-3 truncate rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)]/80 px-3 py-2 forge-mono text-micro text-[var(--color-text-subtle)]">
               {t("settings.git.using", { path: gitQuery.data.executablePath })}
             </p>
           ) : (
-            <div className="mb-3 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-warning)_35%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-warning)_8%,transparent)] px-3 py-2 text-[11px] text-[var(--color-text-muted)]">
+            <div className="mb-3 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--color-warning)_35%,var(--color-border))] bg-[color-mix(in_srgb,var(--color-warning)_8%,transparent)] px-3 py-2 text-micro text-[var(--color-text-muted)]">
               <p className="font-medium text-[var(--color-warning)]">
                 Git was not found on PATH for this app.
               </p>
@@ -456,10 +456,10 @@ export function SettingsScreen() {
             }}
             hint={t("settings.git.pathHint")}
           />
-          <label className="mt-4 block text-[11px] font-medium text-[var(--color-text-muted)]">
+          <label className="mt-4 block text-micro font-medium text-[var(--color-text-muted)]">
             Pull strategy
             <select
-              className="mt-1.5 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-2 text-sm text-[var(--color-text)]"
+              className="gm-field mt-1.5 w-full text-sm"
               value={pullStrategy}
               disabled={gitSaveBusy}
               onChange={(event) => {
@@ -472,7 +472,7 @@ export function SettingsScreen() {
               <option value="merge">Merge commit when diverged</option>
               <option value="rebase">Rebase onto upstream</option>
             </select>
-            <span className="mt-1 block text-[10px] text-[var(--color-text-subtle)]">
+            <span className="mt-1 block text-micro text-[var(--color-text-subtle)]">
               Saves as soon as you change it.
             </span>
           </label>
@@ -492,10 +492,10 @@ export function SettingsScreen() {
               Save Git settings
             </Button>
             {gitSaveOk ? (
-              <span className="text-[11px] text-[var(--color-success)]">{t("common.saved")}</span>
+              <span className="text-micro text-[var(--color-success)]">{t("common.saved")}</span>
             ) : null}
             {gitSaveError ? (
-              <span className="text-[11px] text-[var(--color-danger)]" role="alert">
+              <span className="text-micro text-[var(--color-danger)]" role="alert">
                 {gitSaveError}
               </span>
             ) : null}
@@ -580,7 +580,7 @@ export function SettingsScreen() {
           title={t("settings.about.title")}
           purpose={t("settings.about.purpose", { name: branding.displayName })}
         >
-          <p className="mb-4 text-[12px] leading-relaxed text-[var(--color-text-muted)]">
+          <p className="mb-4 text-caption leading-relaxed text-[var(--color-text-muted)]">
             {t("settings.about.summary", { name: branding.displayName })}
           </p>
           <dl className="space-y-2 text-xs">
@@ -639,7 +639,7 @@ export function SettingsScreen() {
           </dl>
           <button
             type="button"
-            className="mt-4 text-[11px] font-medium text-[var(--color-accent)] transition-opacity hover:opacity-80"
+            className="mt-4 text-micro font-medium text-[var(--color-accent)] transition-opacity hover:opacity-80"
             onClick={() => setShowDiagnostics((value) => !value)}
           >
             {showDiagnostics
@@ -647,7 +647,7 @@ export function SettingsScreen() {
               : t("settings.about.showDiagnostics")}
           </button>
           {showDiagnostics && diagnosticsQuery.data ? (
-            <dl className="gm-rise mt-3 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-[var(--color-border)] pt-3 text-[11px]">
+            <dl className="gm-rise mt-3 grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-[var(--color-border)] pt-3 text-micro">
               {flattenDiagnostics(diagnosticsQuery.data).map(([key, value]) => (
                 <div key={key} className="contents">
                   <dt className="text-[var(--color-text-subtle)]">{key}</dt>
@@ -772,7 +772,7 @@ function SettingsUpdatesSection({ index }: { index: number }) {
         </Button>
       </div>
       {!isTauriRuntime() ? (
-        <p className="mt-3 text-[11px] text-[var(--color-text-subtle)]">
+        <p className="mt-3 text-micro text-[var(--color-text-subtle)]">
           {t("settings.updates.desktopOnlyHint")}
         </p>
       ) : null}
@@ -798,16 +798,16 @@ function SettingsSection({
   return (
     <section
       data-tour={tourId}
-      className="gm-rise gm-settings-card group relative overflow-hidden rounded-[calc(var(--radius-xl)+2px)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]/85 px-5 py-5 shadow-[var(--shadow-sm)] backdrop-blur-md transition-transform duration-300 ease-[var(--motion-ease)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)]"
+      className="gm-glass gm-settings-card group relative overflow-hidden rounded-[calc(var(--radius-xl)+2px)] px-5 py-5 transition-transform duration-300 ease-[var(--motion-ease)] hover:-translate-y-0.5"
       style={{ "--gm-rise-delay": `${80 + index * 70}ms` } as CSSProperties}
     >
       <div className="gm-settings-card-sheen pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
       <div className="relative">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-accent)]">
+          <p className="text-micro font-semibold uppercase tracking-[0.14em] text-[var(--color-accent)]">
             {eyebrow}
           </p>
-          <span className="forge-mono text-[10px] text-[var(--color-text-subtle)]">
+          <span className="forge-mono text-micro text-[var(--color-text-subtle)]">
             0{index}
           </span>
         </div>

@@ -171,26 +171,26 @@ export function RepositoryContextBar({
         {(dirty || conflictCount > 0 || ahead > 0 || behind > 0 || failingChecks > 0) && (
           <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
             {conflictCount > 0 ? (
-              <span className="rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-danger)_14%,transparent)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-danger)]">
+              <span className="rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-danger)_14%,transparent)] px-1.5 py-0.5 text-micro font-semibold text-[var(--color-danger)]">
                 {conflictCount} conflict{conflictCount === 1 ? "" : "s"}
               </span>
             ) : dirty ? (
-              <span className="rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-warning)_14%,transparent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-warning)]">
+              <span className="rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-warning)_14%,transparent)] px-1.5 py-0.5 text-micro font-medium text-[var(--color-warning)]">
                 dirty
               </span>
             ) : null}
             {behind > 0 ? (
-              <span className="rounded-[var(--radius-sm)] bg-[var(--color-bg-muted)] px-1.5 py-0.5 forge-mono text-[10px] text-[var(--color-neon)]">
+              <span className="rounded-[var(--radius-sm)] bg-[var(--color-bg-muted)] px-1.5 py-0.5 forge-mono text-micro text-[var(--color-neon)]">
                 ↓{behind}
               </span>
             ) : null}
             {ahead > 0 ? (
-              <span className="rounded-[var(--radius-sm)] bg-[var(--color-bg-muted)] px-1.5 py-0.5 forge-mono text-[10px] text-[var(--color-accent)]">
+              <span className="rounded-[var(--radius-sm)] bg-[var(--color-bg-muted)] px-1.5 py-0.5 forge-mono text-micro text-[var(--color-accent)]">
                 ↑{ahead}
               </span>
             ) : null}
             {failingChecks > 0 ? (
-              <span className="rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-danger)_12%,transparent)] px-1.5 py-0.5 text-[10px] text-[var(--color-danger)]">
+              <span className="rounded-[var(--radius-sm)] bg-[color-mix(in_srgb,var(--color-danger)_12%,transparent)] px-1.5 py-0.5 text-micro text-[var(--color-danger)]">
                 CI {failingChecks}
               </span>
             ) : null}
@@ -236,7 +236,7 @@ export function RepositoryContextBar({
             >
               {t("common.pull")}
               {behind > 0 ? (
-                <span className="ms-1 forge-mono text-[10px] opacity-90">
+                <span className="ms-1 forge-mono text-micro opacity-90">
                   {behind}
                 </span>
               ) : null}
@@ -260,7 +260,7 @@ export function RepositoryContextBar({
             >
               {needsUpstream ? t("common.publish") : t("common.push")}
               {!needsUpstream && ahead > 0 ? (
-                <span className="ms-1 forge-mono text-[10px] opacity-90">
+                <span className="ms-1 forge-mono text-micro opacity-90">
                   {ahead}
                 </span>
               ) : null}

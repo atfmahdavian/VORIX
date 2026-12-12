@@ -25,7 +25,7 @@ export function GitProfileAvatar({
   const hint = profileFromLoginOrEmail({ login, email, name });
   const src = avatarUrl || hint?.avatarUrl || null;
   const sizeClass =
-    size === "sm" ? "size-6 text-[9px]" : size === "lg" ? "size-12 text-sm" : "size-9 text-[11px]";
+    size === "sm" ? "size-6 text-micro" : size === "lg" ? "size-12 text-sm" : "size-9 text-micro";
 
   if (src && !failed) {
     return (
@@ -108,7 +108,7 @@ export function GitProfileCard({
     return (
       <div
         className={cn(
-          "rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-3 py-2.5 text-xs text-[var(--color-text-subtle)]",
+          "gm-glass-chip rounded-[var(--radius-md)] px-3 py-2.5 text-xs text-[var(--color-text-subtle)]",
           className,
         )}
       >
@@ -123,7 +123,7 @@ export function GitProfileCard({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]",
+        "gm-glass-chip flex items-center gap-3 rounded-[var(--radius-md)]",
         compact ? "px-2.5 py-2" : "px-3 py-3",
         className,
       )}
@@ -139,23 +139,23 @@ export function GitProfileCard({
         <p className="truncate text-xs font-semibold text-[var(--color-text)]">
           {missing ? "Git profile not set" : github?.name || name || "Unnamed"}
         </p>
-        <p className="mt-0.5 truncate text-[11px] text-[var(--color-text-muted)]">
+        <p className="mt-0.5 truncate text-micro text-[var(--color-text-muted)]">
           {email ?? "No email configured"}
         </p>
         {github ? (
           <button
             type="button"
-            className="mt-1 truncate text-[10px] text-[var(--color-accent)] hover:underline"
+            className="mt-1 truncate text-micro text-[var(--color-accent)] hover:underline"
             onClick={() => void openExternal(github.htmlUrl)}
           >
             @{github.login}
           </button>
         ) : !compact ? (
-          <p className="mt-1 text-[10px] uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
+          <p className="mt-1 text-micro uppercase tracking-[0.06em] text-[var(--color-text-subtle)]">
             {scope === "unset" ? "Scope unset" : `${scope} config`}
           </p>
         ) : (
-          <p className="mt-0.5 text-[10px] text-[var(--color-text-subtle)]">{scope}</p>
+          <p className="mt-0.5 text-micro text-[var(--color-text-subtle)]">{scope}</p>
         )}
       </div>
     </div>
@@ -186,7 +186,7 @@ export function GithubPersonCard({
   return (
     <div
       className={cn(
-        "flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]",
+        "gm-glass-chip flex items-start gap-3 rounded-[var(--radius-md)]",
         compact ? "px-2.5 py-2" : "px-3 py-3",
         className,
       )}
@@ -203,16 +203,16 @@ export function GithubPersonCard({
         {resolved?.login ? (
           <button
             type="button"
-            className="mt-0.5 truncate text-[11px] text-[var(--color-accent)] hover:underline"
+            className="mt-0.5 truncate text-micro text-[var(--color-accent)] hover:underline"
             onClick={() => void openExternal(resolved.htmlUrl)}
           >
             @{resolved.login}
           </button>
         ) : fallbackEmail ? (
-          <p className="mt-0.5 truncate text-[11px] text-[var(--color-text-muted)]">{fallbackEmail}</p>
+          <p className="mt-0.5 truncate text-micro text-[var(--color-text-muted)]">{fallbackEmail}</p>
         ) : null}
         {!compact && resolved?.bio ? (
-          <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+          <p className="mt-1 line-clamp-2 text-micro leading-relaxed text-[var(--color-text-muted)]">
             {resolved.bio}
           </p>
         ) : null}

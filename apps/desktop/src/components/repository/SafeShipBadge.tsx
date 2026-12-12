@@ -24,7 +24,7 @@ export function SafeShipBadge({ ship, className }: SafeShipBadgeProps) {
     >
       <span
         className={cn(
-          "forge-mono text-[12px] font-semibold tabular-nums",
+          "forge-mono text-caption font-semibold tabular-nums",
           ship.tone === "ready" && "text-[var(--color-success)]",
           ship.tone === "caution" && "text-[var(--color-warning)]",
           ship.tone === "blocked" && "text-[var(--color-danger)]",
@@ -32,7 +32,7 @@ export function SafeShipBadge({ ship, className }: SafeShipBadgeProps) {
       >
         {ship.score}
       </span>
-      <span className="min-w-0 truncate text-[11px] font-medium text-[var(--color-text)]">
+      <span className="min-w-0 truncate text-micro font-medium text-[var(--color-text)]">
         {ship.label}
       </span>
     </div>

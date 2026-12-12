@@ -131,7 +131,7 @@ export function GithubAuthPanel({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)]/40 p-4",
+        "gm-glass-chip space-y-3 rounded-[var(--radius-md)] p-4",
         className,
       )}
     >
@@ -140,13 +140,13 @@ export function GithubAuthPanel({ className }: { className?: string }) {
           <p className="text-xs font-semibold text-[var(--color-text)]">
             {t("settings.github.cardTitle")}
           </p>
-          <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+          <p className="text-micro leading-relaxed text-[var(--color-text-muted)]">
             {t("settings.github.cardBody")}
           </p>
         </div>
         <span
           className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
+            "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-micro font-medium",
             loading
               ? "bg-[var(--color-bg-muted)] text-[var(--color-text-subtle)]"
               : signedIn
@@ -183,7 +183,7 @@ export function GithubAuthPanel({ className }: { className?: string }) {
             fallbackName={auth?.account}
             fallbackEmail={null}
           />
-          <p className="px-0.5 text-[11px] text-[var(--color-text-subtle)]">
+          <p className="px-0.5 text-micro text-[var(--color-text-subtle)]">
             {auth?.protocol
               ? t("settings.github.protocol", { protocol: auth.protocol })
               : t("settings.github.ready")}
@@ -193,9 +193,9 @@ export function GithubAuthPanel({ className }: { className?: string }) {
 
       {busy && progress ? (
         <div className="space-y-2 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg-subtle)]/60 px-3 py-3">
-          <p className="text-[12px] text-[var(--color-text)]">{progress.message}</p>
+          <p className="text-caption text-[var(--color-text)]">{progress.message}</p>
           {progress.userCode ? (
-            <p className="text-[11px] text-[var(--color-text-muted)]">
+            <p className="text-micro text-[var(--color-text-muted)]">
               {t("settings.github.oneTimeCode")}{" "}
               <span className="forge-mono text-sm font-semibold tracking-wider text-[var(--color-text)]">
                 {progress.userCode}
@@ -203,7 +203,7 @@ export function GithubAuthPanel({ className }: { className?: string }) {
             </p>
           ) : null}
           {progress.verificationUri ? (
-            <p className="truncate forge-mono text-[10px] text-[var(--color-text-subtle)]">
+            <p className="truncate forge-mono text-micro text-[var(--color-text-subtle)]">
               {progress.verificationUri}
             </p>
           ) : null}
@@ -211,13 +211,13 @@ export function GithubAuthPanel({ className }: { className?: string }) {
       ) : null}
 
       {cliMissing ? (
-        <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+        <p className="text-micro leading-relaxed text-[var(--color-text-muted)]">
           {t("settings.github.installCli")}
         </p>
       ) : null}
 
       {error ? (
-        <p className="text-[11px] text-[var(--color-danger)]" role="alert">
+        <p className="text-micro text-[var(--color-danger)]" role="alert">
           {error}
         </p>
       ) : null}

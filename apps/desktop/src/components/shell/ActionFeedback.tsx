@@ -36,14 +36,14 @@ export function ActionFeedback() {
           <div className="min-w-0">
             <p className="text-xs font-medium">{current.title}</p>
             {current.detail ? (
-              <p className="mt-0.5 text-[11px] opacity-90">{current.detail}</p>
+              <p className="mt-0.5 text-micro opacity-90">{current.detail}</p>
             ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {current.action ? (
               <button
                 type="button"
-                className="rounded-[var(--radius-sm)] bg-[var(--color-bg)]/50 px-2 py-0.5 text-[11px] font-semibold underline-offset-2 hover:underline"
+                className="rounded-[var(--radius-sm)] bg-[var(--color-bg)]/50 px-2 py-0.5 text-micro font-semibold underline-offset-2 hover:underline"
                 onClick={() => {
                   const action = current.action;
                   clear();
@@ -55,7 +55,7 @@ export function ActionFeedback() {
             ) : null}
             <button
               type="button"
-              className="text-[11px] opacity-70 hover:opacity-100"
+              className="text-micro opacity-70 hover:opacity-100"
               onClick={clear}
               aria-label="Dismiss"
             >

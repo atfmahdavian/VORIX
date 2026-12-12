@@ -148,7 +148,7 @@ export function CloneRepositoryDialog({
               {t("common.browse")}
             </Button>
           </div>
-          <p className="mt-1 text-[11px] text-[var(--color-text-subtle)]">
+          <p className="mt-1 text-micro text-[var(--color-text-subtle)]">
             {t("clone.parentHint")}
           </p>
         </div>
@@ -170,17 +170,17 @@ export function CloneRepositoryDialog({
               if (event.key === "Enter") void run();
             }}
           />
-          <p className="mt-1 text-[11px] text-[var(--color-text-subtle)]">
+          <p className="mt-1 text-micro text-[var(--color-text-subtle)]">
             {t("clone.folderHint")}
           </p>
         </div>
 
         {targetPath ? (
-          <p className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-3 py-2 forge-mono text-[11px] text-[var(--color-text-muted)]">
+          <p className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-3 py-2 forge-mono text-micro text-[var(--color-text-muted)]">
             {t("clone.finalPath")}: {targetPath}
           </p>
         ) : (
-          <p className="text-[11px] text-[var(--color-text-subtle)]">
+          <p className="text-micro text-[var(--color-text-subtle)]">
             {t("clone.parentHint")}
           </p>
         )}

@@ -251,7 +251,7 @@ export function DiscoverRepositoryDialog({
     >
       <div className="space-y-3">
         {rootPath ? (
-          <p className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-3 py-2 forge-mono text-[11px] text-[var(--color-text-muted)]">
+          <p className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-3 py-2 forge-mono text-micro text-[var(--color-text-muted)]">
             {rootPath}
           </p>
         ) : waitingForPath ? (
@@ -262,7 +262,7 @@ export function DiscoverRepositoryDialog({
 
         {readyToConfigure ? (
           <div className="space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+            <p className="text-micro font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
               VORIX destination
             </p>
 
@@ -314,7 +314,7 @@ export function DiscoverRepositoryDialog({
                       >
                         <span className="truncate text-xs font-medium">{group.name}</span>
                         {active ? (
-                          <span className="text-[10px] font-semibold text-[var(--color-accent)]">
+                          <span className="text-micro font-semibold text-[var(--color-accent)]">
                             Selected
                           </span>
                         ) : null}
@@ -342,7 +342,7 @@ export function DiscoverRepositoryDialog({
                 style={{ background: "var(--gradient-brand)" }}
               />
             </div>
-            <p className="forge-mono text-[11px] text-[var(--color-text-subtle)]">
+            <p className="forge-mono text-micro text-[var(--color-text-subtle)]">
               {progress
                 ? `Scanned ${progress.scanned} dirs · found ${progress.found}${
                     progress.currentPath ? ` · ${progress.currentPath}` : ""
@@ -406,7 +406,7 @@ function DestinationOption({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-semibold text-[var(--color-text)]">{title}</span>
-          <span className="mt-0.5 block text-[11px] leading-snug text-[var(--color-text-muted)]">
+          <span className="mt-0.5 block text-micro leading-snug text-[var(--color-text-muted)]">
             {hint}
           </span>
         </span>

@@ -199,7 +199,7 @@ export function WorkspacePulse({
         </>
       }
     >
-      <ul className="max-h-40 space-y-1 overflow-auto text-[11px] text-[var(--color-text-muted)]">
+      <ul className="max-h-40 space-y-1 overflow-auto text-micro text-[var(--color-text-muted)]">
         {(stashPrompt ?? []).map((result) => (
           <li key={result.repositoryId} className="truncate">
             {result.name}
@@ -218,14 +218,14 @@ export function WorkspacePulse({
       <>
         <section
           data-tour="tour-workspace-pulse"
-          className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] shadow-[var(--shadow-sm)]"
+          className="gm-glass overflow-hidden rounded-[var(--radius-lg)]"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+              <p className="text-micro font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
                 {t("pulse.needsAttention")}
               </p>
-              <p className="mt-0.5 text-[12px] text-[var(--color-text-muted)]">
+              <p className="mt-0.5 text-caption text-[var(--color-text-muted)]">
                 {conflictCount > 0
                   ? t("pulse.withConflicts", { count: conflictCount })
                   : behindCount > 0
@@ -239,7 +239,7 @@ export function WorkspacePulse({
             </div>
             <button
               type="button"
-              className="text-[11px] text-[var(--color-accent)] hover:underline"
+              className="text-micro text-[var(--color-accent)] hover:underline"
               onClick={() => setShowBulk((v) => !v)}
             >
               {showBulk ? t("pulse.hideSync") : t("pulse.bulkSync")}
@@ -264,7 +264,7 @@ export function WorkspacePulse({
                     <span className="min-w-0 truncate text-sm text-[var(--color-text)]">
                       {repo.name}
                     </span>
-                    <span className="shrink-0 forge-mono text-[11px] text-[var(--color-text-muted)]">
+                    <span className="shrink-0 forge-mono text-micro text-[var(--color-text-muted)]">
                       {sync.conflicted > 0
                         ? `${sync.conflicted}!`
                         : sync.behind > 0
@@ -290,11 +290,11 @@ export function WorkspacePulse({
     <>
       <section
         data-tour="tour-workspace-pulse"
-        className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] shadow-[var(--shadow-sm)]"
+        className="gm-glass overflow-hidden rounded-[var(--radius-lg)]"
       >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
+            <p className="text-micro font-semibold uppercase tracking-[0.08em] text-[var(--color-text-subtle)]">
               {t("pulse.title")}
             </p>
             <p className="mt-1 text-sm text-[var(--color-text)]">{t("pulse.subtitle")}</p>
@@ -311,7 +311,7 @@ export function WorkspacePulse({
               >
                 {loaded === 0 ? "—" : clampedHealth}
               </p>
-              <p className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
+              <p className="text-micro uppercase tracking-wide text-[var(--color-text-subtle)]">
                 {t("pulse.score")}
               </p>
             </div>
@@ -344,7 +344,7 @@ export function WorkspacePulse({
                   >
                     {repo.name}
                   </button>
-                  <span className="shrink-0 forge-mono text-[11px] text-[var(--color-text-muted)]">
+                  <span className="shrink-0 forge-mono text-micro text-[var(--color-text-muted)]">
                     {sync.conflicted > 0
                       ? `${sync.conflicted}!`
                       : sync.behind > 0
@@ -359,7 +359,7 @@ export function WorkspacePulse({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-6 px-1.5 text-[10px]"
+                      className="h-6 px-1.5 text-micro"
                       disabled={Boolean(busy)}
                       onClick={() =>
                         void runBulk("fetch", {
@@ -373,7 +373,7 @@ export function WorkspacePulse({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-6 px-1.5 text-[10px]"
+                        className="h-6 px-1.5 text-micro"
                         disabled={Boolean(busy)}
                         onClick={() =>
                           void runBulk("pull", {
@@ -388,7 +388,7 @@ export function WorkspacePulse({
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-6 px-1.5 text-[10px]"
+                        className="h-6 px-1.5 text-micro"
                         disabled={Boolean(busy)}
                         onClick={() =>
                           void runBulk("push", {
@@ -405,7 +405,7 @@ export function WorkspacePulse({
             ))}
           </ul>
         ) : (
-          <p className="border-t border-[var(--color-border)] px-4 py-3 text-[12px] text-[var(--color-text-muted)]">
+          <p className="border-t border-[var(--color-border)] px-4 py-3 text-caption text-[var(--color-text-muted)]">
             {t("pulse.allCalm")}
           </p>
         )}
@@ -428,7 +428,7 @@ function PulseStat({
 }) {
   return (
     <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-2">
-      <p className="text-[10px] uppercase tracking-wide text-[var(--color-text-subtle)]">
+      <p className="text-micro uppercase tracking-wide text-[var(--color-text-subtle)]">
         {label}
       </p>
       <p
