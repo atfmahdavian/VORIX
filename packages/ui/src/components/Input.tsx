@@ -19,7 +19,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           className={cn(
-            "h-9 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 text-[var(--color-text)] shadow-[var(--shadow-sm)] placeholder:text-[var(--color-text-subtle)] transition-colors duration-[var(--motion-fast)] focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)] disabled:opacity-50",
+            "gm-field text-sm disabled:opacity-50",
             error && "border-[var(--color-danger)]",
             className,
           )}

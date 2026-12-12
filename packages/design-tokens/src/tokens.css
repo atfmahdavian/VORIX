@@ -1,5 +1,5 @@
 :root {
-  /* Brand-agnostic shell metrics */
+  /* Type, space, radius, motion and layout metrics. Colour lives in the theme blocks below. */
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue",
     Arial, sans-serif;
   --font-display: "Syne", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -21,15 +21,34 @@
   --space-12: 3rem;
   --space-16: 4rem;
 
-  --radius-sm: 0.25rem;
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
-  --radius-lg: 0.625rem;
-  --radius-xl: 0.75rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-full: 999px;
 
-  --motion-fast: 100ms;
-  --motion-normal: 160ms;
-  --motion-slow: 240ms;
-  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Type scale: size and line-height per step (Tailwind text-caption, text-body …). */
+  --type-micro-size: 0.6875rem;
+  --type-micro-lh: 1rem;
+  --type-caption-size: 0.75rem;
+  --type-caption-lh: 1.125rem;
+  --type-body-sm-size: 0.8125rem;
+  --type-body-sm-lh: 1.125rem;
+  --type-body-size: 0.875rem;
+  --type-body-lh: 1.25rem;
+  --type-title-sm-size: 1rem;
+  --type-title-sm-lh: 1.375rem;
+  --type-title-size: 1.25rem;
+  --type-title-lh: 1.625rem;
+  --type-display-size: 1.875rem;
+  --type-display-lh: 2.125rem;
+
+  --motion-fast: 120ms;
+  --motion-normal: 180ms;
+  --motion-slow: 260ms;
+  --motion-theme: 220ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
 
   --sidebar-width: 280px;
   --sidebar-collapsed-width: 60px;
@@ -38,6 +57,7 @@
   --contextbar-height: 40px;
   --changes-pane-width: 280px;
   --commit-pane-width: 300px;
+  --z-sticky: 10;
   --z-dropdown: 40;
   --z-overlay: 60;
   --z-modal: 70;
@@ -45,111 +65,129 @@
   --z-command: 90;
 }
 
-/* Light — cool white canvas, electric blue + neon pink */
+/* Light: a quiet paper canvas, graphite ink, one electric accent. */
 :root,
 [data-theme="light"] {
-  --color-bg: #f7f8fc;
+  color-scheme: light;
+  --color-bg: #f5f6f8;
   --color-bg-elevated: #ffffff;
-  --color-bg-subtle: #f3f4fb;
-  --color-bg-muted: #e8eaf6;
-  --color-border: #e4e6f2;
-  --color-border-strong: #c4c8de;
-  --color-text: #1a2032;
-  --color-text-muted: #4e556b;
-  --color-text-subtle: #6b7290;
-  --color-accent: #3a64ea;
-  --color-accent-hover: #2a52d6;
-  --color-accent-muted: #e8eeff;
+  --color-bg-subtle: #eef0f4;
+  --color-bg-muted: #e2e5eb;
+  --color-border: #e3e6eb;
+  --color-border-strong: #c3c9d4;
+  --color-text: #14171c;
+  --color-text-muted: #4b5360;
+  --color-text-subtle: #68707d;
+  --color-accent: #4f6ef7;
+  --color-accent-hover: #3b5ae0;
+  --color-accent-muted: #e8edfb;
   --color-accent-contrast: #ffffff;
-  --color-neon: #e83a9b;
-  --color-neon-hover: #d32a8a;
-  --color-neon-muted: #ffe6f4;
+  --color-neon: #e0468b;
+  --color-neon-hover: #c93678;
+  --color-neon-muted: #fbe9f1;
   --color-neon-contrast: #ffffff;
-  --color-selection: #ebefff;
-  --color-danger: #d11f45;
-  --color-danger-muted: #fdecef;
-  --color-warning: #b85c0d;
-  --color-warning-muted: #fff4e8;
-  --color-success: #0b7d5a;
-  --color-success-muted: #e8f7f1;
-  --color-info: #2f5bff;
-  --color-info-muted: #e8eeff;
-  --color-focus: #2f5bff;
-  --color-sidebar: #f1f2fa;
-  --color-statusbar: #eceef8;
-  --color-diff-add-bg: #e8f7f1;
-  --color-diff-del-bg: #fdecef;
-  --color-diff-hunk: #d93d92;
-  --shadow-sm: 0 1px 2px rgba(15, 18, 40, 0.05);
-  --shadow-md: 0 18px 44px rgba(47, 91, 255, 0.08);
+  --color-selection: #e8edfb;
+  --color-danger: #c22a44;
+  --color-danger-muted: #fbeaed;
+  --color-on-danger: #ffffff;
+  --color-warning: #8a530b;
+  --color-warning-muted: #fbf2e6;
+  --color-success: #0f6b4c;
+  --color-success-muted: #e6f4ee;
+  --color-info: #4f6ef7;
+  --color-info-muted: #e8edfb;
+  --color-focus: #4f6ef7;
+  --color-sidebar: #f1f3f6;
+  --color-statusbar: #eceef2;
+  --color-diff-add-bg: #e6f4ee;
+  --color-diff-del-bg: #fbeaed;
+  --color-diff-hunk: #b4346e;
+
+  --shadow-sm: 0 1px 2px rgba(20, 23, 28, 0.05);
+  --shadow-md: 0 8px 24px rgba(20, 23, 28, 0.08);
+  --shadow-lg: 0 16px 40px rgba(20, 23, 28, 0.12);
   --shadow-focus:
-    0 0 0 2px var(--color-bg), 0 0 0 3px var(--color-accent),
-    0 0 0 5px color-mix(in srgb, var(--color-neon) 35%, transparent);
-  /* Same hues, lower saturation so large fills do not glare. */
-  --gradient-brand: linear-gradient(135deg, #2563eb 0%, #6d5ad4 48%, #c25ba8 100%);
-  --gradient-glow:
-    radial-gradient(ellipse at 20% 0%, color-mix(in srgb, #6d5ad4 14%, transparent), transparent 55%),
-    radial-gradient(ellipse at 90% 10%, color-mix(in srgb, #c25ba8 12%, transparent), transparent 50%);
-  --glass-bg: color-mix(in srgb, #ffffff 72%, transparent);
-  --glass-bg-strong: color-mix(in srgb, #ffffff 86%, transparent);
-  --glass-border: color-mix(in srgb, #ffffff 55%, var(--color-border));
-  --glass-highlight: color-mix(in srgb, #ffffff 70%, transparent);
-  --glass-shadow: 0 10px 28px rgba(47, 91, 255, 0.1), inset 0 1px 0 color-mix(in srgb, #ffffff 75%, transparent);
-  --glass-blur: 14px;
-  --glass-saturate: 1.12;
+    0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-focus);
+
+  --gradient-brand: linear-gradient(135deg, #4f6ef7 0%, #6a63e8 100%);
+  --gradient-glow: none;
+
+  /* Flat, modern surfaces: no glass tint, no coloured bloom. */
+  --glass-bg: #ffffff;
+  --glass-bg-strong: #ffffff;
+  --glass-bg-subtle: #f3f5f8;
+  --glass-border: #dfe3ea;
+  --glass-highlight: transparent;
+  --glass-edge-from: transparent;
+  --glass-edge-to: transparent;
+  --glass-bloom-accent: transparent;
+  --glass-bloom-neon: transparent;
+  --glass-shadow: 0 1px 2px rgba(20, 23, 28, 0.05);
+  --glass-blur: 10px;
+  --glass-saturate: 1;
+
+  --aurora-opacity: 0;
 }
 
-/* Dark — cool black, luminous blue + neon pink */
+/* Dark: graphite canvas, cool ink, one electric accent and a pink spark. */
 [data-theme="dark"] {
-  /* Comfort tuning: same hues as before, lower glare and lower saturation.
-     The canvas sits a little higher and the text a little lower in contrast,
-     so long sessions do not strain the eyes. */
-  --color-bg: #0d0f16;
-  --color-bg-elevated: #141821;
-  --color-bg-subtle: #1a1f2a;
-  --color-bg-muted: #242a38;
-  --color-border: #2a3144;
-  --color-border-strong: #3d4660;
-  --color-text: #e4e8f2;
-  --color-text-muted: #9ca4ba;
-  --color-text-subtle: #717a93;
-  --color-accent: #5a88f5;
-  --color-accent-hover: #7aa1ff;
-  --color-accent-muted: #17233c;
-  --color-accent-contrast: #ffffff;
-  --color-neon: #e76cc4;
-  --color-neon-hover: #f189d4;
-  --color-neon-muted: #34182f;
-  --color-neon-contrast: #160a14;
-  --color-selection: #1b2440;
-  --color-danger: #f08c9b;
-  --color-danger-muted: #3a2228;
-  --color-warning: #e0ac68;
+  color-scheme: dark;
+  --color-bg: #0a0b0f;
+  --color-bg-elevated: #111318;
+  --color-bg-subtle: #171a20;
+  --color-bg-muted: #1f232b;
+  --color-border: #262b34;
+  --color-border-strong: #3a4150;
+  --color-text: #e8eaf0;
+  --color-text-muted: #9aa1ae;
+  --color-text-subtle: #6f7787;
+  --color-accent: #6b8cff;
+  --color-accent-hover: #8aa4ff;
+  --color-accent-muted: #16203a;
+  --color-accent-contrast: #0a0e1a;
+  --color-neon: #ff6aa8;
+  --color-neon-hover: #ff8cbb;
+  --color-neon-muted: #3a1b2a;
+  --color-neon-contrast: #1a0a11;
+  --color-selection: #1a2238;
+  --color-danger: #f0838f;
+  --color-danger-muted: #3a2026;
+  --color-on-danger: #1a0a0d;
+  --color-warning: #e0b070;
   --color-warning-muted: #3a2d1a;
-  --color-success: #5fc79e;
-  --color-success-muted: #143028;
-  --color-info: #86aefa;
-  --color-info-muted: #17233c;
-  --color-focus: #5a88f5;
-  --color-sidebar: #0b0d13;
-  --color-statusbar: #090b10;
-  --color-diff-add-bg: #143028;
-  --color-diff-del-bg: #38232a;
-  --color-diff-hunk: #e76cc4;
-  --shadow-sm: none;
-  --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --color-success: #6ecfae;
+  --color-success-muted: #153029;
+  --color-info: #9fb6ff;
+  --color-info-muted: #18213b;
+  --color-focus: #6b8cff;
+  --color-sidebar: #0b0d11;
+  --color-statusbar: #08090d;
+  --color-diff-add-bg: #153029;
+  --color-diff-del-bg: #38212a;
+  --color-diff-hunk: #ff6aa8;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
   --shadow-focus:
-    0 0 0 2px var(--color-bg), 0 0 0 3px var(--color-accent),
-    0 0 12px color-mix(in srgb, var(--color-neon) 45%, transparent);
-  --gradient-brand: linear-gradient(135deg, #4a78e8 0%, #7a6ad4 45%, #c96bb8 100%);
-  --gradient-glow:
-    radial-gradient(ellipse at 15% 0%, color-mix(in srgb, #7a6ad4 16%, transparent), transparent 55%),
-    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, #c96bb8 12%, transparent), transparent 50%);
-  --glass-bg: color-mix(in srgb, #12151f 62%, transparent);
-  --glass-bg-strong: color-mix(in srgb, #12151f 78%, transparent);
-  --glass-border: color-mix(in srgb, #ffffff 10%, var(--color-border));
-  --glass-highlight: color-mix(in srgb, #ffffff 14%, transparent);
-  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.4), inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent);
-  --glass-blur: 14px;
-  --glass-saturate: 1.1;
+    0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-focus);
+
+  --gradient-brand: linear-gradient(135deg, #6b8cff 0%, #8f7bff 100%);
+  --gradient-glow: none;
+
+  /* Flat, modern surfaces: crisp 1px edges, no glass glow. */
+  --glass-bg: #111318;
+  --glass-bg-strong: #14171d;
+  --glass-bg-subtle: #0e1014;
+  --glass-border: #262b34;
+  --glass-highlight: transparent;
+  --glass-edge-from: transparent;
+  --glass-edge-to: transparent;
+  --glass-bloom-accent: transparent;
+  --glass-bloom-neon: transparent;
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --glass-blur: 12px;
+  --glass-saturate: 1.05;
+
+  --aurora-opacity: 0;
 }

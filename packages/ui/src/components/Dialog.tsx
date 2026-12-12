@@ -62,7 +62,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          "gm-dialog-panel gm-pop-in max-h-[min(85vh,46rem)] w-full max-w-lg overflow-auto rounded-[var(--radius-lg)]",
+          "gm-glass-strong gm-dialog-panel gm-pop-in max-h-[min(85vh,46rem)] w-full max-w-lg overflow-auto rounded-[var(--radius-lg)]",
           className,
         )}
         onClick={(event) => event.stopPropagation()}

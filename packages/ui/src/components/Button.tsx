@@ -11,20 +11,16 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClass: Record<ButtonVariant, string> = {
-  primary:
-    "bg-[var(--color-accent)] text-[var(--color-accent-contrast)] hover:bg-[var(--color-accent-hover)]",
-  secondary:
-    "bg-[var(--color-bg-elevated)] text-[var(--color-text)] border border-[var(--color-border-strong)] shadow-[var(--shadow-sm)] hover:bg-[var(--color-bg-subtle)]",
-  ghost:
-    "bg-transparent text-[var(--color-text-muted)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]",
-  danger:
-    "bg-[var(--color-danger)] text-white hover:opacity-90",
+  primary: "gm-btn-primary",
+  secondary: "gm-btn-secondary",
+  ghost: "gm-btn-ghost",
+  danger: "gm-btn-danger",
 };
 
 const sizeClass: Record<ButtonSize, string> = {
-  sm: "h-7 px-2.5 text-xs gap-1.5",
-  md: "h-8 px-3 text-sm gap-2",
-  lg: "h-10 px-4 text-sm gap-2",
+  sm: "h-7 px-2.5 text-caption font-semibold gap-1.5",
+  md: "h-8 px-3 text-body-sm font-medium gap-2",
+  lg: "h-10 px-4 text-body font-medium gap-2",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -56,7 +52,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       >
         {loading ? (
           <span
-            className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent"
+            className="size-3.5 animate-spin rounded-full border-2 border-current border-e-transparent"
             aria-hidden
           />
         ) : null}

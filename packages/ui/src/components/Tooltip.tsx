@@ -39,7 +39,7 @@ export function Tooltip({
             placement === "top" ? "bottom-full mb-2" : "top-full mt-2",
             multiline
               ? "start-0 max-h-72 max-w-sm overflow-hidden whitespace-pre-wrap text-start leading-relaxed"
-              : "left-1/2 -translate-x-1/2 whitespace-nowrap",
+              : "start-1/2 -translate-x-1/2 whitespace-nowrap",
           )}
         >
           {content}

@@ -1,4 +1,12 @@
 export { cn } from "./lib/cn";
+export { Icon, iconSizes } from "./components/Icon";
+export type { IconProps, IconSize } from "./components/Icon";
+export { IconButton } from "./components/IconButton";
+export type { IconButtonProps } from "./components/IconButton";
+export { Badge } from "./components/Badge";
+export type { BadgeProps, BadgeTone } from "./components/Badge";
+export { Kbd } from "./components/Kbd";
+export { Skeleton } from "./components/Skeleton";
 export { Button } from "./components/Button";
 export type { ButtonProps, ButtonVariant, ButtonSize } from "./components/Button";
 export { Input } from "./components/Input";

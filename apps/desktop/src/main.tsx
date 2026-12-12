@@ -5,6 +5,9 @@ import { useUiStore } from "./stores/ui-store";
 import { nativeApi } from "./services/native";
 import "./i18n";
 import "./styles/globals.css";
+import { applyStoredTheme } from "./lib/theme";
+
+applyStoredTheme();
 
 declare global {
   interface Window {
